@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { MessageCircle } from "lucide-react";
-import { logWhatsappNotice } from "./actions";
+import { logWhatsappNotice, markNoticeSent } from "./actions";
 import { renderNotice, whatsappNumber, whatsappUrl, variablesUsed, type NoticeTemplate, type NoticeVars } from "./templates";
 
 type Props = {
@@ -10,11 +11,19 @@ type Props = {
   templates: NoticeTemplate[]; vars: NoticeVars; defaultTemplate: string;
   /** Texto del botón; el panel se abre debajo. */
   label?: string;
+  /** Evento de la pantalla de avisos pendientes: cuota y tipo que se está avisando. */
+  installmentId?: string | null; eventKind?: string | null;
+  /** Aviso ya abierto antes y aún sin confirmar. */
+  noticeId?: string | null;
 };
 
 const variableLabels: Record<string, string> = { monto: "monto", fecha_vencimiento: "fecha de vencimiento", numero_prestamo: "número de contrato", saldo: "saldo", recibo: "recibo", monto_pago: "monto del pago" };
 
-export function NoticeWhatsapp({ customerId, loanId = null, phone: initialPhone, templates, vars, defaultTemplate, label = "WhatsApp" }: Props) {
+export function NoticeWhatsapp({ customerId, loanId = null, phone: initialPhone, templates, vars, defaultTemplate, label = "WhatsApp", installmentId = null, eventKind = null, noticeId: initialNoticeId = null }: Props) {
+  const router = useRouter();
+  const [noticeId, setNoticeId] = useState<string | null>(initialNoticeId);
+  const [confirmed, setConfirmed] = useState(false);
+  const [confirmError, setConfirmError] = useState(false);
   const initialKey = templates.some((item) => item.key === defaultTemplate) ? defaultTemplate : templates[0]?.key ?? "";
   const [templateKey, setTemplateKey] = useState(initialKey);
   const [phone, setPhone] = useState(initialPhone ?? "");
@@ -39,8 +48,14 @@ export function NoticeWhatsapp({ customerId, loanId = null, phone: initialPhone,
       {missing.length > 0 && <p className="mt-2 text-[11px] leading-4 text-warning">Falta información para: {missing.map((key) => variableLabels[key] ?? key).join(", ")}. Aparece como «—»; corrígelo o elige otra plantilla.</p>}
       {!number && <p className="mt-2 text-[11px] text-danger">Escribe un número válido para abrir WhatsApp.</p>}
       {url
-        ? <a href={url} target="_blank" rel="noopener noreferrer" onClick={() => { void logWhatsappNotice({ customerId, loanId, templateKey }); }} className="km-primary mt-3 inline-flex">Abrir WhatsApp</a>
+        ? <a href={url} target="_blank" rel="noopener noreferrer" onClick={() => { void logWhatsappNotice({ customerId, loanId, templateKey, installmentId, eventKind }).then((result) => { if (result.ok) setNoticeId(result.id); }); }} className="km-primary mt-3 inline-flex">Abrir WhatsApp</a>
         : <span className="km-secondary mt-3 inline-flex opacity-50" aria-disabled="true">Abrir WhatsApp</span>}
+      {noticeId && !confirmed && <div className="mt-3 rounded-lg border border-warning-line bg-warning-soft p-2.5 text-[11px] leading-4 text-warning">
+        Abrir WhatsApp no confirma el envío. Cuando lo hayas enviado, déjalo registrado.
+        <button type="button" className="km-primary mt-2 inline-flex" onClick={async () => { const result = await markNoticeSent(noticeId); if (result.ok) { setConfirmed(true); setConfirmError(false); router.refresh(); } else setConfirmError(true); }}>Marcar como enviado</button>
+        {confirmError && <span role="alert" className="mt-1 block text-danger">No se pudo registrar el envío; intenta de nuevo.</span>}
+      </div>}
+      {confirmed && <p role="status" className="mt-3 text-[11px] font-semibold text-positive">Envío registrado con tu usuario y la fecha de hoy.</p>}
       <p className="mt-2 text-[11px] leading-4 text-muted">Revisa el mensaje y pulsa enviar desde WhatsApp. Queda registrado quién abrió el aviso.</p>
     </div>
   </details>;

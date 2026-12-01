@@ -69,3 +69,30 @@ describe("avisos de WhatsApp", () => {
     expect(whatsappUrl("809", "Hola")).toBeNull();
   });
 });
+
+import { buildNoticeEvents } from "@/modules/notices/pending";
+
+describe("avisos pendientes", () => {
+  const today = "2026-12-10";
+  const row = (id: string, dueDate: string, customerId = "c1") => ({ id, loanId: "l1", customerId, dueDate, amountDue: "1000.00", amountPaid: "0.00", status: "pending" });
+
+  it("separa vencidas, por vencer y mora; ignora cuotas lejanas", () => {
+    const events = buildNoticeEvents({
+      today, installments: [row("i1", "2026-12-05"), row("i2", "2026-12-12"), row("i3", "2026-12-30", "c2")],
+      fees: [{ installmentId: "i1", loanId: "l1", customerId: "c1", amount: "100.00", amountPaid: "0.00", waivedAmount: "0.00" }], notices: [],
+    });
+    expect(events.map((e) => `${e.customerId}:${e.kind}`).sort()).toEqual(["c1:aviso_mora", "c1:cuota_vencida", "c1:recordatorio"]);
+    const late = events.find((e) => e.kind === "cuota_vencida")!;
+    expect(late.daysLate).toBe(5);
+    expect(late.installmentId).toBe("i1");
+  });
+
+  it("oculta los confirmados como enviados, marca los abiertos y renueva al cambiar la cuota", () => {
+    const base = { today, fees: [], installments: [row("i1", "2026-12-05")] };
+    expect(buildNoticeEvents({ ...base, notices: [{ id: "n1", customerId: "c1", installmentId: "i1", eventKind: "cuota_vencida", status: "sent" }] })).toEqual([]);
+    const opened = buildNoticeEvents({ ...base, notices: [{ id: "n2", customerId: "c1", installmentId: "i1", eventKind: "cuota_vencida", status: "opened" }] });
+    expect(opened[0]).toMatchObject({ state: "opened", noticeId: "n2" });
+    const next = buildNoticeEvents({ today, fees: [], installments: [row("i9", "2026-12-08")], notices: [{ id: "n1", customerId: "c1", installmentId: "i1", eventKind: "cuota_vencida", status: "sent" }] });
+    expect(next[0]).toMatchObject({ state: "pending", installmentId: "i9" });
+  });
+});
