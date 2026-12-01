@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Check, ReceiptText, RotateCcw } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
-import { formatDop } from "@/lib/format-money";
+import { decimalToCents, formatDop, formatDopCents } from "@/lib/format-money";
 import { getTenantAccess } from "@/lib/security/tenant-access";
 
 const dateTime = new Intl.DateTimeFormat("es-DO", { dateStyle: "long", timeStyle: "short", timeZone: "America/Santo_Domingo" });
@@ -21,15 +21,18 @@ export default async function PaymentReceiptPage({ params }: { params: Promise<{
     .eq("tenant_id", tenantId).eq("id", paymentId).maybeSingle();
   if (paymentError || !payment) notFound();
 
-  const [loanResult, allocationResult, evidenceResult] = await Promise.all([
+  const [loanResult, allocationResult, evidenceResult, lateFeeAllocResult] = await Promise.all([
     access.supabase.from("loans").select("id,customer_id,contract_id,status").eq("tenant_id", tenantId).eq("id", payment.loan_id).maybeSingle(),
     access.supabase.from("payment_allocations").select("installment_id,amount").eq("tenant_id", tenantId).eq("payment_id", payment.id),
     access.supabase.from("payment_evidence").select("evidence_kind,created_at").eq("tenant_id", tenantId).eq("payment_id", payment.id).maybeSingle(),
+    access.supabase.from("payment_late_fee_allocations").select("late_fee_id,amount").eq("tenant_id", tenantId).eq("payment_id", payment.id),
   ]);
   if (loanResult.error || allocationResult.error || !loanResult.data) {
     return <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl p-5 sm:p-8"><p role="alert" className="rounded-lg border border-warning-line bg-warning-soft p-4 text-sm text-warning">No se pudo consultar el comprobante. Verifica el alcance de tu sucursal.</p></main>;
   }
   const allocations = allocationResult.data ?? [];
+  const lateFeeAllocations = lateFeeAllocResult.data ?? [];
+  const lateFeeTotal = lateFeeAllocations.reduce((sum, row) => sum + decimalToCents(row.amount), 0n);
   const installmentIds = allocations.map((row) => row.installment_id);
   const [customerResult, contractResult, installmentResult] = await Promise.all([
     access.supabase.from("customers").select("full_name,identity_number,phone").eq("tenant_id", tenantId).eq("id", loanResult.data.customer_id).maybeSingle(),
@@ -62,7 +65,8 @@ export default async function PaymentReceiptPage({ params }: { params: Promise<{
         <div><dt className="text-xs text-muted">Folio</dt><dd className="mt-1 break-all font-mono text-xs">{payment.id}</dd></div>
       </dl>
       <section className="py-5"><h2 className="text-sm font-bold text-ink">{isReversed ? "Distribución original del pago" : "Aplicación del pago"}</h2>
-        {allocations.length ? <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs sm:text-sm"><thead className="bg-subtle text-muted"><tr><th className="px-3 py-2.5">Cuota</th><th className="px-3 py-2.5">Vencimiento</th><th className="px-3 py-2.5 text-right">Aplicado</th></tr></thead><tbody>{allocations.map((row) => { const installment = installments.get(row.installment_id); return <tr key={row.installment_id} className="border-t border-line"><td className="px-3 py-3">{installment?.sequence ?? "—"}</td><td className="px-3 py-3">{installment?.due_date ?? "—"}</td><td className="px-3 py-3 text-right font-semibold">{formatDop(row.amount)}</td></tr>; })}</tbody></table></div> : <p className="mt-2 rounded-lg bg-subtle p-3 text-xs text-secondary">Pago inicial registrado fuera del cronograma de cuotas.</p>}
+        {lateFeeTotal > 0n && <p className="mt-3 flex items-center justify-between rounded-lg border border-warning-line bg-warning-soft px-3 py-2.5 text-xs font-semibold text-warning"><span>Mora aplicada (se cobra primero)</span><span className="tabular-nums">{formatDopCents(lateFeeTotal)}</span></p>}
+        {allocations.length ? <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs sm:text-sm"><thead className="bg-subtle text-muted"><tr><th className="px-3 py-2.5">Cuota</th><th className="px-3 py-2.5">Vencimiento</th><th className="px-3 py-2.5 text-right">Aplicado</th></tr></thead><tbody>{allocations.map((row) => { const installment = installments.get(row.installment_id); return <tr key={row.installment_id} className="border-t border-line"><td className="px-3 py-3">{installment?.sequence ?? "—"}</td><td className="px-3 py-3">{installment?.due_date ?? "—"}</td><td className="px-3 py-3 text-right font-semibold">{formatDop(row.amount)}</td></tr>; })}</tbody></table></div> : lateFeeTotal > 0n ? null : <p className="mt-2 rounded-lg bg-subtle p-3 text-xs text-secondary">Pago inicial registrado fuera del cronograma de cuotas.</p>}
       </section>
       
       {!isReversed && <section aria-label="Firmas del comprobante" className="mb-6 mt-16 grid grid-cols-2 gap-8 text-center text-xs"><div className="border-t border-field-border pt-3">Firma del cliente<p className="mt-2 text-muted">{customerResult.data.full_name}</p></div><div className="border-t border-field-border pt-3">Firma de quien recibe<p className="mt-2 text-muted">Fecha: __________________</p></div></section>}

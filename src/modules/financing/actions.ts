@@ -567,6 +567,40 @@ export async function saveFinancingSettings(_previousState: CreditApplicationAct
   redirect("/configuracion?estado=guardada");
 }
 
+const lateFeeSettingsSchema = z.object({
+  lateFeeEnabled: z.enum(["on", ""]),
+  lateFeePercent: z.string().regex(/^\d{1,3}(?:\.\d{1,2})?$/).refine((value) => Number(value) >= 0 && Number(value) <= 100),
+  lateFeeGraceDays: z.string().regex(/^\d{1,3}$/).refine((value) => Number(value) <= 365),
+});
+
+export async function saveLateFeeSettings(_previousState: CreditApplicationActionState, formData: FormData): Promise<CreditApplicationActionState> {
+  const access = await getTenantAccess("settings.manage");
+  if (!access.ok) {
+    if (access.reason === "unauthenticated") redirect("/login");
+    return { state: access.reason };
+  }
+  const parsed = lateFeeSettingsSchema.safeParse({
+    lateFeeEnabled: value(formData, "lateFeeEnabled"),
+    lateFeePercent: value(formData, "lateFeePercent") || "0",
+    lateFeeGraceDays: value(formData, "lateFeeGraceDays") || "0",
+  });
+  if (!parsed.success) return { state: "late-fee-invalid" };
+  const enabled = parsed.data.lateFeeEnabled === "on";
+  // Activada pero con 0%: no genera cargos; se permite para dejarla lista.
+  const { error } = await access.supabase.from("financing_settings").upsert({
+    tenant_id: access.membership.tenant_id,
+    late_fee_enabled: enabled,
+    late_fee_percent: parsed.data.lateFeePercent,
+    late_fee_grace_days: Number(parsed.data.lateFeeGraceDays),
+    updated_by: access.userId,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "tenant_id" });
+  if (error) return { state: "late-fee-save-error" };
+  revalidatePath("/configuracion");
+  revalidatePath("/cobros");
+  redirect("/configuracion?estado=mora-guardada");
+}
+
 const reviewSchema = z.object({
   applicationId: uuidSchema,
   decision: z.enum(["approved", "rejected", "documents_requested"]),
