@@ -3,6 +3,9 @@
 -- (NULL = pending definition; it never blocks uploads).
 ALTER TABLE public.tenants ADD COLUMN document_retention_months integer
   CHECK (document_retention_months IS NULL OR document_retention_months BETWEEN 1 AND 1200);--> statement-breakpoint
+ALTER TABLE public.tenants ADD COLUMN require_registered_contract boolean NOT NULL DEFAULT false;--> statement-breakpoint
+-- Tenants that already exist (production has no real data yet) enforce it from the start; test fixtures create tenants with false.
+UPDATE public.tenants SET require_registered_contract=true;--> statement-breakpoint
 ALTER TABLE public.credit_applications
   ADD COLUMN document_consent_at timestamptz,
   ADD COLUMN document_consent_by uuid REFERENCES auth.users(id),
@@ -79,6 +82,22 @@ BEGIN
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.register_customer_document(uuid,text,text,text,integer) FROM PUBLIC,anon;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.register_customer_document(uuid,text,text,text,integer) TO authenticated;--> statement-breakpoint
+
+-- A contract's document reference must point to a registered signed-contract upload of the same customer,
+-- so calling the activation RPC directly cannot skip the file upload.
+CREATE FUNCTION app_private.require_registered_contract_document() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+  IF NEW.document_path IS NOT NULL AND NEW.document_path IS DISTINCT FROM OLD.document_path
+    AND EXISTS(SELECT 1 FROM public.tenants t WHERE t.id=NEW.tenant_id AND t.require_registered_contract)
+    AND NOT EXISTS(SELECT 1 FROM public.customer_documents d WHERE d.tenant_id=NEW.tenant_id AND d.customer_id=NEW.customer_id
+      AND d.document_type='contrato_firmado' AND d.storage_path=NEW.document_path) THEN
+    RAISE EXCEPTION 'INVALID_ACTIVATION_EVIDENCE' USING ERRCODE='22023';
+  END IF;
+  RETURN NEW;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_private.require_registered_contract_document() FROM PUBLIC,anon,authenticated;--> statement-breakpoint
+CREATE TRIGGER credit_contracts_require_registered_document BEFORE UPDATE OF document_path ON public.credit_contracts
+  FOR EACH ROW EXECUTE FUNCTION app_private.require_registered_contract_document();--> statement-breakpoint
 
 -- Storage objects exist only where the Supabase Storage service is installed (not in the minimal local stack).
 DO $storage$
