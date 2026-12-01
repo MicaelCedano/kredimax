@@ -18,7 +18,7 @@ ALTER TABLE public.customer_documents
   ADD COLUMN consent_text_version text,
   ADD CONSTRAINT customer_documents_type_check CHECK (document_type IN ('cedula','contrato_firmado')),
   ADD CONSTRAINT customer_documents_storage_path_uidx UNIQUE (storage_path);--> statement-breakpoint
-DROP POLICY customer_documents_permission_write ON public.customer_documents;--> statement-breakpoint
+-- The legacy write policy stays but is inert: no write privileges remain for API roles (REVOKE below).
 REVOKE INSERT,UPDATE,DELETE ON public.customer_documents FROM PUBLIC,anon,authenticated;--> statement-breakpoint
 
 CREATE FUNCTION public.record_application_document_consent(p_application_id uuid,p_version text)
