@@ -38,17 +38,35 @@ export async function saveNoticeTemplates(_previous: State, formData: FormData):
   redirect("/configuracion?estado=plantillas-guardadas");
 }
 
-const noticeSchema = z.object({ customerId: uuid, loanId: uuid.nullable(), templateKey: z.enum(DEFAULT_NOTICE_TEMPLATES.map((item) => item.key) as [string, ...string[]]) });
+const noticeSchema = z.object({
+  customerId: uuid, loanId: uuid.nullable(), installmentId: uuid.nullable(),
+  eventKind: z.enum(["recordatorio", "cuota_vencida", "aviso_mora"]).nullable(),
+  templateKey: z.enum(DEFAULT_NOTICE_TEMPLATES.map((item) => item.key) as [string, ...string[]]),
+});
 
-/** Deja constancia de que se abrió un aviso de WhatsApp (quién, a quién, qué plantilla, cuándo). */
-export async function logWhatsappNotice(input: { customerId: string; loanId: string | null; templateKey: string }) {
-  const parsed = noticeSchema.safeParse(input);
+/** Deja constancia de que se abrió WhatsApp con un aviso (quién, a quién, qué plantilla, cuándo). Aún no es «enviado». */
+export async function logWhatsappNotice(input: { customerId: string; loanId: string | null; templateKey: string; installmentId?: string | null; eventKind?: string | null }) {
+  const parsed = noticeSchema.safeParse({ installmentId: null, eventKind: null, ...input });
   if (!parsed.success) return { ok: false as const };
   const access = await getTenantAccess("customers.read");
   if (!access.ok) return { ok: false as const };
-  const { error } = await access.supabase.from("whatsapp_notices").insert({
+  const { data, error } = await access.supabase.from("whatsapp_notices").insert({
     tenant_id: access.membership.tenant_id, customer_id: parsed.data.customerId, loan_id: parsed.data.loanId,
+    installment_id: parsed.data.installmentId, event_kind: parsed.data.eventKind,
     template_key: parsed.data.templateKey, sent_by: access.userId,
-  });
-  return { ok: !error };
+  }).select("id").single();
+  if (error || !data) return { ok: false as const };
+  return { ok: true as const, id: data.id as string };
+}
+
+/** Confirma que el aviso se envió por WhatsApp; guarda fecha y usuario como constancia. */
+export async function markNoticeSent(noticeId: string) {
+  if (!uuid.safeParse(noticeId).success) return { ok: false as const };
+  const access = await getTenantAccess("customers.read");
+  if (!access.ok) return { ok: false as const };
+  const { data, error } = await access.supabase.from("whatsapp_notices").update({ status: "sent" })
+    .eq("tenant_id", access.membership.tenant_id).eq("id", noticeId).eq("status", "opened").select("id");
+  if (error || !data?.length) return { ok: false as const };
+  revalidatePath("/avisos");
+  return { ok: true as const };
 }

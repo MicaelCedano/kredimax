@@ -316,5 +316,7 @@ export const whatsappTemplates = pgTable("whatsapp_templates", {
 export const whatsappNotices = pgTable("whatsapp_notices", {
   id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
   customerId: uuid("customer_id").notNull(), loanId: uuid("loan_id"), templateKey: varchar("template_key", { length: 40 }).notNull(),
+  installmentId: uuid("installment_id"), eventKind: varchar("event_kind", { length: 20 }), status: varchar("status", { length: 10 }).notNull().default("opened"),
+  sentAt: timestamp("sent_at", { withTimezone: true }), sentByName: text("sent_by_name"),
   sentBy: uuid("sent_by").notNull(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

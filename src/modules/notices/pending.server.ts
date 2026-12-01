@@ -1,0 +1,74 @@
+import { addIsoCalendarDays, isoDateInTimeZone } from "@/lib/business-date";
+import { loadAllPages } from "@/lib/pagination/load-all-pages";
+import type { getTenantAccess } from "@/lib/security/tenant-access";
+import { buildNoticeEvents, UPCOMING_DAYS, type PendingFee, type PendingInstallment, type PendingNotice } from "./pending";
+
+type Access = Extract<Awaited<ReturnType<typeof getTenantAccess>>, { ok: true }>;
+const CHUNK = 100;
+
+function chunks<T>(items: T[]) {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += CHUNK) out.push(items.slice(i, i + CHUNK));
+  return out;
+}
+
+export type SentNotice = { id: string; customerId: string; customerName: string; templateKey: string; eventKind: string | null; sentAt: string; sentByName: string | null };
+
+/** Clientes con aviso pendiente (por vencer, vencido o mora) y constancias de envíos recientes. Falla de forma explícita. */
+export async function loadNoticeBoard(access: Access) {
+  const tenantId = access.membership.tenant_id;
+  const today = isoDateInTimeZone(new Date());
+  const limit = addIsoCalendarDays(today, UPCOMING_DAYS);
+  await access.supabase.rpc("refresh_late_fees", { p_tenant_id: tenantId });
+
+  const installmentRows = await loadAllPages(async (from, to) => await access.supabase.from("installments").select("id,loan_id,due_date,amount_due,amount_paid,status")
+    .eq("tenant_id", tenantId).in("status", ["pending", "partial", "overdue"]).lte("due_date", limit).order("id").range(from, to));
+  const feeRows = await loadAllPages(async (from, to) => await access.supabase.from("late_fees").select("installment_id,loan_id,amount,amount_paid,waived_amount")
+    .eq("tenant_id", tenantId).eq("status", "open").order("id").range(from, to));
+
+  const loanIds = [...new Set([...installmentRows.map((r) => r.loan_id), ...feeRows.map((r) => r.loan_id)])];
+  const loans = (await Promise.all(chunks(loanIds).map(async (ids) => {
+    const { data, error } = await access.supabase.from("loans").select("id,customer_id").eq("tenant_id", tenantId).eq("status", "active").in("id", ids);
+    if (error) throw error;
+    return data ?? [];
+  }))).flat();
+  const customerOfLoan = new Map(loans.map((loan) => [loan.id, loan.customer_id as string]));
+  const customerIds = [...new Set(loans.map((loan) => loan.customer_id as string))];
+
+  const customers = (await Promise.all(chunks(customerIds).map(async (ids) => {
+    const { data, error } = await access.supabase.from("customers").select("id,full_name,phone").eq("tenant_id", tenantId).in("id", ids);
+    if (error) throw error;
+    return data ?? [];
+  }))).flat();
+  const customerById = new Map(customers.map((c) => [c.id as string, { name: c.full_name as string, phone: (c.phone as string | null) ?? null }]));
+
+  const noticeRows = (await Promise.all(chunks(customerIds).map(async (ids) => {
+    const { data, error } = await access.supabase.from("whatsapp_notices").select("id,customer_id,installment_id,event_kind,status")
+      .eq("tenant_id", tenantId).not("installment_id", "is", null).in("customer_id", ids);
+    if (error) throw error;
+    return data ?? [];
+  }))).flat();
+
+  const installments: PendingInstallment[] = installmentRows.flatMap((r) => {
+    const customerId = customerOfLoan.get(r.loan_id);
+    return customerId && customerById.has(customerId) ? [{ id: r.id, loanId: r.loan_id, customerId, dueDate: r.due_date, amountDue: String(r.amount_due), amountPaid: String(r.amount_paid), status: r.status }] : [];
+  });
+  const fees: PendingFee[] = feeRows.flatMap((r) => {
+    const customerId = customerOfLoan.get(r.loan_id);
+    return customerId && customerById.has(customerId) ? [{ installmentId: r.installment_id, loanId: r.loan_id, customerId, amount: String(r.amount), amountPaid: String(r.amount_paid), waivedAmount: String(r.waived_amount) }] : [];
+  });
+  const notices: PendingNotice[] = noticeRows.map((r) => ({ id: r.id, customerId: r.customer_id, installmentId: r.installment_id, eventKind: r.event_kind, status: r.status }));
+  const events = buildNoticeEvents({ today, installments, fees, notices });
+
+  const sentResult = await access.supabase.from("whatsapp_notices").select("id,customer_id,template_key,event_kind,sent_at,sent_by_name")
+    .eq("tenant_id", tenantId).eq("status", "sent").order("sent_at", { ascending: false }).limit(200);
+  if (sentResult.error) throw sentResult.error;
+  const sentRows = sentResult.data ?? [];
+  const missing = [...new Set(sentRows.map((r) => r.customer_id as string).filter((id) => !customerById.has(id)))];
+  for (const ids of chunks(missing)) {
+    const { data } = await access.supabase.from("customers").select("id,full_name,phone").eq("tenant_id", tenantId).in("id", ids);
+    for (const c of data ?? []) customerById.set(c.id as string, { name: c.full_name as string, phone: (c.phone as string | null) ?? null });
+  }
+  const sent: SentNotice[] = sentRows.map((r) => ({ id: r.id, customerId: r.customer_id, customerName: customerById.get(r.customer_id)?.name ?? "Cliente", templateKey: r.template_key, eventKind: r.event_kind, sentAt: r.sent_at as string, sentByName: r.sent_by_name }));
+  return { today, events, customerById, sent };
+}

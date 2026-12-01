@@ -1,6 +1,6 @@
 import {
   BarChart3, BriefcaseBusiness, Building2, CircleDollarSign, ClipboardList,
-  LayoutDashboard, LockKeyhole, ReceiptText, ScrollText, Settings2, Smartphone, UserRound, Users,
+  LayoutDashboard, LockKeyhole, MessageCircle, ReceiptText, ScrollText, Settings2, Smartphone, UserRound, Users,
 } from "lucide-react";
 
 export const navigation = [
@@ -9,6 +9,7 @@ export const navigation = [
   { label: "Clientes", href: "/clientes", icon: Users, permission: "customers.read" },
   { label: "Financiamientos", href: "/financiamientos", icon: BriefcaseBusiness, permission: "financing.read" },
   { label: "Cobros", href: "/cobros", icon: CircleDollarSign, permission: "payments.read" },
+  { label: "Avisos WhatsApp", href: "/avisos", icon: MessageCircle, permission: "customers.read" },
   { label: "Recibos", href: "/recibos", icon: ReceiptText, permission: "payments.read" },
   { label: "Cuadre de cajas", href: "/cajas", icon: ClipboardList, permission: "cash.read" },
   { label: "Dispositivos", href: "/dispositivos", icon: Smartphone, permission: "devices.read" },
