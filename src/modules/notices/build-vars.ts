@@ -16,13 +16,16 @@ export function buildNoticeVars(input: {
   installments: NoticeInstallment[]; lateFees: NoticeLateFee[]; payments: NoticePayment[];
   contractByLoan: Map<string, string>;
 }): NoticeVars {
-  const open = input.installments
+  const allOpen = input.installments
     .filter((row) => OPEN.has(row.status) && decimalToCents(row.amountDue) > decimalToCents(row.amountPaid))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  // Con varios contratos, todo el aviso habla del contrato con la cuota pendiente más antigua.
+  const focusLoan = allOpen[0]?.loanId;
+  const open = allOpen.filter((row) => row.loanId === focusLoan);
   const remaining = (row: NoticeInstallment) => decimalToCents(row.amountDue) - decimalToCents(row.amountPaid);
   const overdue = open.filter((row) => row.dueDate < input.today);
   const first = open[0];
-  const feeBalance = input.lateFees.filter((fee) => fee.status === "open")
+  const feeBalance = input.lateFees.filter((fee) => fee.status === "open" && (!focusLoan || fee.loanId === focusLoan))
     .reduce((sum, fee) => sum + decimalToCents(fee.amount) - decimalToCents(fee.amountPaid) - decimalToCents(fee.waivedAmount), 0n);
   const lastPayment = input.payments.filter((row) => !row.reversedAt).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))[0];
   const amount = overdue.length ? overdue.reduce((sum, row) => sum + remaining(row), 0n) : first ? remaining(first) : null;

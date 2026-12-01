@@ -15,6 +15,15 @@ describe("avisos de WhatsApp", () => {
     expect(vars.numero_prestamo).toBe("CT-0001");
   });
 
+  it("con varios contratos, saldo y número hablan del mismo contrato", () => {
+    const vars = buildNoticeVars({
+      ...base, contractByLoan: new Map([["l1", "CT-0001"], ["l2", "CT-0002"]]),
+      installments: [inst("2026-12-20"), { ...inst("2026-12-05"), loanId: "l2" }, { ...inst("2027-01-05"), loanId: "l2" }],
+    });
+    expect(vars.numero_prestamo).toBe("CT-0002");
+    expect(vars.saldo).toBe("RD$3,000.00");
+  });
+
   it("sin atraso usa la próxima cuota y 0 días", () => {
     const vars = buildNoticeVars({ ...base, installments: [inst("2026-12-20")] });
     expect(vars.dias_atraso).toBe("0");

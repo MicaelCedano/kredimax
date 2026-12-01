@@ -41,10 +41,12 @@ CREATE POLICY whatsapp_templates_manage ON public.whatsapp_templates FOR ALL TO 
   WITH CHECK(app_private.has_tenant_permission(tenant_id,'settings.manage') AND updated_by=(select auth.uid()));
 --> statement-breakpoint
 CREATE POLICY whatsapp_notices_read ON public.whatsapp_notices FOR SELECT TO authenticated
-  USING(app_private.has_tenant_permission(tenant_id,'customers.read'));
+  USING(app_private.has_tenant_permission(tenant_id,'customers.read')
+    AND EXISTS(SELECT 1 FROM public.customers c WHERE c.tenant_id=whatsapp_notices.tenant_id AND c.id=whatsapp_notices.customer_id));
 --> statement-breakpoint
 CREATE POLICY whatsapp_notices_insert ON public.whatsapp_notices FOR INSERT TO authenticated
-  WITH CHECK(app_private.has_tenant_permission(tenant_id,'customers.read') AND sent_by=(select auth.uid()));
+  WITH CHECK(app_private.has_tenant_permission(tenant_id,'customers.read') AND sent_by=(select auth.uid())
+    AND EXISTS(SELECT 1 FROM public.customers c WHERE c.tenant_id=whatsapp_notices.tenant_id AND c.id=whatsapp_notices.customer_id));
 --> statement-breakpoint
 -- Auditoría de cambios de plantillas y de avisos abiertos.
 CREATE OR REPLACE FUNCTION app_private.audit_whatsapp_activity() RETURNS trigger

@@ -39,6 +39,8 @@ export async function loadNoticeData(access: Access, customers: CustomerRef[], o
   let paymentRows: { loan_id: string; amount: string | number; receipt_number: string | null; received_at: string; reversed_at: string | null }[] = [];
   if (loanIds.length) {
     try {
+      // La mora se genera al consultar; se refresca para no depender de otra pantalla.
+      await access.supabase.rpc("refresh_late_fees", { p_tenant_id: tenantId });
       const [contracts, paymentResult] = await Promise.all([
         access.supabase.from("credit_contracts").select("id,contract_number").eq("tenant_id", tenantId).in("id", loans.map((loan) => loan.contract_id)),
         access.supabase.from("payments").select("loan_id,amount,receipt_number,received_at,reversed_at").eq("tenant_id", tenantId).in("loan_id", loanIds).is("reversed_at", null).order("received_at", { ascending: false }).limit(1000),
