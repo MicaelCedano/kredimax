@@ -327,9 +327,9 @@ export async function createCreditApplication(_previousState: CreditApplicationA
     customer = { id: null, branch_id: null, full_name: parsedCustomer.data.fullName, identity_number: parsedCustomer.data.identityNumber, phone: parsedCustomer.data.phone, address: parsedCustomer.data.address };
   }
 
+  if (!parsed.data.employer) return { state: "invalid-customer", fieldErrors: { employer: incomeSource?.data === "business_owner" ? "Escribe el nombre del negocio." : "Escribe el empleo o la empresa." } };
   let businessDocuments: BusinessApplicationDocument[] = [];
   if (incomeSource?.data === "business_owner") {
-    if (!parsed.data.employer) return { state: "invalid-customer", fieldErrors: { employer: "Escribe el nombre del negocio." } };
     const result = await readBusinessApplicationDocuments(formData);
     if (result.fieldErrors) return { state: "business-documents-invalid", fieldErrors: result.fieldErrors };
     businessDocuments = result.documents;

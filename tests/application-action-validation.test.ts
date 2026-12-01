@@ -16,7 +16,7 @@ function request(imei: string, incomeSource = "employee") {
   const data = new FormData();
   for (const [name,value] of Object.entries({
     submissionKey:"81000000-0000-4000-8000-000000000001",customerMode:"new",customerFullName:"Cliente de prueba",
-    customerAddress:"Calle de prueba 1",incomeSource,employer:incomeSource === "business_owner" ? "  Negocio de prueba  " : "",
+    customerAddress:"Calle de prueba 1",incomeSource,employer:incomeSource === "business_owner" ? "  Negocio de prueba  " : "Empresa de prueba",
     brand:"Apple",model:"iPhone 13",imei,condition:"new",salePrice:"20000.00",termMonths:"5",frequency:"fortnightly",
     firstInstallmentDate:"2026-10-21",documentConsent:"on",
   })) data.set(name,value);
@@ -159,7 +159,7 @@ describe("Application validation before persistence", () => {
     await createCreditApplication(null, data);
     const applicant = rpc.mock.lastCall?.[1].p_quote_snapshot.applicant;
     expect(applicant?.incomeSource).toBe(incomeSource);
-    expect(applicant?.employer).toBe(incomeSource === "business_owner" ? "Negocio de prueba" : null);
+    expect(applicant?.employer).toBe(incomeSource === "business_owner" ? "Negocio de prueba" : "Empresa de prueba");
     expect(applicant?.businessDocumentFiles).toEqual(incomeSource === "business_owner" ? documents : undefined);
     if (incomeSource === "business_owner") {
       expect(uploadDocuments).toHaveBeenCalledWith(
@@ -191,6 +191,17 @@ describe("Document consent at application time", () => {
     data.delete("documentConsent");
     const result = await createCreditApplication(null, data);
     expect(result?.state).toBe("document-consent-required");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("Required employer", () => {
+  it("rejects an employee application without employer before any save", async () => {
+    const data = request("490154203237518");
+    data.set("employer", "   ");
+    const result = await createCreditApplication(null, data);
+    expect(result?.state).toBe("invalid-customer");
+    expect(result?.fieldErrors?.employer).toBeTruthy();
     expect(rpc).not.toHaveBeenCalled();
   });
 });
