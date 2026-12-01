@@ -146,6 +146,11 @@ export const financingSettings = pgTable("financing_settings", {
   recoveryTargetPercent: numeric("recovery_target_percent", { precision: 5, scale: 2 }).notNull().default("100.00"),
   recoveryEnabled: boolean("recovery_enabled").notNull().default(false),
   creditPolicy: jsonb("credit_policy").notNull().default({}),
+  lateFeeEnabled: boolean("late_fee_enabled").notNull().default(false),
+  lateFeePercent: numeric("late_fee_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+  lateFeeGraceDays: integer("late_fee_grace_days").notNull().default(0),
+  lateFeeModel: text("late_fee_model").notNull().default("single_per_installment"),
+  lateFeeEnabledFrom: date("late_fee_enabled_from"),
   updatedBy: uuid("updated_by"), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -286,3 +291,19 @@ export const notifications = pgTable("notifications", {
   category: varchar("category", { length: 60 }).notNull(), title: varchar("title", { length: 200 }).notNull(), body: text("body").notNull(),
   readAt: timestamp("read_at", { withTimezone: true }), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("notifications_user_created_idx").on(t.userId, t.createdAt)]);
+
+export const lateFees = pgTable("late_fees", {
+  id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  loanId: uuid("loan_id").notNull(), installmentId: uuid("installment_id").notNull(),
+  baseAmount: numeric("base_amount", { precision: 14, scale: 2 }).notNull(), percent: numeric("percent", { precision: 5, scale: 2 }).notNull(),
+  graceDays: integer("grace_days").notNull(), amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+  amountPaid: numeric("amount_paid", { precision: 14, scale: 2 }).notNull().default("0"), waivedAmount: numeric("waived_amount", { precision: 14, scale: 2 }).notNull().default("0"),
+  status: text("status").notNull().default("open"), assessedOn: date("assessed_on").notNull(),
+  waivedAt: timestamp("waived_at", { withTimezone: true }), waivedBy: uuid("waived_by"), waivedReason: text("waived_reason"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+export const paymentLateFeeAllocations = pgTable("payment_late_fee_allocations", {
+  id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  paymentId: uuid("payment_id").notNull(), lateFeeId: uuid("late_fee_id").notNull(), loanId: uuid("loan_id").notNull(),
+  amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+});

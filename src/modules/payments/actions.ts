@@ -130,3 +130,21 @@ export async function reverseLoanPayment(_previousState: PaymentActionState, for
   for (const path of ["/cobros", "/recibos", "/cajas", "/reportes", "/financiamientos", "/auditoria", "/mdm"]) revalidatePath(path);
   redirect("/cobros?estado=revertido");
 }
+
+const waiveSchema = z.object({ lateFeeId: z.string().uuid(), reason: z.string().trim().min(5).max(500) });
+
+export async function waiveLateFee(_previousState: PaymentActionState, formData: FormData): Promise<PaymentActionState> {
+  const access = await getTenantAccess("settings.manage");
+  if (!access.ok) {
+    if (access.reason === "unauthenticated") redirect("/login");
+    return { state: "forbidden" };
+  }
+  const parsed = waiveSchema.safeParse({ lateFeeId: String(formData.get("lateFeeId") ?? ""), reason: String(formData.get("reason") ?? "") });
+  if (!parsed.success) return { state: "waive-invalid" };
+  const { error } = await access.supabase.rpc("waive_late_fee", { p_late_fee_id: parsed.data.lateFeeId, p_reason: parsed.data.reason });
+  if (error) return { state: error.message.includes("FORBIDDEN") ? "forbidden" : error.message.includes("NOT_OPEN") ? "waive-closed" : "waive-error" };
+  revalidatePath("/cobros");
+  revalidatePath("/financiamientos");
+  revalidatePath("/auditoria");
+  redirect("/cobros?estado=mora-perdonada");
+}

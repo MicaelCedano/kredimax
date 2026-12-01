@@ -3,14 +3,14 @@ import { PanelHeading } from "@/components/ui/panel-heading";
 import { MoneyInput } from "@/components/forms/money-input";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Settings2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Clock, Settings2, ShieldCheck } from "lucide-react";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
 import { AppearanceControl } from "@/components/ui/appearance-control";
 import { PreservedActionForm } from "@/components/forms/preserved-action-form";
 import { getTenantAccess } from "@/lib/security/tenant-access";
 import { DEFAULT_FINANCING_SETTINGS } from "@/modules/financing/calculator";
-import { saveFinancingSettings } from "@/modules/financing/actions";
+import { saveFinancingSettings, saveLateFeeSettings } from "@/modules/financing/actions";
 import { resolveCreditPolicy } from "@/modules/credit-evaluation/engine";
 import { saveCreditPolicySettings } from "@/modules/credit-evaluation/actions";
 
@@ -22,7 +22,7 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
   if (!access.ok) return <div className="min-h-screen bg-canvas"><Sidebar/><Topbar/><main id="main-content" tabIndex={-1} className="km-main px-5 py-10 lg:ml-[244px]"><p role="alert" className="rounded-xl border border-warning-line bg-warning-soft p-4 text-sm text-warning">Solo un administrador puede cambiar los valores predeterminados del financiamiento.</p><Link href="/" className="mt-4 inline-flex text-sm font-semibold text-accent">Volver al dashboard</Link></main></div>;
   const { data, error } = await access.supabase
     .from("financing_settings")
-    .select("down_payment_percent,annual_rate_percent,legal_expenses,allowed_terms,recovery_enabled,credit_policy")
+    .select("down_payment_percent,annual_rate_percent,legal_expenses,allowed_terms,recovery_enabled,credit_policy,late_fee_enabled,late_fee_percent,late_fee_grace_days")
     .eq("tenant_id", access.membership.tenant_id)
     .maybeSingle();
   const allowedTerms = data?.allowed_terms ?? [...DEFAULT_FINANCING_SETTINGS.allowedTerms];
@@ -34,7 +34,8 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
     <section className="km-panel mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-4 p-5"><div><h2 className="text-base font-semibold text-ink">Apariencia</h2><p className="mt-1 text-sm text-muted">Elige cómo se ve KrediMax en este dispositivo.</p></div><AppearanceControl expanded/></section>
     {estado === "guardada" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">Los valores predeterminados de financiamiento quedaron guardados y auditados.</p>}
     {estado === "politica-guardada" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">Las políticas de evaluación crediticia interna quedaron guardadas y auditadas.</p>}
-    {estado && estado !== "guardada" && estado !== "politica-guardada" && <p role="alert" className="mb-4 rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">No se pudieron guardar los valores; revisa las ponderaciones (deben sumar 100), los umbrales y los porcentajes.</p>}
+    {estado === "mora-guardada" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">La configuración de mora quedó guardada y auditada.</p>}
+    {estado && !["guardada", "politica-guardada", "mora-guardada"].includes(estado) && <p role="alert" className="mb-4 rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">No se pudieron guardar los valores; revisa las ponderaciones (deben sumar 100), los umbrales y los porcentajes.</p>}
     {error ? <p role="alert" className="rounded-xl border border-warning-line bg-warning-soft p-4 text-sm text-warning">No se pudo leer la configuración local.</p> : (
       <div className="grid max-w-6xl gap-6 xl:grid-cols-2">
         <section className="km-panel rounded-xl border border-line bg-surface p-5 sm:p-7">
@@ -93,6 +94,21 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
             </div>
 
             <SubmitButton className="km-primary inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Guardar políticas crediticias</SubmitButton>
+          </PreservedActionForm>
+        </section>
+        <section className="km-panel rounded-xl border border-line bg-surface p-5 sm:p-7 xl:col-span-2">
+          <PanelHeading title="Mora por atraso (cláusula 7 del contrato)" description="Cargo único sobre la cuota vencida una vez pasados los días de gracia. Viene desactivado; déjalo así hasta que lo necesites." icon={Clock} inset="settings"/>
+          <PreservedActionForm action={saveLateFeeSettings} className="space-y-5" messages={{
+            "late-fee-invalid": "Revisa el porcentaje (0 a 100) y los días de gracia (0 a 365).",
+            "late-fee-save-error": "No se pudo guardar la configuración de mora; intenta nuevamente.",
+            forbidden: "Solo un administrador puede cambiar la mora.",
+          }}>
+            <label className="flex items-start gap-3 rounded-lg border border-accent-line bg-accent-soft p-3 text-xs leading-5 text-accent"><input type="checkbox" name="lateFeeEnabled" value="on" defaultChecked={data?.late_fee_enabled ?? false} className="mt-0.5 accent-blue-700"/><span><b>Cobrar mora por cuotas vencidas.</b><br/>Solo se aplica a cuotas que venzan desde el día en que se activa. Con el porcentaje en 0 no se genera ningún cargo, así que puedes dejarla habilitada y fijar el porcentaje cuando lo necesites. Cada cuota vencida recibe un solo cargo; el administrador puede perdonarlo con motivo.</span></label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-xs font-semibold text-secondary">Porcentaje de mora (%)<input required type="number" name="lateFeePercent" min="0" max="100" step="0.01" defaultValue={Number(data?.late_fee_percent ?? 0).toFixed(2)} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></label>
+              <label className="block text-xs font-semibold text-secondary">Días de gracia<input required type="number" name="lateFeeGraceDays" min="0" max="365" step="1" defaultValue={data?.late_fee_grace_days ?? 0} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></label>
+            </div>
+            <SubmitButton className="km-primary inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Guardar configuración de mora</SubmitButton>
           </PreservedActionForm>
         </section>
       </div>

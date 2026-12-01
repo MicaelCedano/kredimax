@@ -610,6 +610,20 @@
       "when": 1795732800000,
       "tag": "0090_private_customer_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1795732800001,
+      "tag": "0091_late_fees",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1795819200000,
+      "tag": "0092_late_fee_open_installments",
+      "breakpoints": true
     }
   ]
 }
