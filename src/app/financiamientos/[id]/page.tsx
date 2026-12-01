@@ -5,6 +5,8 @@ import { PrintButton } from "@/components/print-button";
 import { formatDop, formatDopCents, decimalToCents } from "@/lib/format-money";
 import { getContractBreakdownBySequence } from "@/lib/contract-breakdown";
 import { getTenantAccess } from "@/lib/security/tenant-access";
+import { NoticeWhatsapp } from "@/modules/notices/notice-whatsapp";
+import { loadNoticeData } from "@/modules/notices/data.server";
 
 const businessDateTime = new Intl.DateTimeFormat("es-DO", {
   dateStyle: "medium", timeStyle: "short", timeZone: "America/Santo_Domingo",
@@ -95,6 +97,8 @@ export default async function LoanStatementPage({ params }: { params: Promise<{ 
     return <main id="main-content" tabIndex={-1} className="mx-auto max-w-3xl p-5 sm:p-8"><Link href="/financiamientos" className="text-sm font-semibold text-accent">← Financiamientos</Link><p role="alert" className="mt-6 rounded-lg border border-warning-line bg-warning-soft p-4 text-sm text-warning">No se pudo cargar el estado de cuenta. Verifica tu acceso a la sucursal e inténtalo de nuevo.</p></main>;
   }
 
+  const notices = await loadNoticeData(access, [{ id: loan.customer_id, name: customerResult.data.full_name }], { loanId: loan.id });
+  const noticeVars = notices.vars[loan.customer_id];
   const installments = installmentResult.data ?? [];
   const payments = paymentResult.data ?? [];
   const contractBreakdown = getContractBreakdownBySequence(contractResult.data.terms, installments);
@@ -134,7 +138,7 @@ export default async function LoanStatementPage({ params }: { params: Promise<{ 
   return <main id="main-content" tabIndex={-1} className="km-statement mx-auto min-h-screen max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
       <Link href="/financiamientos" className="text-sm font-semibold text-accent hover:text-accent">← Volver a financiamientos</Link>
-      <PrintButton/>
+      <div className="flex flex-wrap items-center gap-4">{noticeVars && <NoticeWhatsapp customerId={loan.customer_id} loanId={loan.id} phone={customerResult.data.phone} templates={notices.templates} vars={noticeVars} defaultTemplate={Number(noticeVars.dias_atraso) > 0 ? "cuota_vencida" : "recordatorio"} label="Enviar aviso por WhatsApp"/>}<PrintButton/></div>
     </div>
     <header className="mb-6 rounded-2xl bg-[#09203d] p-5 text-white sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-4">

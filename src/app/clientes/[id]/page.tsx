@@ -24,6 +24,8 @@ import { HomeLocationInput } from "@/components/forms/gps-location-input";
 import { PreservedActionForm } from "@/components/forms/preserved-action-form";
 import { formatDop } from "@/lib/format-money";
 import { getTenantAccess } from "@/lib/security/tenant-access";
+import { NoticeWhatsapp } from "@/modules/notices/notice-whatsapp";
+import { loadNoticeData } from "@/modules/notices/data.server";
 import { updateCustomer } from "@/modules/customers/actions";
 import { CreditProfilePanel } from "@/modules/credit-evaluation/credit-profile-panel";
 import { evaluateCustomerCredit } from "@/modules/credit-evaluation/engine";
@@ -116,6 +118,9 @@ export default async function CustomerDetailPage({
   ]);
 
   if (!customer || error) notFound();
+  const notices = await loadNoticeData(access, [{ id: customer.id, name: customer.full_name }]);
+  const noticeVars = notices.vars[customer.id];
+  const noticeDefault = noticeVars && Number(noticeVars.dias_atraso) > 0 ? "cuota_vencida" : "recordatorio";
   const canWrite =
     writeAccess.ok &&
     (writeAccess.membership.role === "tenant_admin" ||
@@ -268,6 +273,7 @@ export default async function CustomerDetailPage({
               </div>
               {canWrite && <CustomerPhotoEditor customerId={customer.id} hasPhoto={Boolean(photo)}/>}
               <Link href={`/recibos?customer=${customer.id}`} className="mt-4 inline-flex text-xs font-semibold text-accent">Ver vouchers del cliente →</Link>
+              {noticeVars && <div className="mt-2"><NoticeWhatsapp customerId={customer.id} phone={customer.phone} templates={notices.templates} vars={noticeVars} defaultTemplate={noticeDefault} label="Enviar aviso por WhatsApp"/></div>}
               <h2 className="mt-4 break-words text-xl font-bold tracking-tight">
                 {customer.full_name}
               </h2>

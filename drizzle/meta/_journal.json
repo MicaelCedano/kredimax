@@ -624,6 +624,13 @@
       "when": 1795819200000,
       "tag": "0092_late_fee_open_installments",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1795905600000,
+      "tag": "0093_whatsapp_notice_templates",
+      "breakpoints": true
     }
   ]
 }
