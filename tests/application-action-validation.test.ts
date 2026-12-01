@@ -18,7 +18,7 @@ function request(imei: string, incomeSource = "employee") {
     submissionKey:"81000000-0000-4000-8000-000000000001",customerMode:"new",customerFullName:"Cliente de prueba",
     customerAddress:"Calle de prueba 1",incomeSource,employer:incomeSource === "business_owner" ? "  Negocio de prueba  " : "",
     brand:"Apple",model:"iPhone 13",imei,condition:"new",salePrice:"20000.00",termMonths:"5",frequency:"fortnightly",
-    firstInstallmentDate:"2026-10-21",
+    firstInstallmentDate:"2026-10-21",documentConsent:"on",
   })) data.set(name,value);
   return data;
 }
@@ -182,5 +182,15 @@ describe("Application validation before persistence", () => {
     const result = await reviewCreditApplication(null, form);
     if (paymentDistribution === "level_v1" || paymentDistribution === "balanced_20_v1") expect(rpc).toHaveBeenCalledWith("review_credit_application", expect.objectContaining({ p_application_id: applicationId, p_decision: "approved" }));
     else { expect(result).toEqual({ state: "recovery-review-required" }); expect(rpc).not.toHaveBeenCalled(); }
+  });
+});
+
+describe("Document consent at application time", () => {
+  it("rejects an application without the customer's document consent before any save", async () => {
+    const data = request("490154203237518");
+    data.delete("documentConsent");
+    const result = await createCreditApplication(null, data);
+    expect(result?.state).toBe("document-consent-required");
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

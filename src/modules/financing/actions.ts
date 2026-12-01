@@ -19,7 +19,9 @@ import { evaluateCustomerCredit, riskLabelForLevel, type CreditRiskLevel, type V
 import { computeAndPersistCustomerEvaluation, loadCustomerInternalHistory, loadTenantCreditPolicy } from "@/modules/credit-evaluation/service";
 import { formatIdentityInput, formatPhoneInput, normalizeMoneyInput, REFERENCE_RELATIONSHIPS, uppercaseCustomerName } from "@/modules/financing/input-format";
 import { loadHandoverContext } from "@/modules/financing/handover-context.server";
-import { isProvisionalActReference, missingHandoverFields } from "@/modules/financing/handover-requirements";
+import { missingHandoverFields } from "@/modules/financing/handover-requirements";
+import { customerDocumentErrorMessages, readCustomerDocumentFile, storeCustomerDocument } from "@/lib/customer-documents.server";
+import { DOCUMENT_CONSENT_VERSION } from "@/modules/financing/customer-documents";
 
 const uuidSchema = z.string().uuid();
 const incomeSourceSchema = z.enum(applicationIncomeSources.map(({ value }) => value));
@@ -55,6 +57,7 @@ const applicationSchema = z.object({
   referenceRelationship: z.enum(["", ...REFERENCE_RELATIONSHIPS]),
   referencePhone: z.string().trim().transform(formatPhoneInput).pipe(z.string().max(40)),
   referenceConsent: z.enum(["on", ""]),
+  documentConsent: z.enum(["on", ""]),
 });
 
 function value(formData: FormData, key: string) {
@@ -293,9 +296,14 @@ export async function createCreditApplication(_previousState: CreditApplicationA
   const parsed = applicationSchema.safeParse(Object.fromEntries([
     "submissionKey", "customerMode", "customerId", "customerFullName", "customerIdentityNumber", "customerPhone", "customerAddress", "branchId", "brand", "model", "imei", "condition",
     "salePrice", "downPaymentPercent", "termMonths", "frequency", "firstInstallmentDate", "employer", "monthlyIncome",
-    "referenceName", "referencePhone", "referenceRelationship", "referenceIdentityNumber", "referenceConsent",
+    "referenceName", "referencePhone", "referenceRelationship", "referenceIdentityNumber", "referenceConsent", "documentConsent",
   ].map((key) => [key, value(formData, key)])));
   if (!parsed.success) return { state: "invalid-form", fieldErrors: applicationIssueFields(parsed.error.issues) };
+
+  if (parsed.data.documentConsent !== "on") return { state: "document-consent-required", fieldErrors: { documentConsent: "Confirma el consentimiento del cliente para continuar." } };
+  const identityFile = formData.get("identityDocument");
+  const identityDocument = identityFile && typeof identityFile !== "string" && identityFile.size ? await readCustomerDocumentFile(identityFile) : null;
+  if (identityDocument?.error) return { state: "customer-document-invalid", fieldErrors: { identityDocument: customerDocumentErrorMessages[identityDocument.error] } };
 
   const incomeSource = parsed.data.customerMode === "new" ? incomeSourceSchema.safeParse(value(formData, "incomeSource")) : null;
   if (incomeSource && !incomeSource.success) {
@@ -480,6 +488,7 @@ export async function createCreditApplication(_previousState: CreditApplicationA
     return { state: "save-error" };
   }
 
+  let cedulaFailed = false;
   try {
     let targetCustomerId = customer.id;
     if (!targetCustomerId && applicationId) {
@@ -489,6 +498,16 @@ export async function createCreditApplication(_previousState: CreditApplicationA
         .eq("id", applicationId)
         .maybeSingle();
       targetCustomerId = appRow?.customer_id ?? null;
+    }
+    if (!targetCustomerId && identityDocument?.bytes) cedulaFailed = true;
+    if (targetCustomerId && applicationId) {
+      // The customer's consent is given when applying: keep proof with the application, then store the cédula.
+      const consent = await access.supabase.rpc("record_application_document_consent", { p_application_id: applicationId, p_version: DOCUMENT_CONSENT_VERSION });
+      if (consent.error) cedulaFailed = Boolean(identityDocument?.bytes);
+      else if (identityDocument?.bytes) {
+        const stored = await storeCustomerDocument(access.supabase, { tenantId: access.membership.tenant_id, customerId: targetCustomerId, applicationId, type: "cedula", bytes: identityDocument.bytes, mimeType: identityDocument.mimeType });
+        if ("error" in stored) cedulaFailed = true;
+      }
     }
     if (targetCustomerId) {
       if (parsed.data.employer || income || hasReference) {
@@ -522,7 +541,7 @@ export async function createCreditApplication(_previousState: CreditApplicationA
   revalidatePath("/clientes");
   revalidatePath("/dispositivos");
   revalidatePath("/dispositivos/[id]", "page");
-  redirect("/solicitudes?estado=creada");
+  redirect(cedulaFailed ? `/solicitudes/${applicationId}?estado=cedula-pendiente` : "/solicitudes?estado=creada");
 }
 
 const settingsSchema = z.object({
@@ -666,22 +685,24 @@ export async function activateApprovedLoan(_previous: LoanActivationState, formD
     idempotencyKey: uuidSchema,
     paymentMethod: z.enum(["cash", "bank_transfer", "card", "other"]),
     paymentReference: z.string().trim().max(120),
-    signedDocumentPath: z.string().trim().min(3).max(1000),
+    documentConsent: z.enum(["on", ""]),
     contractEvidenceAttested: z.literal("on"),
     notarialActAttested: z.literal("on"),
     // A date input's browser `max` is presentation only; Server Actions are
     // public POST entry points, so reject impossible calendar dates here too.
     deliveryDate: z.iso.date(),
-  }).safeParse(Object.fromEntries(["applicationId", "loanId", "idempotencyKey", "paymentMethod", "paymentReference", "signedDocumentPath", "contractEvidenceAttested", "notarialActAttested", "deliveryDate"]
+  }).safeParse(Object.fromEntries(["applicationId", "loanId", "idempotencyKey", "paymentMethod", "paymentReference", "documentConsent", "contractEvidenceAttested", "notarialActAttested", "deliveryDate"]
     .map((key) => [key, value(formData, key)])));
   if (!parsed.success) return { error: "Completa el método/referencia del inicial, confirma el contrato firmado/documentado y el acta notarial definitiva firmada y usa una fecha de entrega válida." };
-  if (isProvisionalActReference(parsed.data.signedDocumentPath)) return { error: "El ejemplo provisional del acta no puede registrarse como documento definitivo firmado." };
+  const contractFile = await readCustomerDocumentFile(formData.get("signedContractFile"));
+  if (contractFile.error) return { error: `Contrato firmado: ${customerDocumentErrorMessages[contractFile.error]}` };
 
   let context;
   try { context = await loadHandoverContext(parsed.data.applicationId, access); }
   catch { return { error: "No se pudo verificar el expediente para la entrega. Intenta de nuevo." }; }
   if (!context || context.loan.id !== parsed.data.loanId) return { error: "La solicitud y el préstamo no están disponibles para esta entrega en tu sucursal." };
   const loan = context.loan;
+  let signedDocumentPath = "";
   // Keep idempotent retries of active loans; require a complete server-read
   // profile for a new activation. A client flag cannot skip this check.
   const missing = missingHandoverFields(context.customer);
@@ -694,12 +715,24 @@ export async function activateApprovedLoan(_previous: LoanActivationState, formD
   let evidence;
   try { evidence = await readPaymentEvidence(formData, parsed.data.paymentMethod); }
   catch (error) { return { error: error instanceof PaymentEvidenceError ? error.message : "No se pudo leer la evidencia del pago inicial." }; }
+  if (loan.status === "approved") {
+    // Upload the signed contract to private storage first; its path becomes the contract's document reference.
+    if (parsed.data.documentConsent === "on") {
+      await access.supabase.rpc("record_application_document_consent", { p_application_id: parsed.data.applicationId, p_version: DOCUMENT_CONSENT_VERSION });
+    }
+    const stored = await storeCustomerDocument(access.supabase, { tenantId: access.membership.tenant_id, customerId: String((loan as { customer_id?: string }).customer_id), applicationId: parsed.data.applicationId, type: "contrato_firmado", bytes: contractFile.bytes, mimeType: contractFile.mimeType });
+    if ("error" in stored) return { error: `No se pudo guardar el contrato firmado. ${customerDocumentErrorMessages[stored.error]}` };
+    signedDocumentPath = stored.path;
+  } else {
+    signedDocumentPath = (context.contract as { document_path?: string | null } | null)?.document_path ?? "";
+  }
+  if (!signedDocumentPath) return { error: "Este financiamiento ya no está pendiente de formalización." };
   const { data: paymentId, error } = await access.supabase.rpc("activate_approved_loan_with_evidence", {
     p_loan_id: parsed.data.loanId,
     p_payment_method: parsed.data.paymentMethod,
     p_reference: parsed.data.paymentReference || null,
     p_idempotency_key: parsed.data.idempotencyKey,
-    p_signed_document_path: parsed.data.signedDocumentPath,
+    p_signed_document_path: signedDocumentPath,
     p_contract_evidence_attested: parsed.data.contractEvidenceAttested === "on",
     p_delivery_date: parsed.data.deliveryDate,
     p_evidence_image: evidence.image,
