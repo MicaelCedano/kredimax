@@ -499,10 +499,12 @@ export async function createCreditApplication(_previousState: CreditApplicationA
         .maybeSingle();
       targetCustomerId = appRow?.customer_id ?? null;
     }
+    if (!targetCustomerId && identityDocument?.bytes) cedulaFailed = true;
     if (targetCustomerId && applicationId) {
       // The customer's consent is given when applying: keep proof with the application, then store the cédula.
       const consent = await access.supabase.rpc("record_application_document_consent", { p_application_id: applicationId, p_version: DOCUMENT_CONSENT_VERSION });
-      if (!consent.error && identityDocument?.bytes) {
+      if (consent.error) cedulaFailed = Boolean(identityDocument?.bytes);
+      else if (identityDocument?.bytes) {
         const stored = await storeCustomerDocument(access.supabase, { tenantId: access.membership.tenant_id, customerId: targetCustomerId, applicationId, type: "cedula", bytes: identityDocument.bytes, mimeType: identityDocument.mimeType });
         if ("error" in stored) cedulaFailed = true;
       }

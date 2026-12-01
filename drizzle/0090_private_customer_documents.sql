@@ -98,5 +98,9 @@ BEGIN
         AND a.document_consent_at IS NOT NULL
         AND (app_private.has_branch_permission(a.tenant_id,a.branch_id,'customers.write')
           OR app_private.has_branch_permission(a.tenant_id,a.branch_id,'financing.activate'))))$p$;
+  -- Lets the uploader remove an object whose registration failed; registered documents can never be deleted by API roles.
+  EXECUTE $p$CREATE POLICY customer_documents_objects_delete_unregistered ON storage.objects FOR DELETE TO authenticated
+    USING(bucket_id='customer-documents' AND owner_id=(SELECT auth.uid())::text
+      AND NOT EXISTS(SELECT 1 FROM public.customer_documents d WHERE d.storage_path=name))$p$;
 END
 $storage$;

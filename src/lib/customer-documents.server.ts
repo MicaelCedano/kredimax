@@ -37,6 +37,8 @@ export async function storeCustomerDocument(supabase: SupabaseClient, input: {
     p_content_type: input.mimeType, p_size_bytes: input.bytes.length,
   });
   if (error) {
+    // Best effort: drop the untracked object so no personal document is left without a metadata row.
+    await supabase.storage.from(CUSTOMER_DOCUMENT_BUCKET).remove([path]);
     if (error.message.includes("CONSENT_REQUIRED")) return { error: "consent-required" };
     if (error.message.includes("FORBIDDEN")) return { error: "forbidden" };
     return { error: "upload-failed" };
