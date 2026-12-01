@@ -1,7 +1,8 @@
 import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getTenantAccess, revalidatePath, redirect, rpc, loadHandoverContext } = vi.hoisted(() => ({
+const { getTenantAccess, revalidatePath, redirect, rpc, loadHandoverContext, storeCustomerDocument } = vi.hoisted(() => ({
+  storeCustomerDocument: vi.fn(),
   getTenantAccess: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
@@ -13,6 +14,7 @@ vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/lib/security/tenant-access", () => ({ getTenantAccess }));
 vi.mock("@/modules/financing/handover-context.server", () => ({ loadHandoverContext }));
+vi.mock("@/lib/customer-documents.server", async (original) => ({ ...(await original<typeof import("@/lib/customer-documents.server")>()), storeCustomerDocument }));
 
 import { activateApprovedLoan } from "@/modules/financing/actions";
 
@@ -29,7 +31,7 @@ function formData(includeAttestation: boolean) {
   form.set("idempotencyKey", ids.idempotencyKey);
   form.set("paymentMethod", "cash");
   form.set("paymentReference", "RECIBO-PRUEBA-01");
-  form.set("signedDocumentPath", "expediente/contrato-ficticio-01");
+  form.set("signedContractFile", new File([new TextEncoder().encode("%PDF-1.4 contrato")], "contrato.pdf", { type: "application/pdf" }));
   if (includeAttestation) form.set("contractEvidenceAttested", "on");
   form.set("notarialActAttested", "on");
   form.set("deliveryDate", "2026-10-20");
@@ -55,6 +57,7 @@ describe("activateApprovedLoan", () => {
     vi.clearAllMocks();
     getTenantAccess.mockResolvedValue(allowedAccess());
     rpc.mockResolvedValue({ error: null });
+    storeCustomerDocument.mockResolvedValue({ path: "tenant-test/cliente/contrato_firmado-1.pdf" });
     loadHandoverContext.mockResolvedValue({ loan: { id: ids.loanId, branch_id: "branch-test", status: "approved" }, customer: { identity_number: "DEMO-01", phone: "809-555-0101", address: "Dirección de prueba", home_location: "Referencia de prueba para la vivienda", reference_name: "Referencia de prueba", reference_phone: "809-555-0102" } });
     redirect.mockImplementation((path: string) => { throw new Error(`NEXT_REDIRECT:${path}`); });
   });
@@ -90,13 +93,6 @@ describe("activateApprovedLoan", () => {
     form.delete("notarialActAttested");
     expect((await activateApprovedLoan({}, form)).error).toMatch(/acta notarial definitiva/);
     expect(loadHandoverContext).not.toHaveBeenCalled();
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("refuses the generated provisional act as signed evidence", async () => {
-    const form = formData(true);
-    form.set("signedDocumentPath", `http://127.0.0.1:3000/solicitudes/${ids.applicationId}/acta`);
-    expect((await activateApprovedLoan({}, form)).error).toMatch(/ejemplo provisional/);
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -137,12 +133,13 @@ describe("activateApprovedLoan", () => {
       p_payment_method: "cash",
       p_reference: "RECIBO-PRUEBA-01",
       p_idempotency_key: ids.idempotencyKey,
-      p_signed_document_path: "expediente/contrato-ficticio-01",
+      p_signed_document_path: "tenant-test/cliente/contrato_firmado-1.pdf",
       p_contract_evidence_attested: true,
       p_delivery_date: "2026-10-20",
       p_evidence_image: expect.stringMatching(/^\\x52494646/),
       p_signed_receipt_attested: true,
     });
+    expect(storeCustomerDocument).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "contrato_firmado", applicationId: ids.applicationId }));
     expect(revalidatePath).toHaveBeenCalledWith("/cobros");
   });
 });

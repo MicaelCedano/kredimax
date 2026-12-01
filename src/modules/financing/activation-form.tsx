@@ -6,17 +6,19 @@ import { PrintBeforePayment } from "@/modules/payments/print-before-payment";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { LoaderCircle } from "lucide-react";
 import { usePreservedFormValues } from "@/components/forms/preserved-action-form";
+import { DOCUMENT_CONSENT_TEXT } from "@/modules/financing/customer-documents";
 import { activateApprovedLoan, type LoanActivationState } from "@/modules/financing/actions";
 
 const initialState: LoanActivationState = {};
 
-export function LoanActivationForm({ applicationId, loanId, idempotencyKey, initialAmount, today, profileComplete = true }: {
+export function LoanActivationForm({ applicationId, loanId, idempotencyKey, initialAmount, today, profileComplete = true, consentRecorded = true }: {
   applicationId: string;
   loanId: string;
   idempotencyKey: string;
   initialAmount: string;
   today: string;
   profileComplete?: boolean;
+  consentRecorded?: boolean;
 }) {
   const [method, setMethod] = useState("cash");
   const [state, formAction, pending] = useActionState(activateApprovedLoan, initialState);
@@ -40,15 +42,19 @@ export function LoanActivationForm({ applicationId, loanId, idempotencyKey, init
     </label>
     <PrintBeforePayment loanId={loanId} type="down_payment" idempotencyKey={idempotencyKey}/>
     <PaymentEvidenceInput key={method} method={method} disabled={pending}/>
-    <label className="block text-xs font-semibold text-secondary">Referencia del expediente definitivo firmado (contrato y acta) *
-      <input required name="signedDocumentPath" minLength={3} maxLength={1000} autoComplete="off" className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" placeholder="Identificador interno del expediente"/>
+    <label className="block text-xs font-semibold text-secondary">Contrato firmado y acta definitiva (PDF o imagen, 4 MB máx.) *
+      <input required type="file" name="signedContractFile" accept="application/pdf,image/jpeg,image/png,image/webp" className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/>
     </label>
+    {!consentRecorded && <label className="flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft p-3 text-xs leading-5 text-warning">
+      <input required type="checkbox" name="documentConsent" className="mt-1"/>
+      <span>{DOCUMENT_CONSENT_TEXT}</span>
+    </label>}
     <label className="flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft p-3 text-xs leading-5 text-warning">
       <input required type="checkbox" name="contractEvidenceAttested" className="mt-1 accent-amber-700"/>
       <span>Confirmo que verifiqué que el contrato está firmado y documentado en el expediente indicado.</span>
     </label>
     <label className="flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft p-3 text-xs leading-5 text-warning"><input required type="checkbox" name="notarialActAttested" className="mt-1"/><span>Confirmo que verifiqué el acta notarial definitiva firmada y que está en el expediente indicado. El ejemplo provisional de KrediMax no es el documento firmado.</span></label>
-    <p className="text-[11px] leading-5 text-muted">Esta referencia corresponde al contrato firmado y al acta definitiva archivados en el expediente. Se conserva la declaración del operador; este campo no sube archivos ni verifica su autenticidad notarial. La imagen del pago inicial se adjunta por separado.</p>
+    <p className="text-[11px] leading-5 text-muted">El archivo se guarda en almacenamiento privado, con acceso solo para el personal autorizado. Se conserva la declaración del operador; la aplicación no verifica la autenticidad notarial. La imagen del pago inicial se adjunta por separado.</p>
     <label className="block text-xs font-semibold text-secondary">Fecha de entrega del equipo *
       <input required type="date" name="deliveryDate" max={today} defaultValue={today} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/>
     </label>
