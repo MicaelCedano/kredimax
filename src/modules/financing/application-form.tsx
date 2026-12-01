@@ -23,6 +23,7 @@ import { formatDop } from "@/lib/format-money";
 import { imeiValidationMessage } from "@/lib/validation/imei";
 import { applicationFields } from "@/modules/financing/application-errors";
 import { applicationIncomeSources, businessDocumentRequirements, businessDocumentsUnavailableMessage } from "@/modules/financing/application-income";
+import { DOCUMENT_CONSENT_TEXT } from "@/modules/financing/customer-documents";
 import { BusinessDocumentInputs } from "@/modules/financing/business-document-inputs";
 import { hasVariableInstallments, InstallmentSummary } from "@/modules/financing/installment-summary";
 import { DownPaymentSelector } from "@/modules/financing/down-payment-selector";
@@ -69,6 +70,8 @@ const applicationErrorMessages: Record<string, string> = {
   "invalid-form": "Hay datos con formato inválido. Revisa los campos indicados abajo.",
   "business-documents-invalid": "Revisa los archivos adjuntos requeridos para negocio propio.",
   "application-drive-not-configured": businessDocumentsUnavailableMessage,
+  "document-consent-required": "Confirma el consentimiento del cliente.",
+  "customer-document-invalid": "Revisa el archivo de la cédula.",
   "application-drive-upload-failed": "No se pudieron guardar los archivos. Vuelve a intentarlo.",
   "invalid-customer": "Revisa el nombre y los datos del cliente.",
   "customer-not-found": "El cliente seleccionado ya no está disponible. Búscalo de nuevo.",
@@ -441,6 +444,13 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
           <Field label="Teléfono de referencia"><input type="tel" name="referencePhone" maxLength={40} onChange={(event) => formatInputElement(event.currentTarget, formatPhoneInput)} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" placeholder="809-000-0000"/></Field>
         </div>
         <label className="mt-3 flex items-start gap-2 text-[11px] leading-4 text-secondary"><input type="checkbox" name="referenceConsent" className="mt-0.5 accent-blue-700"/><span>Confirmo que tengo autorización para registrar los datos de contacto de esta referencia. Se guarda solo si completo nombre y teléfono.</span></label>
+
+        <label className="mt-3 flex items-start gap-2 text-[11px] leading-4 text-secondary"><input type="checkbox" name="documentConsent" required className="mt-0.5 accent-blue-700"/><span><b>Consentimiento del cliente *</b> {DOCUMENT_CONSENT_TEXT}</span></label>
+        {serverFieldErrors.documentConsent && <p role="alert" className="mt-1 text-xs text-danger">{serverFieldErrors.documentConsent}</p>}
+        <label className="mt-3 block text-xs font-semibold text-secondary">Cédula del cliente (opcional; PDF o imagen, 4 MB máx.)
+          <input type="file" name="identityDocument" accept="application/pdf,image/jpeg,image/png,image/webp" className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/>
+        </label>
+        {serverFieldErrors.identityDocument && <p role="alert" className="mt-1 text-xs text-danger">{serverFieldErrors.identityDocument}</p>}
 
         {/* Loaded Customer Credit Evaluation Summary inside Step 0 */}
         {activeCreditSummary && (customerMode === "existing" ? Boolean(selectedCustomer) : Boolean(monthlyIncomeInput.trim())) && (

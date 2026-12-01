@@ -15,8 +15,8 @@ describe("LoanActivationForm", () => {
 
     expect(markup).toMatch(/<input(?=[^>]*type="checkbox")(?=[^>]*name="contractEvidenceAttested")(?=[^>]*required="")[^>]*\/>/);
     expect(markup).toContain("Confirmo que verifiqué que el contrato está firmado y documentado");
-    expect(markup).toContain("name=\"signedDocumentPath\"");
-    expect(markup).toContain("Esta referencia corresponde al contrato firmado");
+    expect(markup).toMatch(/<input(?=[^>]*type="file")(?=[^>]*name="signedContractFile")(?=[^>]*required="")[^>]*\/>/);
+    expect(markup).toContain("almacenamiento privado");
     expect(markup).toContain('name="paymentEvidence"');
     expect(markup).toContain('name="signedReceiptAttested"');
     expect(markup).toContain("recibo firmado por el cliente");
