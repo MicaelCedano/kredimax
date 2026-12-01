@@ -3,7 +3,7 @@ import { PanelHeading } from "@/components/ui/panel-heading";
 import { MoneyInput } from "@/components/forms/money-input";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Clock, Settings2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Clock, MessageCircle, Settings2, ShieldCheck } from "lucide-react";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
 import { AppearanceControl } from "@/components/ui/appearance-control";
@@ -13,6 +13,9 @@ import { DEFAULT_FINANCING_SETTINGS } from "@/modules/financing/calculator";
 import { saveFinancingSettings, saveLateFeeSettings } from "@/modules/financing/actions";
 import { resolveCreditPolicy } from "@/modules/credit-evaluation/engine";
 import { saveCreditPolicySettings } from "@/modules/credit-evaluation/actions";
+import { saveNoticeTemplates } from "@/modules/notices/actions";
+import { loadNoticeTemplates } from "@/modules/notices/data.server";
+import { NOTICE_VARIABLES, TEMPLATE_BODY_MAX } from "@/modules/notices/templates";
 
 const terms = DEFAULT_FINANCING_SETTINGS.allowedTerms;
 
@@ -25,6 +28,7 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
     .select("down_payment_percent,annual_rate_percent,legal_expenses,allowed_terms,recovery_enabled,credit_policy,late_fee_enabled,late_fee_percent,late_fee_grace_days")
     .eq("tenant_id", access.membership.tenant_id)
     .maybeSingle();
+  const noticeTemplates = await loadNoticeTemplates(access);
   const allowedTerms = data?.allowed_terms ?? [...DEFAULT_FINANCING_SETTINGS.allowedTerms];
   const creditPolicy = resolveCreditPolicy(data?.credit_policy as Record<string, unknown> | null);
 
@@ -35,7 +39,8 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
     {estado === "guardada" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">Los valores predeterminados de financiamiento quedaron guardados y auditados.</p>}
     {estado === "politica-guardada" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">Las políticas de evaluación crediticia interna quedaron guardadas y auditadas.</p>}
     {estado === "mora-guardada" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">La configuración de mora quedó guardada y auditada.</p>}
-    {estado && !["guardada", "politica-guardada", "mora-guardada"].includes(estado) && <p role="alert" className="mb-4 rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">No se pudieron guardar los valores; revisa las ponderaciones (deben sumar 100), los umbrales y los porcentajes.</p>}
+    {estado === "plantillas-guardadas" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">Las plantillas de avisos por WhatsApp quedaron guardadas y auditadas.</p>}
+    {estado && !["guardada", "politica-guardada", "mora-guardada", "plantillas-guardadas"].includes(estado) && <p role="alert" className="mb-4 rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">No se pudieron guardar los valores; revisa las ponderaciones (deben sumar 100), los umbrales y los porcentajes.</p>}
     {error ? <p role="alert" className="rounded-xl border border-warning-line bg-warning-soft p-4 text-sm text-warning">No se pudo leer la configuración local.</p> : (
       <div className="grid max-w-6xl gap-6 xl:grid-cols-2">
         <section className="km-panel rounded-xl border border-line bg-surface p-5 sm:p-7">
@@ -109,6 +114,19 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
               <label className="block text-xs font-semibold text-secondary">Días de gracia<input required type="number" name="lateFeeGraceDays" min="0" max="365" step="1" defaultValue={data?.late_fee_grace_days ?? 0} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></label>
             </div>
             <SubmitButton className="km-primary inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Guardar configuración de mora</SubmitButton>
+          </PreservedActionForm>
+        </section>
+        <section className="km-panel rounded-xl border border-line bg-surface p-5 sm:p-7 xl:col-span-2">
+          <PanelHeading title="Plantillas de avisos por WhatsApp" description="Textos que se rellenan solos con los datos del cliente. Desde Cobros y la ficha del cliente eliges una y WhatsApp se abre con el mensaje listo; solo pulsas enviar." icon={MessageCircle} inset="settings"/>
+          <PreservedActionForm action={saveNoticeTemplates} className="space-y-5" messages={{
+            "templates-invalid": "Cada plantilla necesita texto (máximo 1,000 caracteres) y solo variables de la lista, escritas entre llaves.",
+            "templates-save-error": "No se pudieron guardar las plantillas; intenta nuevamente.",
+            forbidden: "Solo un administrador puede cambiar las plantillas.",
+          }}>
+            <p className="rounded-lg border border-line bg-subtle/60 p-3 text-xs leading-5 text-secondary"><b className="text-ink">Variables disponibles:</b> {NOTICE_VARIABLES.map((item) => <span key={item.key} title={item.label} className="mr-2 inline-block"><code className="font-semibold text-accent">{`{${item.key}}`}</code></span>)}<br/>{NOTICE_VARIABLES.map((item) => `${item.key}: ${item.label.toLowerCase()}`).join(" · ")}. Si falta un dato, el mensaje muestra «—» y se avisa antes de enviar.</p>
+            {noticeTemplates.map((template) => <label key={template.key} className="block text-xs font-semibold text-secondary">{template.name}<textarea required name={`body_${template.key}`} rows={4} maxLength={TEMPLATE_BODY_MAX} defaultValue={template.body} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></label>)}
+            <p className="text-[11px] leading-4 text-muted">Si guardas una plantilla con su texto original, vuelve a usar el predeterminado. Cada aviso abierto queda registrado con quién, a qué cliente, qué plantilla y cuándo.</p>
+            <SubmitButton className="km-primary inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Guardar plantillas</SubmitButton>
           </PreservedActionForm>
         </section>
       </div>

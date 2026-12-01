@@ -307,3 +307,14 @@ export const paymentLateFeeAllocations = pgTable("payment_late_fee_allocations",
   paymentId: uuid("payment_id").notNull(), lateFeeId: uuid("late_fee_id").notNull(), loanId: uuid("loan_id").notNull(),
   amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
 });
+
+export const whatsappTemplates = pgTable("whatsapp_templates", {
+  id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  key: varchar("key", { length: 40 }).notNull(), name: varchar("name", { length: 80 }).notNull(), body: text("body").notNull(),
+  updatedBy: uuid("updated_by").notNull(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("whatsapp_templates_tenant_key_uidx").on(t.tenantId, t.key)]);
+export const whatsappNotices = pgTable("whatsapp_notices", {
+  id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  customerId: uuid("customer_id").notNull(), loanId: uuid("loan_id"), templateKey: varchar("template_key", { length: 40 }).notNull(),
+  sentBy: uuid("sent_by").notNull(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
