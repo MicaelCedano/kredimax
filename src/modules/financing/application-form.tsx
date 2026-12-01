@@ -433,7 +433,7 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
               </Field>
             </div>
           )}
-          <Field label={businessOwner ? "Nombre del negocio *" : "Empleo / empresa *"} error={serverFieldErrors.employer}><input name="employer" required pattern=".*\\S.*" maxLength={160} aria-invalid={Boolean(serverFieldErrors.employer)} value={employerInput} onChange={(event) => setEmployerInput(event.target.value)} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" /></Field>
+          <Field label={businessOwner ? "Nombre del negocio *" : "Empleo / empresa *"} error={serverFieldErrors.employer}><input name="employer" required pattern=".*\S.*" maxLength={160} aria-invalid={Boolean(serverFieldErrors.employer)} value={employerInput} onChange={(event) => setEmployerInput(event.target.value)} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" /></Field>
           <Field label="Ingreso mensual (RD$)"><MoneyInput name="monthlyIncome" inputMode="decimal" maxLength={18} placeholder="0.00" value={monthlyIncomeInput} onChange={(event) => setMonthlyIncomeInput(formatInputElement(event.currentTarget, formatMoneyInput))} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></Field>
           {businessOwner && (
             <BusinessDocumentInputs driveReady={applicationDriveReady} fieldErrors={serverFieldErrors}/>
