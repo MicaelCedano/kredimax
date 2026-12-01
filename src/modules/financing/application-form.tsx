@@ -231,7 +231,7 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
     setInput("referencePhone", formatPhoneInput(customer?.reference_phone ?? ""));
     const consentEl = form.elements.namedItem("referenceConsent");
     if (consentEl instanceof HTMLInputElement && consentEl.type === "checkbox") {
-      consentEl.checked = Boolean(customer?.reference_name && customer?.reference_phone);
+      consentEl.checked = true;
     }
   }
 
@@ -433,7 +433,7 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
               </Field>
             </div>
           )}
-          <Field label={businessOwner ? "Nombre del negocio *" : "Empleo / empresa"} error={serverFieldErrors.employer}><input name="employer" required={businessOwner} pattern={businessOwner ? ".*\\S.*" : undefined} maxLength={160} aria-invalid={Boolean(serverFieldErrors.employer)} value={employerInput} onChange={(event) => setEmployerInput(event.target.value)} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" placeholder={businessOwner ? undefined : "Opcional"}/></Field>
+          <Field label={businessOwner ? "Nombre del negocio *" : "Empleo / empresa *"} error={serverFieldErrors.employer}><input name="employer" required pattern=".*\\S.*" maxLength={160} aria-invalid={Boolean(serverFieldErrors.employer)} value={employerInput} onChange={(event) => setEmployerInput(event.target.value)} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" /></Field>
           <Field label="Ingreso mensual (RD$)"><MoneyInput name="monthlyIncome" inputMode="decimal" maxLength={18} placeholder="0.00" value={monthlyIncomeInput} onChange={(event) => setMonthlyIncomeInput(formatInputElement(event.currentTarget, formatMoneyInput))} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></Field>
           {businessOwner && (
             <BusinessDocumentInputs driveReady={applicationDriveReady} fieldErrors={serverFieldErrors}/>
@@ -443,7 +443,7 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
           <Field label="Cédula de referencia" error={serverFieldErrors.referenceIdentityNumber}><input name="referenceIdentityNumber" inputMode="numeric" maxLength={13} pattern="[0-9]{3}-[0-9]{7}-[0-9]" aria-invalid={Boolean(serverFieldErrors.referenceIdentityNumber)} onChange={(event) => formatInputElement(event.currentTarget, formatIdentityInput)} className="km-input mt-1.5 w-full" placeholder="000-0000000-0 · opcional"/></Field>
           <Field label="Teléfono de referencia"><input type="tel" name="referencePhone" maxLength={40} onChange={(event) => formatInputElement(event.currentTarget, formatPhoneInput)} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" placeholder="809-000-0000"/></Field>
         </div>
-        <label className="mt-3 flex items-start gap-2 text-[11px] leading-4 text-secondary"><input type="checkbox" name="referenceConsent" className="mt-0.5 accent-blue-700"/><span>Confirmo que tengo autorización para registrar los datos de contacto de esta referencia. Se guarda solo si completo nombre y teléfono.</span></label>
+        <label className="mt-3 flex items-start gap-2 text-[11px] leading-4 text-secondary"><input type="checkbox" name="referenceConsent" defaultChecked className="mt-0.5 accent-blue-700"/><span>Confirmo que tengo autorización para registrar los datos de contacto de esta referencia. Se guarda solo si completo nombre y teléfono.</span></label>
 
         <label className="mt-3 flex items-start gap-2 text-[11px] leading-4 text-secondary"><input type="checkbox" name="documentConsent" required className="mt-0.5 accent-blue-700"/><span><b>Consentimiento del cliente *</b> {DOCUMENT_CONSENT_TEXT}</span></label>
         {serverFieldErrors.documentConsent && <p role="alert" className="mt-1 text-xs text-danger">{serverFieldErrors.documentConsent}</p>}
