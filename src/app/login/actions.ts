@@ -7,15 +7,6 @@ import { hasRecentRecovery } from "@/lib/auth/recovery-session";
 
 export type LoginActionState = { state: string } | null;
 
-function isLocalSupabaseUrl(): boolean {
-  try {
-    const host = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").hostname;
-    return host === "127.0.0.1" || host === "localhost" || host === "::1";
-  } catch {
-    return false;
-  }
-}
-
 function resolveLoginEmail(identifier: string): string | null {
   const normalized = identifier.trim().toLowerCase();
   if (!normalized) return null;
