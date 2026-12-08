@@ -27,6 +27,7 @@
     "db:test:recovery": "node scripts/test-recovery-installments.mjs",
     "db:test:customers": "node scripts/test-customer-collections.mjs",
     "db:test:portfolios": "node scripts/test-customer-portfolios.mjs",
+    "db:test:promises": "node scripts/test-payment-promises.mjs",
     "db:test:vouchers": "node scripts/test-receipt-directory.mjs",
     "verify:local": "npm run db:preflight:local && npm run verify:code && npm run db:migrate && npm run db:preflight:local && npm run db:test:local && npm run db:test:backup:local",
     "db:test:evidence": "node scripts/test-payment-evidence.mjs",

@@ -235,6 +235,22 @@ export const cashClosings = pgTable("cash_closings", {
   foreignKey({ columns: [t.tenantId, t.branchId], foreignColumns: [branches.tenantId, branches.id] }),
   foreignKey({ columns: [t.tenantId, t.sellerId], foreignColumns: [tenantMemberships.tenantId, tenantMemberships.userId] }),
 ]);
+export const paymentPromises = pgTable("payment_promises", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  customerId: uuid("customer_id").notNull(),
+  amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+  promisedDate: date("promised_date").notNull(),
+  note: text("note"),
+  createdBy: uuid("created_by").notNull(),
+  createdByName: text("created_by_name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by"),
+}, (t) => [
+  index("payment_promises_customer_idx").on(t.tenantId, t.customerId, t.createdAt.desc()),
+  foreignKey({ columns: [t.tenantId, t.customerId], foreignColumns: [customers.tenantId, customers.id] }),
+]);
 export const paymentEvidence = pgTable("payment_evidence", {
   paymentId: uuid("payment_id").primaryKey(), tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
   imageData: photoBytes("image_data").notNull(), contentType: text("content_type").notNull().default("image/webp"),
