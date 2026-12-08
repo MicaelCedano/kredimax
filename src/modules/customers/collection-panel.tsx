@@ -12,16 +12,18 @@ import { NoticeWhatsapp } from "@/modules/notices/notice-whatsapp";
 import { loadNoticeData } from "@/modules/notices/data.server";
 import { promiseDate, promiseLabels } from "@/modules/customers/promise-labels";
 
-const labels: Record<string, string> = { "": "Todos los clientes", balance: "Con saldo pendiente", current: "Al día", due: "Pendiente hoy", overdue: "Vencido", settled: "Saldado", none: "Sin crédito activo", promise_today: "Promete pagar hoy", promise_broken: "Promesa incumplida" };
+const labels: Record<string, string> = { "": "Todos los clientes", balance: "Con saldo pendiente", current: "Al día", due: "Pendiente hoy", overdue: "Vencido", settled: "Saldado", none: "Sin crédito activo", promise_today: "Promete pagar hoy", promise_broken: "Promesa incumplida", follow_up: "Seguimiento pendiente" };
 const tones: Record<string, string> = { current: "paid", due: "partial", overdue: "overdue", settled: "paid_off", none: "draft" };
 export type CollectionQuery = { collectionSeller?: string; collectionQ?: string; collectionStatus?: string; collectionBranch?: string; collectionFrom?: string; collectionTo?: string; collectionPage?: string };
-type Account = { sellerId: string | null; sellerName: string | null; id: string; name: string; identity: string | null; phone: string | null; branch: string | null; photoUpdatedAt: string | null; status: string; activeLoans: number; paidLoans: number; balance: string; overdueBalance: string; todayBalance: string; pendingInstallments: number; overdueInstallments: number; overdueDays: number; nextDueDate: string | null; promiseStatus?: string | null; promiseAmount?: string | null; promiseDate?: string | null };
+type Account = { sellerId: string | null; sellerName: string | null; id: string; name: string; identity: string | null; phone: string | null; branch: string | null; photoUpdatedAt: string | null; status: string; activeLoans: number; paidLoans: number; balance: string; overdueBalance: string; todayBalance: string; pendingInstallments: number; overdueInstallments: number; overdueDays: number; nextDueDate: string | null; promiseStatus?: string | null; promiseAmount?: string | null; promiseDate?: string | null; followUpDate?: string | null };
 type Result = { count: number; counts: Record<string, number>; rows: Account[] };
 type Access = Extract<Awaited<ReturnType<typeof getTenantAccess>>, { ok: true }>;
 
 function PromiseSummary({ row }: { row: Account }) {
   return <div className="mt-2 text-[11px]">
     {row.promiseStatus && row.promiseDate && row.promiseAmount && <p className={row.promiseStatus === "broken" ? "text-danger" : "text-secondary"}>Promesa {promiseLabels[row.promiseStatus].toLowerCase()}: {formatDop(row.promiseAmount)} · {promiseDate(row.promiseDate)}</p>}
+    {row.followUpDate && <p className="text-secondary">Seguimiento: {promiseDate(row.followUpDate)}</p>}
+    <Link href={`/clientes/${row.id}#gestiones`} className="mr-3 font-semibold text-accent">Registrar gestión →</Link>
     {Number(row.balance) > 0 && <Link href={`/clientes/${row.id}#promesas`} className="font-semibold text-accent">Registrar promesa →</Link>}
   </div>;
 }
@@ -58,7 +60,7 @@ export async function CustomerCollectionsPanel({ access, query }: { access: Acce
         <label className="text-xs font-semibold text-secondary">Vencimiento pendiente hasta<input type="date" name="collectionTo" defaultValue={to} className="km-input mt-1 w-full"/></label>
         <div className="flex flex-wrap gap-2"><SubmitButton className="km-primary">Filtrar clientes</SubmitButton><Link href="/cobros#clientes-cobros" className="km-secondary">Limpiar</Link></div>
       </form>
-      <p className="text-[11px] leading-5 text-muted">Vencido: tiene cuotas sin completar de días anteriores. Pendiente hoy: debe pagar hoy y no tiene atraso. Al día: sus cuotas pendientes vencen después de hoy. Los filtros de fechas usan la primera cuota pendiente de cada cliente. Los filtros de promesas usan la última promesa de cada cliente con saldo.</p>
+      <p className="text-[11px] leading-5 text-muted">Vencido: tiene cuotas sin completar de días anteriores. Pendiente hoy: debe pagar hoy y no tiene atraso. Al día: sus cuotas pendientes vencen después de hoy. Los filtros de fechas usan la primera cuota pendiente de cada cliente. Los filtros de promesas usan la última promesa de cada cliente con saldo. Seguimiento pendiente: la fecha para volver a contactar es hoy o ya pasó.</p>
       {response.error || branches.error || sellerResult.error || !result ? <Feedback tone="error">No se pudo consultar el estado de los clientes. Revisa los filtros e inténtalo otra vez.</Feedback> : <>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">{Object.entries(labels).map(([value, label]) => <Link key={value} href={href(value)} aria-current={value === status ? "page" : undefined} className={`rounded-xl border p-3 ${value === status ? "border-accent bg-accent-soft" : "border-line bg-subtle hover:border-accent-line"}`}><span className="block text-[11px] text-secondary">{label}</span><b className="mt-2 block text-2xl tabular-nums text-ink">{result.counts[value || "all"] ?? 0}</b></Link>)}</div>
         <p className="text-xs text-muted">{result.count.toLocaleString("es-DO")} {result.count === 1 ? "cliente encontrado" : "clientes encontrados"} · Los conteos incluyen todas las páginas y respetan la búsqueda, la sucursal, el responsable y las fechas.</p>

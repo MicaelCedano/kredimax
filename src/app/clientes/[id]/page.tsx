@@ -1,4 +1,5 @@
 import { PaymentPromisePanel } from "@/modules/customers/promise-panel";
+import { CollectionActivityPanel } from "@/modules/customers/activity-panel";
 import { CustomerPhotoEditor } from "@/modules/customers/photo-editor";
 import { responsibleLabel } from "@/modules/customers/portfolio";
 import Link from "next/link";
@@ -54,9 +55,9 @@ export default async function CustomerDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ evaluacion?: string; promesa?: string }>;
+  searchParams: Promise<{ evaluacion?: string; promesa?: string; gestion?: string }>;
 }) {
-  const [{ id }, { evaluacion, promesa }, access, writeAccess] = await Promise.all([
+  const [{ id }, { evaluacion, promesa, gestion }, access, writeAccess] = await Promise.all([
     params,
     searchParams,
     getTenantAccess("customers.read"),
@@ -253,6 +254,7 @@ export default async function CustomerDetailPage({
         )}
 
         <PaymentPromisePanel customerId={customer.id} saved={promesa === "guardada"} />
+        <CollectionActivityPanel customerId={customer.id} saved={gestion === "guardada"} />
 
         {/* KrediMax — Perfil crediticio */}
         <div className="mb-6">

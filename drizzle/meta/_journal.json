@@ -645,6 +645,13 @@
       "when": 1796078400000,
       "tag": "0095_payment_promises",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1796164800000,
+      "tag": "0096_collection_activities",
+      "breakpoints": true
     }
   ]
 }

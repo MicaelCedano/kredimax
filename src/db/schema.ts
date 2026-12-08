@@ -251,6 +251,21 @@ export const paymentPromises = pgTable("payment_promises", {
   index("payment_promises_customer_idx").on(t.tenantId, t.customerId, t.createdAt.desc()),
   foreignKey({ columns: [t.tenantId, t.customerId], foreignColumns: [customers.tenantId, customers.id] }),
 ]);
+export const collectionActivities = pgTable("collection_activities", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  customerId: uuid("customer_id").notNull(),
+  kind: text("kind").notNull(),
+  note: text("note").notNull(),
+  followUpDate: date("follow_up_date"),
+  createdBy: uuid("created_by").notNull(),
+  createdByName: text("created_by_name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+}, (t) => [
+  index("collection_activities_customer_idx").on(t.tenantId, t.customerId, t.createdAt.desc()),
+  foreignKey({ columns: [t.tenantId, t.customerId], foreignColumns: [customers.tenantId, customers.id] }),
+]);
 export const paymentEvidence = pgTable("payment_evidence", {
   paymentId: uuid("payment_id").primaryKey(), tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
   imageData: photoBytes("image_data").notNull(), contentType: text("content_type").notNull().default("image/webp"),

@@ -57,7 +57,7 @@ try {
       };
       await asUser(admin);
       const all = await page();
-      assert.deepEqual(all.counts, { all: 7, balance: 4, current: 1, due: 1, overdue: 2, settled: 1, none: 2, promise_today: 0, promise_broken: 0 });
+      assert.deepEqual(all.counts, { all: 7, balance: 4, current: 1, due: 1, overdue: 2, settled: 1, none: 2, promise_today: 0, promise_broken: 0, follow_up: 0 });
       const overdue = all.rows.find((row) => row.id === customers[0]);
       assert.equal(overdue.activeLoans, 2); assert.equal(overdue.pendingInstallments, 4);
       assert.equal(Number(overdue.balance), 345); assert.equal(Number(overdue.overdueBalance), 75);
