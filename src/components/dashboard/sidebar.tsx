@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
 import { ShieldCheck } from "lucide-react";
-import { navigation } from "@/lib/navigation";
+import { visibleNavigation as navigation } from "@/lib/navigation";
 import { SidebarControl } from "@/components/dashboard/sidebar-control";
 import { useNavigationAccess } from "@/components/dashboard/navigation-context";
 import { BrandLogo } from "@/components/ui/brand-logo";

@@ -4,7 +4,7 @@ import { Menu, MoreHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { navigation } from "@/lib/navigation";
+import { visibleNavigation as navigation } from "@/lib/navigation";
 import { AppearanceControl } from "@/components/ui/appearance-control";
 import { SearchBox } from "@/components/dashboard/search-box";
 import { containDialogFocus } from "@/lib/ui/dialog-focus";
