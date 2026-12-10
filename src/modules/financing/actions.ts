@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getTenantAccess } from "@/lib/security/tenant-access";
 import { PaymentEvidenceError, readPaymentEvidence } from "@/modules/payments/evidence";
 import { calculateFinancingQuote, DEFAULT_FINANCING_SETTINGS, hasAdvisoryRecovery, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
-import { isValidImei } from "@/lib/validation/imei";
+import { PRODUCT_CATEGORY_VALUES, identifierValidationMessage } from "@/modules/catalog/categories";
 import { newFinancingTerms } from "@/modules/financing/term-policy";
 import { firstPaymentDate } from "@/modules/financing/schedule-dates";
 import { isoDateInTimeZone } from "@/lib/business-date";
@@ -43,7 +43,8 @@ const applicationSchema = z.object({
   branchId: z.string(),
   brand: z.string().trim().min(1).max(80),
   model: z.string().trim().min(1).max(120),
-  imei: z.string().trim().regex(/^\d{15}$/, "El IMEI debe tener exactamente 15 dígitos numéricos.").refine(isValidImei, "El IMEI no supera la validación de su dígito de control. Verifica el número real del equipo."),
+  category: z.preprocess((v) => v || "phone", z.enum(PRODUCT_CATEGORY_VALUES)),
+  imei: z.string().trim(),
   condition: z.enum(["new", "used"]),
   salePrice: z.string().transform(normalizeMoneyInput),
   downPaymentPercent: z.string(),
@@ -58,6 +59,9 @@ const applicationSchema = z.object({
   referencePhone: z.string().trim().transform(formatPhoneInput).pipe(z.string().max(40)),
   referenceConsent: z.enum(["on", ""]),
   documentConsent: z.enum(["on", ""]),
+}).superRefine((data, ctx) => {
+  const message = identifierValidationMessage(data.category, data.imei);
+  if (message) ctx.addIssue({ code: "custom", path: ["imei"], message });
 });
 
 function value(formData: FormData, key: string) {
@@ -294,7 +298,7 @@ export async function createCreditApplication(_previousState: CreditApplicationA
   }
 
   const parsed = applicationSchema.safeParse(Object.fromEntries([
-    "submissionKey", "customerMode", "customerId", "customerFullName", "customerIdentityNumber", "customerPhone", "customerAddress", "branchId", "brand", "model", "imei", "condition",
+    "submissionKey", "customerMode", "customerId", "customerFullName", "customerIdentityNumber", "customerPhone", "customerAddress", "branchId", "brand", "model", "category", "imei", "condition",
     "salePrice", "downPaymentPercent", "termMonths", "frequency", "firstInstallmentDate", "employer", "monthlyIncome",
     "referenceName", "referencePhone", "referenceRelationship", "referenceIdentityNumber", "referenceConsent", "documentConsent",
   ].map((key) => [key, value(formData, key)])));
@@ -406,6 +410,7 @@ export async function createCreditApplication(_previousState: CreditApplicationA
       id: null,
       brand: parsed.data.brand,
       model: parsed.data.model,
+      category: parsed.data.category,
       imei: parsed.data.imei,
       condition: parsed.data.condition,
       inventoryBranch: selectedBranch.name,

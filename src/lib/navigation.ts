@@ -1,6 +1,6 @@
 import {
   BarChart3, BriefcaseBusiness, Building2, CircleDollarSign, ClipboardList,
-  LayoutDashboard, LockKeyhole, MessageCircle, ReceiptText, ScrollText, Settings2, Smartphone, UserRound, Users,
+  LayoutDashboard, LockKeyhole, MessageCircle, Package, ReceiptText, ScrollText, Settings2, Smartphone, UserRound, Users,
 } from "lucide-react";
 
 export const navigation = [
@@ -13,6 +13,7 @@ export const navigation = [
   { label: "Recibos", href: "/recibos", icon: ReceiptText, permission: "payments.read" },
   { label: "Cuadre de cajas", href: "/cajas", icon: ClipboardList, permission: "cash.read" },
   { label: "Dispositivos", href: "/dispositivos", icon: Smartphone, permission: "devices.read" },
+  { label: "Catálogo", href: "/catalogo", icon: Package, permission: "settings.manage" },
   { label: "MDM", href: "/mdm", icon: LockKeyhole, permission: "mdm.manual" },
   { label: "Reportes", href: "/reportes", icon: BarChart3, permission: "reports.read" },
   { label: "Auditoría", href: "/auditoria", icon: ScrollText, permission: "audit.read" },
