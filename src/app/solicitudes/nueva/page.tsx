@@ -5,9 +5,9 @@ import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
 import { getTenantAccess } from "@/lib/security/tenant-access";
 import { DEFAULT_FINANCING_SETTINGS } from "@/modules/financing/calculator";
-import { CreditApplicationForm } from "@/modules/financing/application-form";
 import type { ProductModelOption } from "@/modules/catalog/categories";
 import { newFinancingTerms } from "@/modules/financing/term-policy";
+import { ApplicationDraftGate } from "@/modules/financing/application-draft-gate";
 import { isApplicationDriveConfigured } from "@/lib/financing/application-drive.server";
 
 export default async function NewCreditApplicationPage() {
@@ -40,6 +40,6 @@ export default async function NewCreditApplicationPage() {
     <div className="mb-6"><p className="text-xs text-muted">{branchName}</p><h1 className="mt-1 text-[26px] font-bold tracking-[-.6px] text-ink">Nueva solicitud de financiamiento</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-muted">Completa los datos del cliente y su equipo. Revisa la cotización antes de enviarla a evaluación. ¿Solo quieres cotizar? Usa el <Link href="/cotizador" className="font-semibold text-accent">cotizador rápido</Link>.</p></div>
     {(settingsResult.error || branchesResult.error) && <p role="alert" className="mb-4 rounded-lg border border-warning-line bg-warning-soft p-3 text-sm text-warning">No se pudieron cargar las sucursales o los ajustes disponibles para tu usuario.</p>}
     {!branches.length && <p role="alert" className="mb-4 rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">No hay sucursales visibles para asignar esta solicitud. Asigna la membresía a una sucursal o concede acceso de administración central.</p>}
-    {branches.length > 0 && <CreditApplicationForm productModels={productModels} branches={branches} defaultBranchId={defaultBranchId} settings={settings} submissionKey={crypto.randomUUID()} today={today} applicationDriveReady={isApplicationDriveConfigured(access.membership.tenant_id)}/>}
+    {branches.length > 0 && <ApplicationDraftGate scope={`${access.membership.tenant_id}:${access.userId}`} formProps={{ productModels, branches, defaultBranchId, settings, submissionKey: crypto.randomUUID(), today, applicationDriveReady: isApplicationDriveConfigured(access.membership.tenant_id) }}/>}
   </main></div>;
 }
