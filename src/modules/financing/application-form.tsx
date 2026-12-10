@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { PanelHeading } from "@/components/ui/panel-heading";
 import { MoneyInput } from "@/components/forms/money-input";
-import { Fragment, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, useActionState, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useFormStatus } from "react-dom";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ClipboardList, Gauge, ShieldAlert, Smartphone, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ClipboardList, FileClock, Gauge, ShieldAlert, Smartphone, Trash2, UserRound } from "lucide-react";
+import { clearDraft, DRAFT_FIELD_NAMES, DRAFT_VERSION, draftHasContent, saveDraft, type ApplicationDraft } from "@/modules/financing/application-draft";
 import { calculateFinancingQuote, downPaymentOptions, hasAdvisoryRecovery, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
 import {
   createCreditApplication,
@@ -93,18 +94,21 @@ const applicationErrorMessages: Record<string, string> = {
   "save-error": "No se pudo guardar la solicitud. Tus datos siguen en el formulario; puedes volver a intentar.",
 };
 
-export function CreditApplicationForm({ branches, defaultBranchId, settings, submissionKey, today, applicationDriveReady }: {
+export function CreditApplicationForm({ branches, defaultBranchId, settings, submissionKey, today, applicationDriveReady, draft = null, draftScope, onDiscardDraft }: {
   branches: BranchOption[];
   defaultBranchId: string;
   settings: FinancingSettings;
   submissionKey: string;
   today: string;
   applicationDriveReady: boolean;
+  draft?: ApplicationDraft | null;
+  draftScope?: string;
+  onDiscardDraft?: () => void;
 }) {
   const [actionState, formAction] = useActionState(createCreditApplication, null);
   const formRef = useRef<HTMLFormElement>(null);
   const submittedValues = useRef<Record<string, string> | null>(null);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => Math.min(draft?.step ?? 0, 2));
   const previousStep = useRef(0);
   useEffect(() => {
     if (previousStep.current === step) return;
@@ -113,39 +117,103 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
     heading?.setAttribute("tabindex", "-1");
     heading?.focus({ preventScroll: true });
   }, [step]);
-  const [reviewCustomerName, setReviewCustomerName] = useState("");
-  const [customerMode, setCustomerMode] = useState<"existing" | "new">("new");
-  const [incomeSource, setIncomeSource] = useState("");
+  const [reviewCustomerName, setReviewCustomerName] = useState(draft?.fields.customerFullName ?? "");
+  const [customerMode, setCustomerMode] = useState<"existing" | "new">(draft?.customerMode ?? "new");
+  const [incomeSource, setIncomeSource] = useState(draft?.incomeSource ?? "");
   const selectedIncomeSource = customerMode === "new" ? applicationIncomeSources.find(({ value }) => value === incomeSource) : undefined;
   const businessOwner = selectedIncomeSource?.value === "business_owner";
-  const [customerQuery, setCustomerQuery] = useState("");
+  const [customerQuery, setCustomerQuery] = useState(draft?.customerQuery ?? "");
   const [customerMatches, setCustomerMatches] = useState<CustomerOption[]>([]);
   const [customerSearchState, setCustomerSearchState] = useState<"idle" | "searching" | "ready" | "error">("idle");
   const [customerSearchOffset, setCustomerSearchOffset] = useState(0);
   const [customerSearchHasMore, setCustomerSearchHasMore] = useState(false);
-  const [customerIdentityNumber, setCustomerIdentityNumber] = useState("");
-  const [selectedCustomer, setSelectedCustomer] = useState<CustomerOption | null>(null);
-  const [branchId, setBranchId] = useState(defaultBranchId);
+  const [customerIdentityNumber, setCustomerIdentityNumber] = useState(draft?.customerIdentityNumber ?? "");
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerOption | null>(draft?.customer ?? null);
+  const [branchId, setBranchId] = useState(() => (draft?.branchId && branches.some((branch) => branch.id === draft.branchId) ? draft.branchId : defaultBranchId));
   const branchName = branches.find((branch) => branch.id === (selectedCustomer?.branch_id ?? branchId))?.name ?? "Selecciona una sucursal";
   const [customerLookup, setCustomerLookup] = useState<"idle" | "searching" | "found" | "not-found" | "ambiguous" | "unavailable">("idle");
-  const [customerId, setCustomerId] = useState("");
-  const [employerInput, setEmployerInput] = useState("");
-  const [monthlyIncomeInput, setMonthlyIncomeInput] = useState("");
-  const [referenceRelationship, setReferenceRelationship] = useState("");
-  const [brand, setBrand] = useState("");
-  const [brandChoice, setBrandChoice] = useState("");
-  const [model, setModel] = useState("");
-  const [imei, setImei] = useState("");
+  const [customerId, setCustomerId] = useState(draft?.customerId ?? "");
+  const [employerInput, setEmployerInput] = useState(draft?.employer ?? "");
+  const [monthlyIncomeInput, setMonthlyIncomeInput] = useState(draft?.monthlyIncome ?? "");
+  const [referenceRelationship, setReferenceRelationship] = useState(draft?.referenceRelationship ?? "");
+  const [brand, setBrand] = useState(draft?.brand ?? "");
+  const [brandChoice, setBrandChoice] = useState(draft?.brandChoice ?? "");
+  const [model, setModel] = useState(draft?.model ?? "");
+  const [imei, setImei] = useState(draft?.imei ?? "");
   const [imeiTouched, setImeiTouched] = useState(false);
   const imeiError = imeiTouched ? imeiValidationMessage(imei) : undefined;
-  const [salePrice, setSalePrice] = useState("");
+  const [salePrice, setSalePrice] = useState(draft?.salePrice ?? "");
   const [downPaymentPercent, setDownPaymentPercent] = useState(() => {
     const permitted = downPaymentOptions(settings.downPaymentPercent);
+    const saved = draft?.downPaymentPercent ? permitted.find((percent) => Number(percent) === Number(draft.downPaymentPercent)) : undefined;
+    if (saved !== undefined) return resolveDownPaymentPercent(saved, settings.downPaymentPercent);
     return resolveDownPaymentPercent(permitted.find((percent) => Number(percent) === 30) ?? "", settings.downPaymentPercent);
   });
   const defaultTermMonths = settings.allowedTerms.includes(12) ? 12 : settings.allowedTerms[0] ?? 12;
-  const [termMonths, setTermMonths] = useState(defaultTermMonths);
-  const [frequency, setFrequency] = useState<"monthly" | "fortnightly">(defaultTermMonths === 5 ? "fortnightly" : "monthly");
+  const draftTerm = draft && settings.allowedTerms.includes(draft.termMonths) ? draft.termMonths : null;
+  const [termMonths, setTermMonths] = useState(draftTerm ?? defaultTermMonths);
+  const [frequency, setFrequency] = useState<"monthly" | "fortnightly">(draftTerm !== null && draft ? draft.frequency : defaultTermMonths === 5 ? "fortnightly" : "monthly");
+
+  // --- Borrador automático (un solo borrador por usuario, guardado en este navegador) ---
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(draft?.savedAt ?? null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const draftTimer = useRef<number | null>(null);
+  const submitting = useRef(false);
+  const latest = useRef<() => ApplicationDraft | null>(() => null);
+  useEffect(() => {
+    latest.current = () => {
+      const form = formRef.current;
+      if (!form) return null;
+      const fields: Record<string, string> = {};
+      for (const name of DRAFT_FIELD_NAMES) {
+        const el = form.elements.namedItem(name);
+        if (el instanceof HTMLInputElement && el.type === "checkbox") fields[name] = el.checked ? "on" : "";
+        else if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) fields[name] = el.value;
+      }
+      return {
+        v: DRAFT_VERSION, savedAt: Date.now(), step, customerMode, customerId,
+        customer: customerMode === "existing" ? selectedCustomer : null, branchId, incomeSource, customerIdentityNumber, customerQuery,
+        employer: employerInput, monthlyIncome: monthlyIncomeInput, referenceRelationship, brandChoice, brand, model, imei, salePrice,
+        downPaymentPercent, termMonths, frequency, fields,
+      };
+    };
+  });
+  const persistDraft = useCallback(() => {
+    if (!draftScope || submitting.current) return;
+    const current = latest.current();
+    if (!current || !draftHasContent(current)) return;
+    if (saveDraft(draftScope, current)) setDraftSavedAt(current.savedAt);
+  }, [draftScope]);
+  const scheduleDraftSave = useCallback(() => {
+    if (!draftScope) return;
+    if (draftTimer.current) window.clearTimeout(draftTimer.current);
+    draftTimer.current = window.setTimeout(persistDraft, 700);
+  }, [draftScope, persistDraft]);
+  useEffect(() => { scheduleDraftSave(); }, [scheduleDraftSave, step, customerMode, customerId, branchId, incomeSource, customerIdentityNumber, customerQuery, employerInput, monthlyIncomeInput, referenceRelationship, brandChoice, brand, model, imei, salePrice, downPaymentPercent, termMonths, frequency]);
+  useEffect(() => {
+    const flush = () => { if (draftTimer.current) { window.clearTimeout(draftTimer.current); persistDraft(); } };
+    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", flush);
+      if (draftTimer.current) window.clearTimeout(draftTimer.current);
+      // Si el envío se completó (el servidor redirige y el formulario se desmonta), el borrador ya no hace falta.
+      if (submitting.current && draftScope) clearDraft(draftScope);
+    };
+  }, [persistDraft, draftScope]);
+  useEffect(() => { if (actionState) submitting.current = false; }, [actionState]);
+  // Restaura los campos no controlados una sola vez al montar con un borrador.
+  useEffect(() => {
+    if (!draft || !formRef.current) return;
+    for (const [name, value] of Object.entries(draft.fields)) {
+      const el = formRef.current.elements.namedItem(name);
+      if (el instanceof HTMLInputElement && el.type === "checkbox") el.checked = value === "on";
+      else if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) el.value = value;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar
+  }, []);
   const firstInstallmentDate = firstPaymentDate(today, frequency);
   const quoteResult = useMemo(() => {
     if (!salePrice || !firstInstallmentDate) return { quote: null, error: "" };
@@ -369,11 +437,12 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
     if (imeiValidationMessage(imei)) {
       event.preventDefault(); setImeiTouched(true); focusField("imei"); return;
     }
+    submitting.current = true;
     const data = new FormData(event.currentTarget);
     submittedValues.current = Object.fromEntries(Array.from(data.entries(), ([name, field]) => [name, typeof field === "string" ? field : ""]));
   }
 
-  return <form ref={formRef} action={formAction} onSubmit={preserveSubmission} onKeyDown={(event) => {
+  return <form ref={formRef} action={formAction} onSubmit={preserveSubmission} onInput={scheduleDraftSave} onChange={scheduleDraftSave} onKeyDown={(event) => {
     if (event.key === "Enter" && step < 3 && event.target instanceof HTMLInputElement && event.target.type !== "file") { event.preventDefault(); nextStep(); }
   }} onInvalidCapture={(event) => {
     const field = event.target;
@@ -391,6 +460,12 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
     <input type="hidden" name="customerId" value={customerId}/>
     <input type="hidden" name="branchId" value={selectedCustomer?.branch_id ?? branchId}/>
     {actionState?.state && <section data-application-errors tabIndex={-1} role="alert" className="rounded-xl border border-danger-line bg-danger-soft p-4 text-sm text-danger lg:col-span-2"><p className="font-semibold">No se guardó la solicitud.</p><p className="mt-1">{applicationErrorMessages[actionState.state] ?? "No se pudo guardar. Los datos se conservaron; vuelve a intentar."}</p>{Object.keys(serverFieldErrors).length > 0 && <ul className="mt-3 space-y-2">{Object.entries(serverFieldErrors).map(([name,message])=><li key={name}><button type="button" onClick={()=>focusField(name)} className="text-left text-sm underline decoration-rose-300 underline-offset-4 hover:decoration-rose-700"><b>{applicationFields[name]?.label ?? name}:</b> {message} → Corregir</button></li>)}</ul>}</section>}
+    {draftScope && draftSavedAt !== null && <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent-line bg-accent-soft px-4 py-2.5 text-xs text-accent lg:col-span-2">
+      <span className="inline-flex items-center gap-2 font-semibold"><FileClock size={15} aria-hidden/>Borrador activo · guardado automáticamente a las {new Intl.DateTimeFormat("es-DO", { hour: "numeric", minute: "2-digit", timeZone: "America/Santo_Domingo" }).format(draftSavedAt)}</span>
+      {confirmDiscard
+        ? <span className="inline-flex items-center gap-2"><span className="text-secondary">¿Descartar todo lo escrito?</span><button type="button" onClick={() => { submitting.current = false; onDiscardDraft?.(); }} className="font-bold text-danger underline">Sí, descartar</button><button type="button" onClick={() => setConfirmDiscard(false)} className="font-semibold underline">Cancelar</button></span>
+        : <button type="button" onClick={() => setConfirmDiscard(true)} className="inline-flex items-center gap-1.5 font-semibold underline"><Trash2 size={13} aria-hidden/>Descartar borrador</button>}
+    </div>}
     <nav aria-label="Progreso de solicitud" className="lg:col-span-2"><div className="mb-3 flex items-center justify-between text-xs text-muted"><span aria-live="polite">Paso {step + 1} de 4</span><span>{["Datos del cliente", "Dispositivo", "Condiciones financieras", "Revisión y envío"][step]}</span></div><div role="progressbar" aria-label="Avance de la solicitud" aria-valuemin={0} aria-valuemax={4} aria-valuenow={step + 1} className="mb-3 h-1 overflow-hidden rounded-full bg-soft"><div className="h-full rounded-full bg-brand transition-[width] duration-200" style={{ width: `${(step + 1) * 25}%` }}/></div>
       <ol className="grid grid-cols-4 gap-2 rounded-xl border border-line bg-surface p-2 sm:gap-3 sm:p-3">{["Cliente", "Equipo", "Condiciones", "Revisión"].map((label, index) => <li key={label}><button type="button" disabled={index > step} aria-current={step === index ? "step" : undefined} onClick={() => setStep(index)} className={`flex min-h-12 w-full flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-[11px] font-semibold transition-colors sm:flex-row sm:gap-2 sm:px-3 sm:text-xs ${step === index ? "bg-accent-soft text-accent" : index < step ? "text-secondary hover:bg-subtle" : "text-muted"}`}><span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] ${step === index ? "bg-blue-700 text-white" : index < step ? "bg-positive-soft text-positive" : "bg-soft text-muted"}`}>{index < step ? <Check size={13}/> : index + 1}</span>{label}</button></li>)}</ol>
     </nav>
