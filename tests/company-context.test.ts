@@ -19,7 +19,7 @@ describe("CompanyContext", () => {
     expect(markup).toContain('aria-label="Empresa activa"');
     expect(markup).toContain('value="tenant-b" selected=""');
     expect(markup).not.toContain("Sucursal activa");
-    expect(markup).toContain(">Santiago</span>");
+    expect(markup).not.toContain("Santiago");
   });
 
   it("shows only the company without a selector for a single-company account", () => {
