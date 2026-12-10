@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CompanyContext } from "../src/components/dashboard/company-context";
 
 describe("CompanyContext", () => {
-  it("shows the selected company and its branch when the account has multiple companies", () => {
+  it("shows the selected company and hides the branch when the account has multiple companies", () => {
     const markup = renderToStaticMarkup(createElement(CompanyContext, {
       tenantChoices: [
         { id: "tenant-a", name: "YacellTech", branchId: "branch-a", branchName: "La Romana", role: "tenant_admin" },
@@ -18,11 +18,11 @@ describe("CompanyContext", () => {
 
     expect(markup).toContain('aria-label="Empresa activa"');
     expect(markup).toContain('value="tenant-b" selected=""');
-    expect(markup).toContain('aria-label="Sucursal activa: Santiago"');
+    expect(markup).not.toContain("Sucursal activa");
     expect(markup).toContain(">Santiago</span>");
   });
 
-  it("shows company and branch without a selector for a single-company account", () => {
+  it("shows only the company without a selector for a single-company account", () => {
     const markup = renderToStaticMarkup(createElement(CompanyContext, {
       tenantChoices: [
         { id: "tenant-a", name: "YacellTech", branchId: null, branchName: "Todas las sucursales", role: "tenant_admin" },
@@ -33,7 +33,8 @@ describe("CompanyContext", () => {
       onTenantChange: () => undefined,
     }));
 
-    expect(markup).toContain("YacellTech · Todas las sucursales");
+    expect(markup).toContain("YacellTech");
+    expect(markup).not.toContain("Todas las sucursales");
     expect(markup).not.toContain('aria-label="Empresa activa"');
   });
 });
