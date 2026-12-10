@@ -666,6 +666,13 @@
       "when": 1796337600000,
       "tag": "0098_mdm_phones_only",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796424000000,
+      "tag": "0099_product_model_order",
+      "breakpoints": true
     }
   ]
 }

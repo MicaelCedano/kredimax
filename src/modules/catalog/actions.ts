@@ -22,9 +22,12 @@ export async function saveProductModel(_previous: CatalogActionState, formData: 
   if (!parsed.success) return { state: "invalid" };
   const id = z.string().uuid().safeParse(text(formData, "id"));
   const row = { ...parsed.data, updated_at: new Date().toISOString() };
+  // A new model goes on top of its brand's list; a brand with no models yet starts at 0.
+  const newOrder = id.success ? null : await access.supabase.from("product_models").select("sort_order").eq("tenant_id", access.membership.tenant_id)
+    .eq("category", parsed.data.category).eq("brand", parsed.data.brand).order("sort_order", { ascending: false }).limit(1).maybeSingle();
   const { error } = id.success
     ? await access.supabase.from("product_models").update(row).eq("tenant_id", access.membership.tenant_id).eq("id", id.data)
-    : await access.supabase.from("product_models").insert({ ...row, tenant_id: access.membership.tenant_id });
+    : await access.supabase.from("product_models").insert({ ...row, tenant_id: access.membership.tenant_id, sort_order: (newOrder?.data?.sort_order ?? -1) + 1 });
   if (error?.code === "23505") return { state: "duplicate" };
   if (error) return { state: "error" };
   revalidatePath("/catalogo"); revalidatePath("/solicitudes/nueva");

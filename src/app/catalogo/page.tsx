@@ -7,7 +7,7 @@ import { CatalogManager, type CatalogRow } from "@/modules/catalog/catalog-manag
 export default async function CatalogPage() {
   const access = await getTenantAccess("settings.manage");
   if (!access.ok && access.reason === "unauthenticated") redirect("/login");
-  const result = access.ok ? await access.supabase.from("product_models").select("id,category,brand,model,active").eq("tenant_id", access.membership.tenant_id).order("category").order("brand").order("model") : null;
+  const result = access.ok ? await access.supabase.from("product_models").select("id,category,brand,model,active").eq("tenant_id", access.membership.tenant_id).order("category").order("sort_order", { ascending: false }).order("brand").order("model") : null;
   return <div className="min-h-screen bg-canvas"><Sidebar/><Topbar/><main id="main-content" tabIndex={-1} className="km-main px-4 pb-10 pt-7 sm:px-7 lg:ml-[244px] lg:px-7">
     <h1 className="km-page-title mb-2">Catálogo de modelos</h1>
     <p className="mb-6 max-w-3xl text-sm leading-6 text-muted">Crea aquí los modelos de celulares, TV, consolas, motores y más. En la solicitud se elige de esta lista y, si no está, se puede escribir uno personalizado.</p>
