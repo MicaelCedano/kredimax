@@ -1,3 +1,4 @@
+import { HIDE_BRANCH_UI } from "@/lib/branch-ui";
 import {
   BarChart3, BriefcaseBusiness, Building2, Calculator, CircleDollarSign, ClipboardList,
   LayoutDashboard, LockKeyhole, MessageCircle, ReceiptText, ScrollText, Settings2, Smartphone, UserRound, Users,
@@ -22,6 +23,9 @@ export const navigation = [
   { label: "Mi perfil", href: "/perfil", icon: UserRound, permission: null },
   { label: "Configuración", href: "/configuracion", icon: Settings2, permission: "settings.manage" },
 ] as const;
+
+/** Entradas del menú visibles; la ruta /sucursales sigue registrada aunque se oculte el enlace. */
+export const visibleNavigation = navigation.filter((item) => !(HIDE_BRANCH_UI && item.href === "/sucursales"));
 
 export const money = (amount: number) => new Intl.NumberFormat("es-DO", {
   style: "currency", currency: "DOP", minimumFractionDigits: 2, maximumFractionDigits: 2,
