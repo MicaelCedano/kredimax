@@ -1,11 +1,12 @@
 import {
-  BarChart3, BriefcaseBusiness, Building2, CircleDollarSign, ClipboardList,
+  BarChart3, BriefcaseBusiness, Building2, Calculator, CircleDollarSign, ClipboardList,
   LayoutDashboard, LockKeyhole, MessageCircle, ReceiptText, ScrollText, Settings2, Smartphone, UserRound, Users,
 } from "lucide-react";
 
 export const navigation = [
   { label: "Inicio", href: "/", icon: LayoutDashboard, permission: null },
   { label: "Solicitudes", href: "/solicitudes", icon: ClipboardList, permission: "financing.read" },
+  { label: "Cotizador", href: "/cotizador", icon: Calculator, permission: "financing.read" },
   { label: "Clientes", href: "/clientes", icon: Users, permission: "customers.read" },
   { label: "Financiamientos", href: "/financiamientos", icon: BriefcaseBusiness, permission: "financing.read" },
   { label: "Cobros", href: "/cobros", icon: CircleDollarSign, permission: "payments.read" },
