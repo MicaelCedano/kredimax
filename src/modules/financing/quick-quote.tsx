@@ -1,0 +1,72 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { MoneyInput } from "@/components/forms/money-input";
+import { PanelHeading } from "@/components/ui/panel-heading";
+import { Calculator } from "lucide-react";
+import { calculateFinancingQuote, downPaymentOptions, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
+import { groupInstallments } from "@/modules/financing/installment-groups";
+import { firstPaymentDate } from "@/modules/financing/schedule-dates";
+import { normalizeMoneyInput } from "@/modules/financing/input-format";
+import { formatDop } from "@/lib/format-money";
+
+/** Cotización rápida: no pide datos del cliente y no guarda nada. */
+export function QuickQuote({ settings, today, canCreate }: { settings: FinancingSettings; today: string; canCreate: boolean }) {
+  const [price, setPrice] = useState("");
+  const [frequency, setFrequency] = useState<"monthly" | "fortnightly">("monthly");
+  const options = useMemo(() => downPaymentOptions(settings.downPaymentPercent), [settings.downPaymentPercent]);
+  const [down, setDown] = useState(() => resolveDownPaymentPercent("30.00", settings.downPaymentPercent));
+  const rows = useMemo(() => {
+    if (!price) return { items: [], error: "" };
+    try {
+      const amount = normalizeMoneyInput(price);
+      const items = settings.allowedTerms.map((months) => {
+        const quote = calculateFinancingQuote({
+          salePrice: amount, deviceCost: amount, downPaymentPercent: down,
+          annualRatePercent: settings.annualRatePercent, legalExpenses: settings.legalExpenses,
+          termMonths: months, frequency, firstInstallmentDate: firstPaymentDate(today, frequency), today,
+          recoveryTargetPercent: settings.recoveryTargetPercent, recoveryEnabled: settings.recoveryEnabled,
+        });
+        return { months, quote, groups: groupInstallments(quote.schedule) };
+      });
+      return { items, error: "" };
+    } catch (error) {
+      return { items: [], error: error instanceof Error ? error.message : "No se pudo calcular la cotización." };
+    }
+  }, [price, down, frequency, settings, today]);
+  const first = rows.items[0]?.quote;
+  const cadence = frequency === "fortnightly" ? "quincenales" : "mensuales";
+  const label = "text-xs font-semibold text-secondary";
+  const chip = (active: boolean) => `inline-flex min-h-10 items-center rounded-lg border px-4 text-sm font-semibold ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface text-secondary hover:border-accent-line"}`;
+
+  return <div className="grid gap-5 lg:grid-cols-[minmax(0,360px)_1fr]">
+    <section className="km-panel h-fit p-5">
+      <label className={label} htmlFor="quick-price">Precio del equipo</label>
+      <div className="mt-1.5"><MoneyInput id="quick-price" autoFocus value={price} onChange={(event) => setPrice(event.currentTarget.value)} placeholder="0.00" aria-describedby="quick-error"/></div>
+      <label className={`${label} mt-4 block`} htmlFor="quick-down">Inicial</label>
+      <select id="quick-down" value={down} onChange={(event) => setDown(event.target.value)} className="km-input mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm">
+        {options.map((option) => <option key={option} value={option}>{Number(option)}%</option>)}
+      </select>
+      <p className={`${label} mt-4`}>Frecuencia de pago</p>
+      <div className="mt-1.5 flex gap-2">
+        <button type="button" aria-pressed={frequency === "monthly"} onClick={() => setFrequency("monthly")} className={chip(frequency === "monthly")}>Mensual</button>
+        <button type="button" aria-pressed={frequency === "fortnightly"} onClick={() => setFrequency("fortnightly")} className={chip(frequency === "fortnightly")}>Quincenal</button>
+      </div>
+      <p className="mt-4 text-xs leading-5 text-muted">Interés simple de {Number(settings.annualRatePercent)}% anual y gastos legales de {formatDop(settings.legalExpenses)}, según la configuración. Es una cotización de referencia: no guarda nada ni reemplaza la solicitud.</p>
+      <p id="quick-error" role="alert" className="mt-3 text-sm text-danger">{rows.error}</p>
+    </section>
+    <section className="km-panel overflow-hidden">
+      <PanelHeading title="Lo que pagaría el cliente" description={first ? `Inicial de ${formatDop(first.downPayment)} (${Number(down)}%). Cuotas ${cadence}.` : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator}/>
+      {rows.items.length ? <div className="overflow-x-auto"><table className="km-table min-w-[420px]">
+        <thead><tr><th>Plazo</th><th>Cuota {frequency === "fortnightly" ? "quincenal" : "mensual"}</th><th>Total a pagar</th></tr></thead>
+        <tbody>{rows.items.map(({ months, quote, groups }) => <tr key={months}>
+          <td className="font-semibold">{months} meses</td>
+          <td>{groups.map((group) => <div key={group.first} className="tabular-nums"><b>{formatDop(group.amount)}</b>{groups.length > 1 && <span className="ml-2 text-xs text-muted">{group.first === group.last ? `cuota ${group.first}` : `cuotas ${group.first}–${group.last}`}</span>}</div>)}</td>
+          <td className="tabular-nums">{formatDop(quote.totalCustomerPays)}</td>
+        </tr>)}</tbody>
+      </table></div> : <p className="p-5 text-sm text-muted">Sin cotización todavía.</p>}
+      {canCreate && <div className="border-t border-line p-4"><Link href="/solicitudes/nueva" className="text-sm font-semibold text-accent">Si le conviene, crear la solicitud →</Link></div>}
+    </section>
+  </div>;
+}

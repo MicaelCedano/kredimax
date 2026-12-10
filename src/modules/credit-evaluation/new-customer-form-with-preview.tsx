@@ -1,5 +1,6 @@
 "use client";
 
+import { canHideBranchSelector } from "@/lib/branch-ui";
 import { useMemo, useState } from "react";
 import { MoneyInput } from "@/components/forms/money-input";
 import { SubmitButton } from "@/components/forms/submit-button";
@@ -137,6 +138,7 @@ export function NewCustomerFormWithPreview({
         />
       </label>
 
+      {canHideBranchSelector(branches.length, assignedBranchId || defaultBranchId) ? <input type="hidden" name="branchId" value={assignedBranchId || defaultBranchId || branches[0]?.id || ""} /> : (
       <label className="block text-sm font-semibold text-secondary">
         Sucursal *
         <select
@@ -156,7 +158,7 @@ export function NewCustomerFormWithPreview({
           ))}
         </select>
         {assignedBranchId && <input type="hidden" name="branchId" value={assignedBranchId} />}
-      </label>
+      </label>)}
 
       <label className="block text-sm font-semibold text-secondary">
         Dirección física

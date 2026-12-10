@@ -1,3 +1,4 @@
+import { canHideBranchSelector } from "@/lib/branch-ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ReceiptText } from "lucide-react";
@@ -38,7 +39,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
           <label className="text-xs font-semibold text-secondary">Estado<select name="status" defaultValue={filters.status} className="km-input mt-1 w-full">{Object.entries(RECEIPT_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label className="text-xs font-semibold text-secondary">Tipo de pago<select name="type" defaultValue={filters.type} className="km-input mt-1 w-full">{Object.entries(RECEIPT_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label className="text-xs font-semibold text-secondary">Método de pago<select name="method" defaultValue={filters.method} className="km-input mt-1 w-full">{Object.entries(RECEIPT_METHODS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label className="text-xs font-semibold text-secondary">Sucursal<select name="branch" defaultValue={filters.branch} className="km-input mt-1 w-full"><option value="">Todas las sucursales visibles</option>{(branches.data ?? []).map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
+          {!canHideBranchSelector((branches.data ?? []).length, null) && <label className="text-xs font-semibold text-secondary">Sucursal<select name="branch" defaultValue={filters.branch} className="km-input mt-1 w-full"><option value="">Todas las sucursales visibles</option>{(branches.data ?? []).map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>}
           <label className="text-xs font-semibold text-secondary">Desde<input type="date" name="from" defaultValue={filters.from} className="km-input mt-1 w-full"/></label>
           <label className="text-xs font-semibold text-secondary">Hasta<input type="date" name="to" defaultValue={filters.to} className="km-input mt-1 w-full"/></label>
           <div className="flex flex-wrap gap-2"><SubmitButton className="km-primary">Filtrar vouchers</SubmitButton><Link href="/recibos" className="km-secondary">Limpiar</Link></div>
