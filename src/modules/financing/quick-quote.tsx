@@ -8,7 +8,7 @@ import { Calculator } from "lucide-react";
 import { calculateFinancingQuote, downPaymentOptions, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
 import { groupInstallments } from "@/modules/financing/installment-groups";
 import { firstPaymentDate } from "@/modules/financing/schedule-dates";
-import { normalizeMoneyInput } from "@/modules/financing/input-format";
+import { formatInputElement, formatMoneyInput, normalizeMoneyInput } from "@/modules/financing/input-format";
 import { formatDop } from "@/lib/format-money";
 
 /** Cotización rápida: no pide datos del cliente y no guarda nada. */
@@ -43,7 +43,7 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
   return <div className="grid gap-5 lg:grid-cols-[minmax(0,360px)_1fr]">
     <section className="km-panel h-fit p-5">
       <label className={label} htmlFor="quick-price">Precio del equipo</label>
-      <div className="mt-1.5"><MoneyInput id="quick-price" autoFocus value={price} onChange={(event) => setPrice(event.currentTarget.value)} placeholder="0.00" aria-describedby="quick-error"/></div>
+      <div className="mt-1.5"><MoneyInput id="quick-price" autoFocus autoComplete="off" spellCheck={false} maxLength={18} value={price} onChange={(event) => setPrice(formatInputElement(event.currentTarget, formatMoneyInput))} placeholder="0.00" aria-describedby="quick-error"/></div>
       <label className={`${label} mt-4 block`} htmlFor="quick-down">Inicial</label>
       <select id="quick-down" value={down} onChange={(event) => setDown(event.target.value)} className="km-input mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm">
         {options.map((option) => <option key={option} value={option}>{Number(option)}%</option>)}
