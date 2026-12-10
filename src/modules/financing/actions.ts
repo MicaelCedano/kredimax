@@ -311,6 +311,11 @@ export async function createCreditApplication(_previousState: CreditApplicationA
   const identityFile = formData.get("identityDocument");
   const identityDocument = identityFile && typeof identityFile !== "string" && identityFile.size ? await readCustomerDocumentFile(identityFile) : null;
   if (identityDocument?.error) return { state: "customer-document-invalid", fieldErrors: { identityDocument: customerDocumentErrorMessages[identityDocument.error] } };
+  const workLetterFile = formData.get("workLetterDocument");
+  const workLetterDocument = workLetterFile && typeof workLetterFile !== "string" && workLetterFile.size ? await readCustomerDocumentFile(workLetterFile) : null;
+  if (workLetterDocument?.error) return { state: "customer-document-invalid", fieldErrors: { workLetterDocument: customerDocumentErrorMessages[workLetterDocument.error] } };
+  const workAddress = value(formData, "workAddress").trim().slice(0, 500);
+  const homeLocation = value(formData, "homeLocation").trim().slice(0, 500);
 
   const storageGb = parsed.data.storageGb ? Number(parsed.data.storageGb) : 0;
   const incomeSource = parsed.data.customerMode === "new" ? incomeSourceSchema.safeParse(value(formData, "incomeSource")) : null;
@@ -509,20 +514,25 @@ export async function createCreditApplication(_previousState: CreditApplicationA
         .maybeSingle();
       targetCustomerId = appRow?.customer_id ?? null;
     }
-    if (!targetCustomerId && identityDocument?.bytes) cedulaFailed = true;
+    if (!targetCustomerId && (identityDocument?.bytes || workLetterDocument?.bytes)) cedulaFailed = true;
     if (targetCustomerId && applicationId) {
       // The customer's consent is given when applying: keep proof with the application, then store the cédula.
       const consent = await access.supabase.rpc("record_application_document_consent", { p_application_id: applicationId, p_version: DOCUMENT_CONSENT_VERSION });
-      if (consent.error) cedulaFailed = Boolean(identityDocument?.bytes);
-      else if (identityDocument?.bytes) {
-        const stored = await storeCustomerDocument(access.supabase, { tenantId: access.membership.tenant_id, customerId: targetCustomerId, applicationId, type: "cedula", bytes: identityDocument.bytes, mimeType: identityDocument.mimeType });
-        if ("error" in stored) cedulaFailed = true;
+      if (consent.error) cedulaFailed = Boolean(identityDocument?.bytes || workLetterDocument?.bytes);
+      else {
+        for (const [type, doc] of [["cedula", identityDocument], ["carta_trabajo", workLetterDocument]] as const) {
+          if (!doc?.bytes) continue;
+          const stored = await storeCustomerDocument(access.supabase, { tenantId: access.membership.tenant_id, customerId: targetCustomerId, applicationId, type, bytes: doc.bytes, mimeType: doc.mimeType });
+          if ("error" in stored) cedulaFailed = true;
+        }
       }
     }
     if (targetCustomerId) {
-      if (parsed.data.employer || income || hasReference) {
+      if (parsed.data.employer || income || hasReference || workAddress || homeLocation) {
         const updatePayload: Record<string, string | null> = { updated_at: new Date().toISOString() };
         if (parsed.data.employer) updatePayload.employer = parsed.data.employer;
+        if (workAddress) updatePayload.work_address = workAddress;
+        if (homeLocation) updatePayload.home_location = homeLocation;
         if (income) updatePayload.monthly_income = income.replace(/,/g, "");
         if (hasReference) {
           updatePayload.reference_name = parsed.data.referenceName;

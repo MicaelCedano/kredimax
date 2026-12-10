@@ -2,11 +2,12 @@
 // and bump DOCUMENT_CONSENT_VERSION whenever it changes so each application records what was accepted.
 export const DOCUMENT_CONSENT_VERSION = "2026-12-borrador-1";
 export const DOCUMENT_CONSENT_TEXT =
-  "El cliente autoriza a KrediMax a recopilar, almacenar de forma privada y consultar copia de su cédula y del contrato firmado, " +
+  "El cliente autoriza a KrediMax a recopilar, almacenar de forma privada y consultar copia de su cédula, de su carta de trabajo y del contrato firmado, " +
   "únicamente para evaluar, formalizar y administrar su financiamiento, conforme a la Ley 172-13.";
 
 export const customerDocumentTypes = {
   cedula: "Cédula de identidad",
+  carta_trabajo: "Carta de trabajo",
   contrato_firmado: "Contrato firmado",
 } as const;
 export type CustomerDocumentType = keyof typeof customerDocumentTypes;

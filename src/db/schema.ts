@@ -57,7 +57,7 @@ export const customers = pgTable("customers", {
   verifiedMonthlyDebts: numeric("verified_monthly_debts", { precision: 14, scale: 2 }), dependentsCount: integer("dependents_count"),
   housingType: varchar("housing_type", { length: 40 }), monthlyRentExpense: numeric("monthly_rent_expense", { precision: 14, scale: 2 }),
   workReferenceName: text("work_reference_name"), workReferencePhone: text("work_reference_phone"),
-  socialMedia: text("social_media"), homeLocation: text("home_location"),
+  socialMedia: text("social_media"), homeLocation: text("home_location"), workAddress: text("work_address"),
   incomeVerificationStatus: varchar("income_verification_status", { length: 24 }).notNull().default("declared"),
   identityVerificationStatus: varchar("identity_verification_status", { length: 24 }).notNull().default("declared"),
   employmentVerificationStatus: varchar("employment_verification_status", { length: 24 }).notNull().default("declared"),
