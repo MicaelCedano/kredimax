@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getTenantAccess } from "@/lib/security/tenant-access";
-import { PRODUCT_CATEGORY_VALUES } from "@/modules/catalog/categories";
+import { PRODUCT_CATEGORY_VALUES, STORAGE_CHOICES } from "@/modules/catalog/categories";
 
 export type CatalogActionState = { state: "idle" | "saved" | "duplicate" | "invalid" | "error" | "forbidden" };
 
@@ -21,7 +21,9 @@ export async function saveProductModel(_previous: CatalogActionState, formData: 
   const parsed = modelSchema.safeParse({ category: text(formData, "category"), brand: text(formData, "brand"), model: text(formData, "model") });
   if (!parsed.success) return { state: "invalid" };
   const id = z.string().uuid().safeParse(text(formData, "id"));
-  const row = { ...parsed.data, updated_at: new Date().toISOString() };
+  const chosen = new Set(formData.getAll("storage").map(Number));
+  const storage = parsed.data.category === "phone" ? STORAGE_CHOICES.filter((gb) => chosen.has(gb)) : [];
+  const row = { ...parsed.data, storage_options: storage, updated_at: new Date().toISOString() };
   // A new model goes on top of its brand's list; a brand with no models yet starts at 0.
   const newOrder = id.success ? null : await access.supabase.from("product_models").select("sort_order").eq("tenant_id", access.membership.tenant_id)
     .eq("category", parsed.data.category).eq("brand", parsed.data.brand).order("sort_order", { ascending: false }).limit(1).maybeSingle();

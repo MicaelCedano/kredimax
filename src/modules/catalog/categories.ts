@@ -8,7 +8,11 @@ export const PRODUCT_CATEGORIES = [
 
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number]["value"];
 export const PRODUCT_CATEGORY_VALUES = PRODUCT_CATEGORIES.map((category) => category.value) as [ProductCategory, ...ProductCategory[]];
-export type ProductModelOption = { id: string; category: ProductCategory; brand: string; model: string };
+export type ProductModelOption = { id: string; category: ProductCategory; brand: string; model: string; storageOptions: number[] };
+
+/** Capacities offered when creating catalog models; 1024 means 1 TB. */
+export const STORAGE_CHOICES = [16, 32, 64, 128, 256, 512, 1024, 2048] as const;
+export const storageLabel = (gb: number) => (gb >= 1024 && gb % 1024 === 0 ? `${gb / 1024} TB` : `${gb} GB`);
 
 export const categoryLabel = (value: string) => PRODUCT_CATEGORIES.find((category) => category.value === value)?.label ?? value;
 export const isPhoneCategory = (value: string) => value === "phone";

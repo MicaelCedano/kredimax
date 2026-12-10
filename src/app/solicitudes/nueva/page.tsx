@@ -18,9 +18,10 @@ export default async function NewCreditApplicationPage() {
   const [settingsResult, branchesResult, modelsResult] = await Promise.all([
     access.supabase.from("financing_settings").select("down_payment_percent,annual_rate_percent,legal_expenses,allowed_terms,recovery_target_percent,recovery_enabled").eq("tenant_id", access.membership.tenant_id).maybeSingle(),
     access.supabase.from("branches").select("id,name").eq("tenant_id", access.membership.tenant_id).order("name"),
-    access.supabase.from("product_models").select("id,category,brand,model").eq("tenant_id", access.membership.tenant_id).eq("active", true).order("sort_order", { ascending: false }).order("brand").order("model"),
+    access.supabase.from("product_models").select("id,category,brand,model,storage_options").eq("tenant_id", access.membership.tenant_id).eq("active", true).order("sort_order", { ascending: false }).order("brand").order("model"),
   ]);
-  const productModels = (modelsResult.data ?? []) as ProductModelOption[];
+  const productModels: ProductModelOption[] = ((modelsResult.data ?? []) as (Omit<ProductModelOption, "storageOptions"> & { storage_options: number[] | null })[])
+    .map(({ storage_options, ...item }) => ({ ...item, storageOptions: storage_options ?? [] }));
   const branches = branchesResult.data ?? [];
   const defaultBranchId = access.membership.branch_id ?? (branches.length === 1 ? branches[0].id : "");
   const branchName = access.membership.branch_id ? branches.find((branch) => branch.id === access.membership.branch_id)?.name ?? "Sucursal asignada" : branches.length > 1 ? "Selecciona una sucursal" : branches[0]?.name ?? "Sin sucursal";

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getTenantAccess } from "@/lib/security/tenant-access";
 import { PaymentEvidenceError, readPaymentEvidence } from "@/modules/payments/evidence";
 import { calculateFinancingQuote, DEFAULT_FINANCING_SETTINGS, hasAdvisoryRecovery, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
-import { PRODUCT_CATEGORY_VALUES, identifierValidationMessage } from "@/modules/catalog/categories";
+import { PRODUCT_CATEGORY_VALUES, identifierValidationMessage, storageLabel } from "@/modules/catalog/categories";
 import { newFinancingTerms } from "@/modules/financing/term-policy";
 import { firstPaymentDate } from "@/modules/financing/schedule-dates";
 import { isoDateInTimeZone } from "@/lib/business-date";
@@ -45,6 +45,7 @@ const applicationSchema = z.object({
   model: z.string().trim().min(1).max(120),
   category: z.preprocess((v) => v || "phone", z.enum(PRODUCT_CATEGORY_VALUES)),
   imei: z.string().trim(),
+  storageGb: z.string().trim(),
   condition: z.enum(["new", "used"]),
   salePrice: z.string().transform(normalizeMoneyInput),
   downPaymentPercent: z.string(),
@@ -62,6 +63,8 @@ const applicationSchema = z.object({
 }).superRefine((data, ctx) => {
   const message = identifierValidationMessage(data.category, data.imei);
   if (message) ctx.addIssue({ code: "custom", path: ["imei"], message });
+  if (data.category === "phone" && !/^\d{1,4}$/.test(data.storageGb)) ctx.addIssue({ code: "custom", path: ["storageGb"], message: "Elige la capacidad de almacenamiento del equipo." });
+  if (data.storageGb && !/^\d{1,4}$/.test(data.storageGb)) ctx.addIssue({ code: "custom", path: ["storageGb"], message: "La capacidad debe ser un número de GB." });
 });
 
 function value(formData: FormData, key: string) {
@@ -298,7 +301,7 @@ export async function createCreditApplication(_previousState: CreditApplicationA
   }
 
   const parsed = applicationSchema.safeParse(Object.fromEntries([
-    "submissionKey", "customerMode", "customerId", "customerFullName", "customerIdentityNumber", "customerPhone", "customerAddress", "branchId", "brand", "model", "category", "imei", "condition",
+    "submissionKey", "customerMode", "customerId", "customerFullName", "customerIdentityNumber", "customerPhone", "customerAddress", "branchId", "brand", "model", "category", "storageGb", "imei", "condition",
     "salePrice", "downPaymentPercent", "termMonths", "frequency", "firstInstallmentDate", "employer", "monthlyIncome",
     "referenceName", "referencePhone", "referenceRelationship", "referenceIdentityNumber", "referenceConsent", "documentConsent",
   ].map((key) => [key, value(formData, key)])));
@@ -309,6 +312,7 @@ export async function createCreditApplication(_previousState: CreditApplicationA
   const identityDocument = identityFile && typeof identityFile !== "string" && identityFile.size ? await readCustomerDocumentFile(identityFile) : null;
   if (identityDocument?.error) return { state: "customer-document-invalid", fieldErrors: { identityDocument: customerDocumentErrorMessages[identityDocument.error] } };
 
+  const storageGb = parsed.data.storageGb ? Number(parsed.data.storageGb) : 0;
   const incomeSource = parsed.data.customerMode === "new" ? incomeSourceSchema.safeParse(value(formData, "incomeSource")) : null;
   if (incomeSource && !incomeSource.success) {
     return { state: "invalid-form", fieldErrors: { incomeSource: "Selecciona Empleado o Negocio propio." } };
@@ -409,7 +413,8 @@ export async function createCreditApplication(_previousState: CreditApplicationA
     device: {
       id: null,
       brand: parsed.data.brand,
-      model: parsed.data.model,
+      model: storageGb ? `${parsed.data.model} ${storageLabel(storageGb)}`.slice(0, 120) : parsed.data.model,
+      storageGb: storageGb || null,
       category: parsed.data.category,
       imei: parsed.data.imei,
       condition: parsed.data.condition,
