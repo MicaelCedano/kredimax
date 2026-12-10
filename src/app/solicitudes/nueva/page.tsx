@@ -18,7 +18,7 @@ export default async function NewCreditApplicationPage() {
   const [settingsResult, branchesResult, modelsResult] = await Promise.all([
     access.supabase.from("financing_settings").select("down_payment_percent,annual_rate_percent,legal_expenses,allowed_terms,recovery_target_percent,recovery_enabled").eq("tenant_id", access.membership.tenant_id).maybeSingle(),
     access.supabase.from("branches").select("id,name").eq("tenant_id", access.membership.tenant_id).order("name"),
-    access.supabase.from("product_models").select("id,category,brand,model").eq("tenant_id", access.membership.tenant_id).eq("active", true).order("brand").order("model"),
+    access.supabase.from("product_models").select("id,category,brand,model").eq("tenant_id", access.membership.tenant_id).eq("active", true).order("sort_order", { ascending: false }).order("brand").order("model"),
   ]);
   const productModels = (modelsResult.data ?? []) as ProductModelOption[];
   const branches = branchesResult.data ?? [];
