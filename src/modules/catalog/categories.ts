@@ -2,7 +2,7 @@ export const PRODUCT_CATEGORIES = [
   { value: "phone", label: "Celular", identifierLabel: "IMEI" },
   { value: "tv", label: "TV", identifierLabel: "Serial" },
   { value: "console", label: "Consola", identifierLabel: "Serial" },
-  { value: "motor", label: "Motor eléctrico", identifierLabel: "Serial" },
+  { value: "motor", label: "Pasola / motor eléctrico", identifierLabel: "Serial" },
   { value: "other", label: "Otro", identifierLabel: "Serial" },
 ] as const;
 
