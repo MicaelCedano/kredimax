@@ -687,6 +687,13 @@
       "when": 1796596800000,
       "tag": "0101_work_letter_and_address",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796683200000,
+      "tag": "0102_pasola_category",
+      "breakpoints": true
     }
   ]
 }
