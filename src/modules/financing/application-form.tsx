@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { canHideBranchSelector } from "@/lib/branch-ui";
 import { PanelHeading } from "@/components/ui/panel-heading";
 import { MoneyInput } from "@/components/forms/money-input";
 import { Fragment, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -126,6 +127,7 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
   const [customerIdentityNumber, setCustomerIdentityNumber] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerOption | null>(null);
   const [branchId, setBranchId] = useState(defaultBranchId);
+  const hideBranch = canHideBranchSelector(branches.length, defaultBranchId);
   const branchName = branches.find((branch) => branch.id === (selectedCustomer?.branch_id ?? branchId))?.name ?? "Selecciona una sucursal";
   const [customerLookup, setCustomerLookup] = useState<"idle" | "searching" | "found" | "not-found" | "ambiguous" | "unavailable">("idle");
   const [customerId, setCustomerId] = useState("");
@@ -420,7 +422,8 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
             <Field label="Teléfono del cliente"><input name="customerPhone" type="tel" autoComplete="tel" maxLength={40} onChange={(event) => formatInputElement(event.currentTarget, formatPhoneInput)} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" placeholder="809-000-0000"/></Field>
             <Field label="Dirección *" error={serverFieldErrors.customerAddress}><input required name="customerAddress" autoComplete="street-address" pattern=".*\S.*" maxLength={500} aria-invalid={Boolean(serverFieldErrors.customerAddress)} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" placeholder="Calle, número y sector"/></Field>
           </Fragment>}
-          <Field label="Sucursal de origen *"><select required name="branchSelector" value={selectedCustomer?.branch_id ?? branchId} onChange={(event) => setBranchId(event.target.value)} disabled={customerMode === "existing" && Boolean(selectedCustomer?.branch_id)} className="km-input mt-1.5 w-full rounded-lg border border-field-border bg-surface px-3 py-2.5 text-sm font-normal disabled:bg-subtle"><option value="" disabled>Selecciona una sucursal</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></Field>
+          {hideBranch ? null : (
+          <Field label="Sucursal de origen *"><select required name="branchSelector" value={selectedCustomer?.branch_id ?? branchId} onChange={(event) => setBranchId(event.target.value)} disabled={customerMode === "existing" && Boolean(selectedCustomer?.branch_id)} className="km-input mt-1.5 w-full rounded-lg border border-field-border bg-surface px-3 py-2.5 text-sm font-normal disabled:bg-subtle"><option value="" disabled>Selecciona una sucursal</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></Field>)}
         </div>
         <div className="mb-3 mt-7 border-t border-line pt-5"><h3 className="text-sm font-bold">Ingresos y referencia personal</h3></div><div className="grid gap-4 sm:grid-cols-2">
           {customerMode === "new" && (
@@ -553,7 +556,7 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
             )}
           </dl>
         )}
-        <dl className="mt-6 divide-y divide-line text-sm">{[["Cliente", uppercaseCustomerName(selectedCustomer?.full_name ?? reviewCustomerName)], ["Sucursal", branchName], ["Equipo", `${brand} ${model}`], ["IMEI", imei], ["Precio de venta", quote ? currency(quote.salePrice) : "—"], ["Inicial elegido", quote ? `${Number(quote.downPaymentPercent)}% · ${currency(quote.downPayment)}` : `${Number(downPaymentPercent)}%`], ["Límite recomendado al cliente", activeCreditSummary?.status === "complete" ? currency(activeCreditSummary.recommendedMaxSalePrice) : "Evaluación incompleta"], ["Plazo y frecuencia", `${termMonths} meses · ${frequency === "fortnightly" ? "Quincenal" : "Mensual"}`], ["Primera cuota", firstInstallmentDate], ["Última cuota", quote?.finalDueDate ?? "—"]].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 py-3"><dt className="text-muted">{label}</dt><dd className="break-words text-right font-semibold text-ink">{value}</dd></div>)}</dl>
+        <dl className="mt-6 divide-y divide-line text-sm">{[["Cliente", uppercaseCustomerName(selectedCustomer?.full_name ?? reviewCustomerName)], ...(hideBranch ? [] : [["Sucursal", branchName]]), ["Equipo", `${brand} ${model}`], ["IMEI", imei], ["Precio de venta", quote ? currency(quote.salePrice) : "—"], ["Inicial elegido", quote ? `${Number(quote.downPaymentPercent)}% · ${currency(quote.downPayment)}` : `${Number(downPaymentPercent)}%`], ["Límite recomendado al cliente", activeCreditSummary?.status === "complete" ? currency(activeCreditSummary.recommendedMaxSalePrice) : "Evaluación incompleta"], ["Plazo y frecuencia", `${termMonths} meses · ${frequency === "fortnightly" ? "Quincenal" : "Mensual"}`], ["Primera cuota", firstInstallmentDate], ["Última cuota", quote?.finalDueDate ?? "—"]].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 py-3"><dt className="text-muted">{label}</dt><dd className="break-words text-right font-semibold text-ink">{value}</dd></div>)}</dl>
         {capacityComparison && (capacityComparison.exceedsSalePriceLimit || capacityComparison.exceedsMonthlyCapacity) && (
           <div role="status" className="mt-4 rounded-lg border border-warning-line bg-warning-soft p-3 text-xs leading-5 text-warning">
             <b>Aviso de límite orientativo:</b> Esta solicitud supera la capacidad o el precio máximo sugerido para el cliente ({currency(capacityComparison.recommendedMaxSalePrice)}). Puedes enviarla igualmente para revisión manual por el personal autorizado.

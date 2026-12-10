@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
+import { canHideBranchSelector } from "@/lib/branch-ui";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Eye, EyeOff, KeyRound, Save, ShieldCheck, UserPlus } from "lucide-react";
 import { usePreservedFormValues } from "@/components/forms/preserved-action-form";
@@ -68,10 +69,11 @@ export function CreateUserForm({branches,defaultBranchId,onCancel}:{branches:{id
           <p className="mt-1.5 text-xs text-muted">Puedes ingresar un nombre de usuario (ej. vendedor1) o un correo. Con este dato iniciará sesión.</p>
         </div>
       </fieldset>
-      <fieldset className="border-t border-line pt-5"><legend className="float-left mb-4 w-full text-sm font-bold text-ink">Rol y sucursal</legend><div className="clear-both grid gap-4 sm:grid-cols-2">
+      <fieldset className="border-t border-line pt-5"><legend className="float-left mb-4 w-full text-sm font-bold text-ink">{canHideBranchSelector(branches.length, defaultBranchId) ? "Rol" : "Rol y sucursal"}</legend><div className="clear-both grid gap-4 sm:grid-cols-2">
         <Field label="Rol"><select name="role" required value={role} onChange={event=>setRole(event.target.value)} className="km-input mt-2 w-full">{Object.entries(tenantRoles).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></Field>
+        {canHideBranchSelector(branches.length, defaultBranchId) ? (isAdmin ? null : <input type="hidden" name="branchId" value={branchId || defaultBranchId || branches[0]?.id || ""}/>) : <>
         {isAdmin ? <div className="text-sm font-semibold text-secondary">Sucursal<p className="mt-2 py-2 font-normal">Todas las sucursales</p></div> :
-          <Field label="Sucursal"><select name="branchId" required value={branchId} onChange={event=>setBranchId(event.target.value)} className="km-input mt-2 w-full"><option value="" disabled>Selecciona una sucursal</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></Field>}
+          <Field label="Sucursal"><select name="branchId" required value={branchId} onChange={event=>setBranchId(event.target.value)} className="km-input mt-2 w-full"><option value="" disabled>Selecciona una sucursal</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></Field>}</>}
       </div></fieldset>
       <div className="space-y-4 border-t border-line pt-5"><InitialPasswordField label="Contraseña inicial" name="password" minLength={6}/><InitialPasswordField label="Confirmar contraseña" name="confirmation" minLength={6}/><p className="text-xs text-muted">Mínimo 6 caracteres. Podrá cambiarla desde Mi perfil.</p></div>
       <p className="flex items-start gap-2.5 rounded-xl bg-accent-soft p-3.5 text-xs leading-5 text-accent"><ShieldCheck size={18} className="mt-0.5 shrink-0" aria-hidden/>{roleDescriptions[role]}</p>

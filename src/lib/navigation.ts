@@ -1,5 +1,5 @@
 import {
-  BarChart3, BriefcaseBusiness, Building2, CircleDollarSign, ClipboardList,
+  BarChart3, BriefcaseBusiness, CircleDollarSign, ClipboardList,
   LayoutDashboard, LockKeyhole, MessageCircle, ReceiptText, ScrollText, Settings2, Smartphone, UserRound, Users,
 } from "lucide-react";
 
@@ -16,7 +16,6 @@ export const navigation = [
   { label: "MDM", href: "/mdm", icon: LockKeyhole, permission: "mdm.manual" },
   { label: "Reportes", href: "/reportes", icon: BarChart3, permission: "reports.read" },
   { label: "Auditoría", href: "/auditoria", icon: ScrollText, permission: "audit.read" },
-  { label: "Sucursales", href: "/sucursales", icon: Building2, permission: "branches.read" },
   { label: "Usuarios", href: "/usuarios", icon: Users, permission: "tenant.manage" },
   { label: "Mi perfil", href: "/perfil", icon: UserRound, permission: null },
   { label: "Configuración", href: "/configuracion", icon: Settings2, permission: "settings.manage" },

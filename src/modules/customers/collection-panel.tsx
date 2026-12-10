@@ -1,3 +1,4 @@
+import { canHideBranchSelector } from "@/lib/branch-ui";
 import Link from "next/link";
 import { CustomerLabel, StatusBadge } from "@/components/ui/status-badge";
 import { Feedback } from "@/components/ui/feedback";
@@ -54,7 +55,7 @@ export async function CustomerCollectionsPanel({ access, query }: { access: Acce
       <form key={JSON.stringify([search, status, branch, from, to, seller])} action="/cobros#clientes-cobros" method="get" className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <label className="text-xs font-semibold text-secondary">Buscar cliente<input type="search" name="collectionQ" defaultValue={search} maxLength={100} placeholder="Nombre, cédula o teléfono" className="km-input mt-1 w-full"/></label>
         <label className="text-xs font-semibold text-secondary">Estado de cobro<select name="collectionStatus" defaultValue={status} className="km-input mt-1 w-full">{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="text-xs font-semibold text-secondary">Sucursal<select name="collectionBranch" defaultValue={branch} className="km-input mt-1 w-full"><option value="">Todas las sucursales visibles</option>{(branches.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        {!canHideBranchSelector((branches.data ?? []).length, null) && <label className="text-xs font-semibold text-secondary">Sucursal<select name="collectionBranch" defaultValue={branch} className="km-input mt-1 w-full"><option value="">Todas las sucursales visibles</option>{(branches.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
         <label className="text-xs font-semibold text-secondary">Responsable de cobro<select name="collectionSeller" defaultValue={seller} className="km-input mt-1 w-full"><option value="">Todas las carteras visibles</option><option value={access.userId}>Mi cartera</option>{sellers.filter(item => item.id !== access.userId).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}<option value="unassigned">Sin responsable (registros anteriores)</option></select></label>
         <label className="text-xs font-semibold text-secondary">Vencimiento pendiente desde<input type="date" name="collectionFrom" defaultValue={from} className="km-input mt-1 w-full"/></label>
         <label className="text-xs font-semibold text-secondary">Vencimiento pendiente hasta<input type="date" name="collectionTo" defaultValue={to} className="km-input mt-1 w-full"/></label>
