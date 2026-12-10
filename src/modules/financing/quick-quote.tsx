@@ -14,7 +14,7 @@ import { formatDop } from "@/lib/format-money";
 /** Cotización rápida: no pide datos del cliente y no guarda nada. */
 export function QuickQuote({ settings, today, canCreate }: { settings: FinancingSettings; today: string; canCreate: boolean }) {
   const [price, setPrice] = useState("");
-  const [frequency, setFrequency] = useState<"monthly" | "fortnightly">("monthly");
+  const [frequency, setFrequency] = useState<"monthly" | "fortnightly">("fortnightly");
   const options = useMemo(() => downPaymentOptions(settings.downPaymentPercent), [settings.downPaymentPercent]);
   const [down, setDown] = useState(() => resolveDownPaymentPercent("30.00", settings.downPaymentPercent));
   const rows = useMemo(() => {
@@ -50,8 +50,8 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
       </select>
       <p className={`${label} mt-4`}>Frecuencia de pago</p>
       <div className="mt-1.5 flex gap-2">
-        <button type="button" aria-pressed={frequency === "monthly"} onClick={() => setFrequency("monthly")} className={chip(frequency === "monthly")}>Mensual</button>
         <button type="button" aria-pressed={frequency === "fortnightly"} onClick={() => setFrequency("fortnightly")} className={chip(frequency === "fortnightly")}>Quincenal</button>
+        <button type="button" aria-pressed={frequency === "monthly"} onClick={() => setFrequency("monthly")} className={chip(frequency === "monthly")}>Mensual</button>
       </div>
       <p className="mt-4 text-xs leading-5 text-muted">Interés simple de {Number(settings.annualRatePercent)}% anual y gastos legales de {formatDop(settings.legalExpenses)}, según la configuración. Es una cotización de referencia: no guarda nada ni reemplaza la solicitud.</p>
       <p id="quick-error" role="alert" className="mt-3 text-sm text-danger">{rows.error}</p>
