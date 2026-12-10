@@ -16,7 +16,7 @@ const deviceCreateSchema = deviceFields.extend({
   imei: z.string().trim().regex(/^\d{15}$/, "El IMEI debe tener 15 dígitos.").refine(isValidImei, "El dígito de control del IMEI no es válido."),
 });
 const deviceUpdateSchema = deviceFields.extend({
-  imei: z.string().trim().regex(/^(?:\d{15}|\d{20})$/, "El IMEI debe tener 15 dígitos; se permite conservar un valor histórico de 20 dígitos."),
+  imei: z.string().trim().regex(/^[0-9A-Za-z-]{4,20}$/, "El IMEI debe tener 15 dígitos; los productos que no son celulares usan un serial de 4 a 20 caracteres."),
 });
 
 function deviceValues(formData: FormData) {
