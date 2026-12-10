@@ -21,6 +21,12 @@ describe("IMEI 15-digit validation", () => {
     expect(isValidImeiChange(legacy, "12345678901234")).toBe(false);
   });
 
+  it("lets non-phone products change a serial but keeps phones on 15 digits", () => {
+    expect(isValidImeiChange("SN-1234", "ABC12345")).toBe(true);
+    expect(isValidImeiChange("SN-1234", "ab")).toBe(false);
+    expect(isValidImeiChange("490154203237518", "SN-1234")).toBe(false);
+  });
+
   it("returns an error message only when the IMEI does not have 15 digits", () => {
     expect(imeiValidationMessage("359293857383452")).toBeUndefined();
     expect(imeiValidationMessage("23231231321321")).toContain("15 dígitos");

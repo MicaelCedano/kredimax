@@ -16,9 +16,13 @@ export function CatalogManager({ rows }: { rows: CatalogRow[] }) {
   const [editing, setEditing] = useState<CatalogRow | null>(null);
   const [state, action] = useActionState(saveProductModel, { state: "idle" } as CatalogActionState);
   const [filter, setFilter] = useState("");
+  const [formVersion, setFormVersion] = useState(0);
+  // Leave edit mode and clear the fields only once the server confirms the save.
+  const [seenState, setSeenState] = useState(state);
+  if (state !== seenState) { setSeenState(state); if (state.state === "saved") { setEditing(null); setFormVersion((version) => version + 1); } }
   const visible = rows.filter((row) => !filter || row.category === filter);
   return <div className="grid max-w-6xl gap-6 lg:grid-cols-[340px_1fr]">
-    <form key={editing?.id ?? "new"} action={async (formData) => { await action(formData); setEditing(null); }} className="km-panel h-fit space-y-4 p-5">
+    <form key={`${editing?.id ?? "new"}-${formVersion}`} action={action} className="km-panel h-fit space-y-4 p-5">
       <h2 className="text-base font-semibold text-ink">{editing ? "Editar modelo" : "Agregar modelo"}</h2>
       {editing && <input type="hidden" name="id" value={editing.id}/>}
       <label className="block text-xs font-semibold text-secondary">Categoría
