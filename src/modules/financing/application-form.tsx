@@ -470,10 +470,14 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
               </span>
             </div>
             {activeCreditSummary.status === "complete" ? (
-              <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-accent-line pt-3 sm:grid-cols-4">
+              <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-accent-line pt-3 sm:grid-cols-3 lg:grid-cols-5">
                 <div>
                   <dt className="text-muted">Capacidad mensual</dt>
                   <dd className="km-amount mt-0.5 font-bold text-ink">{currency(activeCreditSummary.monthlyPaymentCapacity)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Capacidad quincenal</dt>
+                  <dd className="km-amount mt-0.5 font-bold text-ink">{currency(Math.round((Number(activeCreditSummary.monthlyPaymentCapacity) / 2) * 100) / 100)}</dd>
                 </div>
                 <div>
                   <dt className="text-muted">Capital financiable máx.</dt>
