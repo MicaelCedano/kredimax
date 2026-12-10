@@ -3,7 +3,7 @@ import { DRAFT_MAX_AGE_MS, DRAFT_VERSION, draftHasContent, draftStorageKey, draf
 
 const base: ApplicationDraft = {
   v: DRAFT_VERSION, savedAt: 1_000_000, step: 1, customerMode: "new", customerId: "", customer: null, branchId: "", incomeSource: "", customerIdentityNumber: "",
-  customerQuery: "", employer: "", monthlyIncome: "", referenceRelationship: "", brandChoice: "", brand: "", model: "", imei: "", salePrice: "",
+  customerQuery: "", employer: "", monthlyIncome: "", referenceRelationship: "", category: "", modelChoice: "", brand: "", model: "", imei: "", salePrice: "",
   downPaymentPercent: "30", termMonths: 12, frequency: "monthly", fields: {},
 };
 

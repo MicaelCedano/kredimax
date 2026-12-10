@@ -22,7 +22,7 @@ import {
   resolveCreditPolicy,
 } from "@/modules/credit-evaluation/engine";
 import { formatDop } from "@/lib/format-money";
-import { imeiValidationMessage } from "@/lib/validation/imei";
+import { PRODUCT_CATEGORIES, identifierValidationMessage, isPhoneCategory, type ProductModelOption } from "@/modules/catalog/categories";
 import { applicationFields } from "@/modules/financing/application-errors";
 import { applicationIncomeSources, businessDocumentRequirements, businessDocumentsUnavailableMessage } from "@/modules/financing/application-income";
 import { DOCUMENT_CONSENT_TEXT } from "@/modules/financing/customer-documents";
@@ -50,7 +50,6 @@ type CustomerOption = {
   credit_evaluation?: CustomerCreditSummaryForApplication;
 };
 type BranchOption = { id: string; name: string };
-const DEVICE_BRANDS = ["Samsung", "Apple", "Xiaomi", "Motorola", "Honor", "Tecno", "Infinix", "Itel", "ZTE", "BLU", "OPPO", "realme", "Vivo", "Nokia", "TCL", "Huawei", "OnePlus", "Alcatel"];
 
 function currency(amount: string | number) {
   return formatDop(amount);
@@ -95,7 +94,8 @@ const applicationErrorMessages: Record<string, string> = {
   "save-error": "No se pudo guardar la solicitud. Tus datos siguen en el formulario; puedes volver a intentar.",
 };
 
-export function CreditApplicationForm({ branches, defaultBranchId, settings, submissionKey, today, applicationDriveReady, draft = null, draftScope, onDiscardDraft }: {
+export function CreditApplicationForm({ productModels = [], branches, defaultBranchId, settings, submissionKey, today, applicationDriveReady, draft = null, draftScope, onDiscardDraft }: {
+  productModels?: ProductModelOption[];
   branches: BranchOption[];
   defaultBranchId: string;
   settings: FinancingSettings;
@@ -139,11 +139,14 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
   const [monthlyIncomeInput, setMonthlyIncomeInput] = useState(draft?.monthlyIncome ?? "");
   const [referenceRelationship, setReferenceRelationship] = useState(draft?.referenceRelationship ?? "");
   const [brand, setBrand] = useState(draft?.brand ?? "");
-  const [brandChoice, setBrandChoice] = useState(draft?.brandChoice ?? "");
+  const [category, setCategory] = useState<string>(draft?.category || "phone");
+  const [modelChoice, setModelChoice] = useState(draft?.modelChoice ?? "");
+  const categoryModels = productModels.filter((item) => item.category === category);
+  const customModel = modelChoice === "other" || categoryModels.length === 0;
   const [model, setModel] = useState(draft?.model ?? "");
   const [imei, setImei] = useState(draft?.imei ?? "");
   const [imeiTouched, setImeiTouched] = useState(false);
-  const imeiError = imeiTouched ? imeiValidationMessage(imei) : undefined;
+  const imeiError = imeiTouched ? identifierValidationMessage(category, imei) : undefined;
   const [salePrice, setSalePrice] = useState(draft?.salePrice ?? "");
   const [downPaymentPercent, setDownPaymentPercent] = useState(() => {
     const permitted = downPaymentOptions(settings.downPaymentPercent);
@@ -175,7 +178,7 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
       return {
         v: DRAFT_VERSION, savedAt: Date.now(), step, customerMode, customerId,
         customer: customerMode === "existing" ? selectedCustomer : null, branchId, incomeSource, customerIdentityNumber, customerQuery,
-        employer: employerInput, monthlyIncome: monthlyIncomeInput, referenceRelationship, brandChoice, brand, model, imei, salePrice,
+        employer: employerInput, monthlyIncome: monthlyIncomeInput, referenceRelationship, category, modelChoice, brand, model, imei, salePrice,
         downPaymentPercent, termMonths, frequency, fields,
       };
     };
@@ -191,7 +194,7 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
     if (draftTimer.current) window.clearTimeout(draftTimer.current);
     draftTimer.current = window.setTimeout(persistDraft, 700);
   }, [draftScope, persistDraft]);
-  useEffect(() => { scheduleDraftSave(); }, [scheduleDraftSave, step, customerMode, customerId, branchId, incomeSource, customerIdentityNumber, customerQuery, employerInput, monthlyIncomeInput, referenceRelationship, brandChoice, brand, model, imei, salePrice, downPaymentPercent, termMonths, frequency]);
+  useEffect(() => { scheduleDraftSave(); }, [scheduleDraftSave, step, customerMode, customerId, branchId, incomeSource, customerIdentityNumber, customerQuery, employerInput, monthlyIncomeInput, referenceRelationship, category, modelChoice, brand, model, imei, salePrice, downPaymentPercent, termMonths, frequency]);
   useEffect(() => {
     const flush = () => { if (draftTimer.current) { window.clearTimeout(draftTimer.current); persistDraft(); } };
     const onHide = () => { if (document.visibilityState === "hidden") flush(); };
@@ -420,7 +423,7 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
     if (step === 1) {
       setImeiTouched(true);
       const field = formRef.current?.elements.namedItem("imei");
-      if (field instanceof HTMLInputElement) field.setCustomValidity(imeiValidationMessage(imei) ?? "");
+      if (field instanceof HTMLInputElement) field.setCustomValidity(identifierValidationMessage(category, imei) ?? "");
     }
     const fields = formRef.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[data-application-step="${step}"] input, [data-application-step="${step}"] select, [data-application-step="${step}"] textarea`);
     for (const field of fields ?? []) {
@@ -436,7 +439,7 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
 
   function preserveSubmission(event: FormEvent<HTMLFormElement>) {
     if (step < 3) { event.preventDefault(); nextStep(); return; }
-    if (imeiValidationMessage(imei)) {
+    if (identifierValidationMessage(category, imei)) {
       event.preventDefault(); setImeiTouched(true); focusField("imei"); return;
     }
     submitting.current = true;
@@ -545,10 +548,14 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
               </span>
             </div>
             {activeCreditSummary.status === "complete" ? (
-              <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-accent-line pt-3 sm:grid-cols-4">
+              <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-accent-line pt-3 sm:grid-cols-3 lg:grid-cols-5">
                 <div>
                   <dt className="text-muted">Capacidad mensual</dt>
                   <dd className="km-amount mt-0.5 font-bold text-ink">{currency(activeCreditSummary.monthlyPaymentCapacity)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Capacidad quincenal</dt>
+                  <dd className="km-amount mt-0.5 font-bold text-ink">{currency(Math.round((Number(activeCreditSummary.monthlyPaymentCapacity) / 2) * 100) / 100)}</dd>
                 </div>
                 <div>
                   <dt className="text-muted">Capital financiable máx.</dt>
@@ -576,10 +583,11 @@ export function CreditApplicationForm({ branches, defaultBranchId, settings, sub
         <PanelHeading title="Datos del equipo" description="Identifica el equipo que se entregará al cliente." icon={Smartphone} inset="form"/>
         <p className="mb-3 rounded-lg bg-subtle px-3 py-2 text-[11px] leading-5 text-secondary">No hace falta registrar el costo de compra. El precio de venta será la referencia para medir la recuperación.</p>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Marca *"><select required name="brandSelector" value={brandChoice} onChange={(event) => { setBrandChoice(event.target.value); setBrand(event.target.value === "other" ? "" : event.target.value); }} className="km-input mt-1.5 w-full rounded-lg border border-field-border bg-surface px-3 py-2.5 text-sm font-normal"><option value="">Selecciona una marca</option>{DEVICE_BRANDS.map((item) => <option key={item} value={item}>{item}</option>)}<option value="other">Otra marca</option></select><input type="hidden" name="brand" value={brand}/></Field>
-          {brandChoice === "other" && <Field label="Nombre de la marca *"><input required name="customBrand" value={brand} onChange={(event) => setBrand(event.target.value)} maxLength={80} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></Field>}
-          <Field label="Modelo *"><input required name="model" value={model} onChange={(event) => setModel(event.target.value)} maxLength={120} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></Field>
-          <Field label="IMEI *" error={imeiError ?? serverFieldErrors.imei} hint="Escribe los 15 dígitos del IMEI real del equipo."><input required name="imei" aria-invalid={Boolean(imeiError ?? serverFieldErrors.imei)} value={imei} onBlur={() => setImeiTouched(true)} onChange={(event) => { setImei(event.target.value); event.target.setCustomValidity(imeiValidationMessage(event.target.value) ?? ""); }} inputMode="numeric" pattern="[0-9]{15}" minLength={15} maxLength={15} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 font-mono text-sm font-normal"/></Field>
+          <Field label="Tipo de producto *"><select required name="category" value={category} onChange={(event) => { setCategory(event.target.value); setModelChoice(""); setBrand(""); setModel(""); }} className="km-input mt-1.5 w-full rounded-lg border border-field-border bg-surface px-3 py-2.5 text-sm font-normal">{PRODUCT_CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
+          {categoryModels.length > 0 && <Field label="Modelo del catálogo *"><select required value={modelChoice} onChange={(event) => { const next = event.target.value; setModelChoice(next); const found = categoryModels.find((item) => item.id === next); setBrand(found?.brand ?? ""); setModel(found?.model ?? ""); }} className="km-input mt-1.5 w-full rounded-lg border border-field-border bg-surface px-3 py-2.5 text-sm font-normal"><option value="">Selecciona un modelo</option>{categoryModels.map((item) => <option key={item.id} value={item.id}>{item.brand} {item.model}</option>)}<option value="other">Otro (personalizado)</option></select></Field>}
+          {customModel ? <><Field label="Marca *"><input required name="brand" value={brand} onChange={(event) => setBrand(event.target.value)} maxLength={80} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></Field>
+          <Field label="Modelo *"><input required name="model" value={model} onChange={(event) => setModel(event.target.value)} maxLength={120} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></Field></> : <><input type="hidden" name="brand" value={brand}/><input type="hidden" name="model" value={model}/></>}
+          <Field label={isPhoneCategory(category) ? "IMEI *" : "Serial *"} error={imeiError ?? serverFieldErrors.imei} hint={isPhoneCategory(category) ? "Escribe los 15 dígitos del IMEI real del equipo." : "Escribe el número de serie del producto (4 a 20 letras o números)."}><input required name="imei" aria-invalid={Boolean(imeiError ?? serverFieldErrors.imei)} value={imei} onBlur={() => setImeiTouched(true)} onChange={(event) => { setImei(event.target.value); event.target.setCustomValidity(identifierValidationMessage(category, event.target.value) ?? ""); }} inputMode={isPhoneCategory(category) ? "numeric" : "text"} maxLength={isPhoneCategory(category) ? 15 : 20} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 font-mono text-sm font-normal"/></Field>
           <Field label="Condición *"><select name="condition" required defaultValue="new" className="km-input mt-1.5 w-full rounded-lg border border-field-border bg-surface px-3 py-2.5 text-sm font-normal"><option value="new">Nuevo</option><option value="used">Usado</option></select></Field>
           <Field label="Precio de venta (RD$) *" hint="Los separadores de miles se agregan automáticamente; puedes incluir hasta dos decimales."><MoneyInput required name="salePrice" type="text" inputMode="decimal" autoComplete="off" spellCheck={false} maxLength={18} placeholder="0.00" value={salePrice} onChange={(event) => setSalePrice(formatInputElement(event.currentTarget, formatMoneyInput))} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></Field>
           <Field label="Inventario de origen"><input readOnly value={branchName} className="km-input mt-1.5 w-full rounded-lg border border-line bg-subtle px-3 py-2.5 text-sm font-normal text-secondary"/></Field>

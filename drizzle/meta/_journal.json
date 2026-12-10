@@ -652,6 +652,13 @@
       "when": 1796164800000,
       "tag": "0096_collection_activities",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1796251200000,
+      "tag": "0097_product_models",
+      "breakpoints": true
     }
   ]
 }
