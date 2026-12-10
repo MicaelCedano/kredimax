@@ -35,6 +35,7 @@ export type ApplicationDraft = {
   referenceRelationship: string;
   category: string;
   modelChoice: string;
+  storageGb: string;
   brand: string;
   model: string;
   imei: string;
@@ -66,7 +67,7 @@ export function parseDraft(raw: string | null, now = Date.now()): ApplicationDra
       customerMode: data.customerMode === "existing" && customer ? "existing" : "new",
       customerId: customer ? customer.id : "", customer, branchId: str(data.branchId), incomeSource: str(data.incomeSource),
       customerIdentityNumber: str(data.customerIdentityNumber), customerQuery: str(data.customerQuery), employer: str(data.employer),
-      monthlyIncome: str(data.monthlyIncome), referenceRelationship: str(data.referenceRelationship), category: str(data.category), modelChoice: str(data.modelChoice),
+      monthlyIncome: str(data.monthlyIncome), referenceRelationship: str(data.referenceRelationship), category: str(data.category), modelChoice: str(data.modelChoice), storageGb: str(data.storageGb),
       brand: str(data.brand), model: str(data.model), imei: str(data.imei), salePrice: str(data.salePrice), downPaymentPercent: str(data.downPaymentPercent),
       termMonths: Number.isFinite(term) ? term : 0, frequency: data.frequency === "fortnightly" ? "fortnightly" : "monthly", fields,
     };

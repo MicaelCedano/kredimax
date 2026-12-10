@@ -17,7 +17,7 @@ function request(imei: string, incomeSource = "employee") {
   for (const [name,value] of Object.entries({
     submissionKey:"81000000-0000-4000-8000-000000000001",customerMode:"new",customerFullName:"Cliente de prueba",
     customerAddress:"Calle de prueba 1",incomeSource,employer:incomeSource === "business_owner" ? "  Negocio de prueba  " : "Empresa de prueba",
-    brand:"Apple",model:"iPhone 13",imei,condition:"new",salePrice:"20000.00",termMonths:"5",frequency:"fortnightly",
+    brand:"Apple",model:"iPhone 13",storageGb:"128",imei,condition:"new",salePrice:"20000.00",termMonths:"5",frequency:"fortnightly",
     firstInstallmentDate:"2026-10-21",documentConsent:"on",
   })) data.set(name,value);
   return data;
@@ -203,5 +203,14 @@ describe("Required employer", () => {
     expect(result?.state).toBe("invalid-customer");
     expect(result?.fieldErrors?.employer).toBeTruthy();
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("Storage capacity", () => {
+  it("requires the capacity for phones", async () => {
+    const form = request("359293857383452");
+    form.delete("storageGb");
+    const result = await createCreditApplication(null, form);
+    expect(result?.fieldErrors?.storageGb).toBeDefined();
   });
 });

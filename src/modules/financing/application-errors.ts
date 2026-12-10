@@ -19,7 +19,7 @@ export const applicationFields: Record<string, { label: string; step: number }> 
   documentConsent: { label: "Consentimiento del cliente", step: 0 },
   identityDocument: { label: "Cédula del cliente", step: 0 },
   brand: { label: "Marca", step: 1 }, model: { label: "Modelo", step: 1 },
-  imei: { label: "IMEI", step: 1 }, condition: { label: "Condición", step: 1 },
+  imei: { label: "IMEI", step: 1 }, storageGb: { label: "Capacidad", step: 1 }, condition: { label: "Condición", step: 1 },
   salePrice: { label: "Precio de venta", step: 1 },
   termMonths: { label: "Plazo", step: 2 }, frequency: { label: "Frecuencia", step: 2 },
   firstInstallmentDate: { label: "Fecha de primera cuota", step: 2 },
@@ -31,7 +31,7 @@ export function applicationIssueFields(issues: readonly { path: readonly Propert
   for (const issue of issues) {
     const name = String(issue.path[0] ?? "");
     if (!applicationFields[name] || fields[name]) continue;
-    fields[name] = name === "imei" || name === "referenceIdentityNumber" || name === "customerAddress" ? issue.message : `Revisa ${applicationFields[name].label.toLocaleLowerCase("es-DO")}; el valor está incompleto o supera el formato permitido.`;
+    fields[name] = name === "imei" || name === "storageGb" || name === "referenceIdentityNumber" || name === "customerAddress" ? issue.message : `Revisa ${applicationFields[name].label.toLocaleLowerCase("es-DO")}; el valor está incompleto o supera el formato permitido.`;
   }
   return fields;
 }

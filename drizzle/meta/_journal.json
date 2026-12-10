@@ -673,6 +673,13 @@
       "when": 1796424000000,
       "tag": "0099_product_model_order",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796510400000,
+      "tag": "0100_product_model_storage",
+      "breakpoints": true
     }
   ]
 }
