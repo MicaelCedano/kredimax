@@ -36,6 +36,6 @@ export function FinancingPeriodSelector({ allowedTerms, termMonths, frequency, o
       }))}/>
     <ChoiceCards name="frequency" legend="Frecuencia de pago" value={frequency} onChange={(value) => onFrequencyChange(value as "monthly" | "fortnightly")} error={frequencyError} words
       description={`${termMonths * (frequency === "fortnightly" ? 2 : 1)} pagos en total.`}
-      options={[{ value: "monthly", label: "Mensual", caption: `${termMonths} pagos`, ariaLabel: "Mensual" }, { value: "fortnightly", label: "Quincenal", caption: `${termMonths * 2} pagos`, ariaLabel: "Quincenal" }]}/>
+      options={[{ value: "fortnightly", label: "Quincenal", caption: `${termMonths * 2} pagos`, ariaLabel: "Quincenal" }, { value: "monthly", label: "Mensual", caption: `${termMonths} pagos`, ariaLabel: "Mensual" }]}/>
   </>;
 }

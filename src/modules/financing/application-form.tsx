@@ -163,10 +163,10 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
     if (saved !== undefined) return resolveDownPaymentPercent(saved, settings.downPaymentPercent);
     return resolveDownPaymentPercent(permitted.find((percent) => Number(percent) === 30) ?? "", settings.downPaymentPercent);
   });
-  const defaultTermMonths = settings.allowedTerms.includes(12) ? 12 : settings.allowedTerms[0] ?? 12;
+  const defaultTermMonths = settings.allowedTerms.includes(6) ? 6 : settings.allowedTerms[0] ?? 12;
   const draftTerm = draft && settings.allowedTerms.includes(draft.termMonths) ? draft.termMonths : null;
   const [termMonths, setTermMonths] = useState(draftTerm ?? defaultTermMonths);
-  const [frequency, setFrequency] = useState<"monthly" | "fortnightly">(draftTerm !== null && draft ? draft.frequency : defaultTermMonths === 5 ? "fortnightly" : "monthly");
+  const [frequency, setFrequency] = useState<"monthly" | "fortnightly">(draftTerm !== null && draft ? draft.frequency : "fortnightly");
 
   // --- Borrador automático (un solo borrador por usuario, guardado en este navegador) ---
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(draft?.savedAt ?? null);
