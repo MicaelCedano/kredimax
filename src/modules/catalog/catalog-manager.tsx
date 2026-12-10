@@ -27,7 +27,7 @@ export function CatalogManager({ rows }: { rows: CatalogRow[] }) {
       {editing && <input type="hidden" name="id" value={editing.id}/>}
       <label className="block text-xs font-semibold text-secondary">Categoría
         <select name="category" required defaultValue={editing?.category ?? "phone"} className={input}>{PRODUCT_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
-      <label className="block text-xs font-semibold text-secondary">Marca<input name="brand" required maxLength={80} defaultValue={editing?.brand} placeholder="Samsung" className={input}/></label>
+      <label className="block text-xs font-semibold text-secondary">Marca<input name="brand" required maxLength={80} list="catalog-brands" defaultValue={editing?.brand} placeholder="Samsung" className={input}/><datalist id="catalog-brands">{[...new Set(rows.map((row) => row.brand))].map((brand) => <option key={brand} value={brand}/>)}</datalist></label>
       <label className="block text-xs font-semibold text-secondary">Modelo<input name="model" required maxLength={120} defaultValue={editing?.model} placeholder="Galaxy A15 128GB" className={input}/></label>
       {state.state !== "idle" && <p role="status" className="text-xs text-secondary">{messages[state.state]}</p>}
       <div className="flex gap-2"><SubmitButton className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white">{editing ? "Guardar cambios" : "Agregar"}</SubmitButton>
