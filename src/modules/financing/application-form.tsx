@@ -164,6 +164,8 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const draftTimer = useRef<number | null>(null);
   const submitting = useRef(false);
+  const discarded = useRef(false);
+  const snapshot = useRef<ApplicationDraft | null>(null);
   const latest = useRef<() => ApplicationDraft | null>(() => null);
   useEffect(() => {
     latest.current = () => {
@@ -192,6 +194,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
   const scheduleDraftSave = useCallback(() => {
     if (!draftScope) return;
     if (draftTimer.current) window.clearTimeout(draftTimer.current);
+    snapshot.current = latest.current();
     draftTimer.current = window.setTimeout(persistDraft, 700);
   }, [draftScope, persistDraft]);
   useEffect(() => { scheduleDraftSave(); }, [scheduleDraftSave, step, customerMode, customerId, branchId, incomeSource, customerIdentityNumber, customerQuery, employerInput, monthlyIncomeInput, referenceRelationship, category, modelChoice, brand, model, imei, salePrice, downPaymentPercent, termMonths, frequency]);
@@ -203,9 +206,17 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
     return () => {
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", flush);
+      const pending = draftTimer.current !== null;
       if (draftTimer.current) window.clearTimeout(draftTimer.current);
-      // Si el envío se completó (el servidor redirige y el formulario se desmonta), el borrador ya no hace falta.
-      if (submitting.current && draftScope) clearDraft(draftScope);
+      if (!draftScope || discarded.current) return;
+      if (submitting.current) {
+        // El envío redirige y el formulario se desmonta. Si el destino es el inicio de sesión (sesión vencida)
+        // la solicitud no se creó: se conserva el borrador. En cualquier otro destino se considera enviada.
+        window.setTimeout(() => { if (!window.location.pathname.startsWith("/login")) clearDraft(draftScope); }, 400);
+      } else if (pending && snapshot.current && draftHasContent(snapshot.current)) {
+        // Navegación normal dentro de la app dentro de la ventana de espera: no perder lo último escrito.
+        saveDraft(draftScope, { ...snapshot.current, savedAt: Date.now() });
+      }
     };
   }, [persistDraft, draftScope]);
   useEffect(() => { if (actionState) submitting.current = false; }, [actionState]);
@@ -468,7 +479,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
     {draftScope && draftSavedAt !== null && <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent-line bg-accent-soft px-4 py-2.5 text-xs text-accent lg:col-span-2">
       <span className="inline-flex items-center gap-2 font-semibold"><FileClock size={15} aria-hidden/>Borrador activo · guardado automáticamente a las {new Intl.DateTimeFormat("es-DO", { hour: "numeric", minute: "2-digit", timeZone: "America/Santo_Domingo" }).format(draftSavedAt)}</span>
       {confirmDiscard
-        ? <span className="inline-flex items-center gap-2"><span className="text-secondary">¿Descartar todo lo escrito?</span><button type="button" onClick={() => { submitting.current = false; onDiscardDraft?.(); }} className="font-bold text-danger underline">Sí, descartar</button><button type="button" onClick={() => setConfirmDiscard(false)} className="font-semibold underline">Cancelar</button></span>
+        ? <span className="inline-flex items-center gap-2"><span className="text-secondary">¿Descartar todo lo escrito?</span><button type="button" onClick={() => { submitting.current = false; discarded.current = true; onDiscardDraft?.(); }} className="font-bold text-danger underline">Sí, descartar</button><button type="button" onClick={() => setConfirmDiscard(false)} className="font-semibold underline">Cancelar</button></span>
         : <button type="button" onClick={() => setConfirmDiscard(true)} className="inline-flex items-center gap-1.5 font-semibold underline"><Trash2 size={13} aria-hidden/>Descartar borrador</button>}
     </div>}
     <nav aria-label="Progreso de solicitud" className="lg:col-span-2"><div className="mb-3 flex items-center justify-between text-xs text-muted"><span aria-live="polite">Paso {step + 1} de 4</span><span>{["Datos del cliente", "Dispositivo", "Condiciones financieras", "Revisión y envío"][step]}</span></div><div role="progressbar" aria-label="Avance de la solicitud" aria-valuemin={0} aria-valuemax={4} aria-valuenow={step + 1} className="mb-3 h-1 overflow-hidden rounded-full bg-soft"><div className="h-full rounded-full bg-brand transition-[width] duration-200" style={{ width: `${(step + 1) * 25}%` }}/></div>
