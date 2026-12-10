@@ -33,7 +33,7 @@ export function CatalogManager({ rows }: { rows: CatalogRow[] }) {
       {formCategory === "phone" && <fieldset><legend className="text-xs font-semibold text-secondary">Capacidades disponibles</legend><div className="mt-2 flex flex-wrap gap-2">{STORAGE_CHOICES.map((gb) => <label key={gb} className="flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs"><input type="checkbox" name="storage" value={gb} defaultChecked={editing?.storageOptions.includes(gb) ?? false}/>{storageLabel(gb)}</label>)}</div></fieldset>}
       {state.state !== "idle" && <p role="status" className="text-xs text-secondary">{messages[state.state]}</p>}
       <div className="flex gap-2"><SubmitButton className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white">{editing ? "Guardar cambios" : "Agregar"}</SubmitButton>
-        {editing && <button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-line px-4 py-2.5 text-sm">Cancelar</button>}</div>
+        {editing && <button type="button" onClick={() => { setEditing(null); setFormCategory("phone"); }} className="rounded-lg border border-line px-4 py-2.5 text-sm">Cancelar</button>}</div>
     </form>
     <section className="km-panel p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold text-ink">Modelos ({visible.length})</h2>
