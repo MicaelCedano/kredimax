@@ -93,7 +93,7 @@ export default async function CustomerDetailPage({
     access.supabase
       .from("customers")
       .select(
-        "id, branch_id, full_name, identity_number, phone, address, social_media, home_location, employer, monthly_income, reference_name, reference_phone, reference_identity_number, occupation, employment_type, employment_tenure_months, verified_monthly_income, other_verifiable_income, essential_monthly_expenses, existing_monthly_debts, verified_monthly_debts, dependents_count, housing_type, monthly_rent_expense, work_reference_name, work_reference_phone, income_verification_status, identity_verification_status, employment_verification_status, financial_data_consent, created_at, created_by, created_by_name",
+        "id, branch_id, full_name, identity_number, phone, address, social_media, home_location, work_address, employer, monthly_income, reference_name, reference_phone, reference_identity_number, occupation, employment_type, employment_tenure_months, verified_monthly_income, other_verifiable_income, essential_monthly_expenses, existing_monthly_debts, verified_monthly_debts, dependents_count, housing_type, monthly_rent_expense, work_reference_name, work_reference_phone, income_verification_status, identity_verification_status, employment_verification_status, financial_data_consent, created_at, created_by, created_by_name",
       )
       .eq("id", id)
       .eq("tenant_id", access.membership.tenant_id)
@@ -313,6 +313,11 @@ export default async function CustomerDetailPage({
                     value:
                       [customer.occupation, employer].filter(Boolean).join(" · ") ||
                       "No registrado",
+                  },
+                  {
+                    icon: MapPin,
+                    label: "Dirección del trabajo",
+                    value: customer.work_address || "No registrada",
                   },
                   {
                     icon: Banknote,

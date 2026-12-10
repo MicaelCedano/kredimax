@@ -28,9 +28,9 @@ export function CustomerDocumentsPanel({ applicationId, documents, consentAt, ca
     <h2 className="text-base font-bold">Documentos del cliente</h2>
     <p className="mt-2 text-xs leading-5 text-muted">{consentAt ? `Consentimiento del cliente registrado el ${fmt(consentAt)}.` : "Aún no hay consentimiento registrado para esta solicitud."} Los archivos se guardan en almacenamiento privado y solo el personal autorizado puede descargarlos.</p>
     <ul className="mt-3 divide-y divide-line text-sm">
-      {(["cedula", "contrato_firmado"] as const).map((type) => {
+      {(["cedula", "carta_trabajo", "contrato_firmado"] as const).map((type) => {
         const rows = documents.filter((doc) => doc.document_type === type);
-        const canUpload = type === "cedula" ? canUploadCedula : canUploadContract;
+        const canUpload = type === "contrato_firmado" ? canUploadContract : canUploadCedula;
         return <li key={type} className="py-3">
           <p className="font-semibold">{customerDocumentTypes[type]}</p>
           {rows.length ? <ul className="mt-1 space-y-1 text-xs">{rows.map((doc) => <li key={doc.id}><a className="font-semibold text-accent hover:underline" href={`/api/solicitudes/${applicationId}/documentos-cliente/${doc.id}`}>Descargar · subido el {fmt(doc.created_at)}</a>{doc.retention_until ? ` · conservar hasta ${doc.retention_until}` : " · plazo de conservación pendiente de definir"}</li>)}</ul> : <p className="mt-1 text-xs text-muted">Sin archivo.</p>}

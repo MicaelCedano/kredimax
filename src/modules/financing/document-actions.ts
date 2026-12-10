@@ -12,11 +12,11 @@ export type CustomerDocumentUploadState = { error?: string; saved?: boolean };
 export async function uploadApplicationDocument(_previous: CustomerDocumentUploadState, formData: FormData): Promise<CustomerDocumentUploadState> {
   const parsed = z.object({
     applicationId: z.string().uuid(),
-    type: z.enum(["cedula", "contrato_firmado"]),
+    type: z.enum(["cedula", "carta_trabajo", "contrato_firmado"]),
     documentConsent: z.string(),
   }).safeParse({ applicationId: formData.get("applicationId"), type: formData.get("type"), documentConsent: String(formData.get("documentConsent") ?? "") });
   if (!parsed.success) return { error: "Solicitud o tipo de documento no válido." };
-  const access = await getTenantAccess(parsed.data.type === "cedula" ? "customers.write" : "financing.activate");
+  const access = await getTenantAccess(parsed.data.type !== "contrato_firmado" ? "customers.write" : "financing.activate");
   if (!access.ok) return { error: customerDocumentErrorMessages.forbidden };
   const file = await readCustomerDocumentFile(formData.get("file"));
   if (file.error) return { error: customerDocumentErrorMessages[file.error] };

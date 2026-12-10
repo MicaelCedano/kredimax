@@ -18,6 +18,7 @@ export const applicationFields: Record<string, { label: string; step: number }> 
   referenceConsent: { label: "Autorización de referencia", step: 0 },
   documentConsent: { label: "Consentimiento del cliente", step: 0 },
   identityDocument: { label: "Cédula del cliente", step: 0 },
+  workLetterDocument: { label: "Carta de trabajo", step: 0 },
   brand: { label: "Marca", step: 1 }, model: { label: "Modelo", step: 1 },
   imei: { label: "IMEI", step: 1 }, storageGb: { label: "Capacidad", step: 1 }, condition: { label: "Condición", step: 1 },
   salePrice: { label: "Precio de venta", step: 1 },

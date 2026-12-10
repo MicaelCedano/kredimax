@@ -680,6 +680,13 @@
       "when": 1796510400000,
       "tag": "0100_product_model_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796596800000,
+      "tag": "0101_work_letter_and_address",
+      "breakpoints": true
     }
   ]
 }

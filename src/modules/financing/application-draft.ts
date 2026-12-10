@@ -8,7 +8,7 @@ export const DRAFT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Campos no controlados del formulario que se guardan por nombre. */
 export const DRAFT_FIELD_NAMES = [
-  "customerFullName", "customerPhone", "customerAddress",
+  "customerFullName", "customerPhone", "customerAddress", "workAddress", "homeLocation",
   "referenceName", "referenceIdentityNumber", "referencePhone",
   "referenceConsent", "documentConsent", "condition",
 ] as const;
@@ -77,7 +77,7 @@ export function parseDraft(raw: string | null, now = Date.now()): ApplicationDra
 /** Un borrador vacío no se guarda: evita avisos de "borrador activo" sin datos reales. */
 export function draftHasContent(draft: ApplicationDraft): boolean {
   if (draft.customer || draft.customerIdentityNumber.trim() || draft.employer.trim() || draft.monthlyIncome.trim() || draft.model.trim() || draft.imei.trim() || draft.salePrice.trim() || draft.brand.trim()) return true;
-  return ["customerFullName", "customerPhone", "customerAddress", "referenceName", "referenceIdentityNumber", "referencePhone"].some((name) => (draft.fields[name] ?? "").trim());
+  return ["customerFullName", "customerPhone", "customerAddress", "workAddress", "homeLocation", "referenceName", "referenceIdentityNumber", "referencePhone"].some((name) => (draft.fields[name] ?? "").trim());
 }
 
 export function draftSummary(draft: ApplicationDraft): { customer: string; device: string } {

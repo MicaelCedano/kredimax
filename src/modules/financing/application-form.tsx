@@ -536,6 +536,8 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
           )}
           <Field label={businessOwner ? "Nombre del negocio *" : "Empleo / empresa *"} error={serverFieldErrors.employer}><input name="employer" required pattern=".*\S.*" maxLength={160} aria-invalid={Boolean(serverFieldErrors.employer)} value={employerInput} onChange={(event) => setEmployerInput(event.target.value)} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" /></Field>
           <Field label="Ingreso mensual (RD$)"><MoneyInput name="monthlyIncome" inputMode="decimal" maxLength={18} placeholder="0.00" value={monthlyIncomeInput} onChange={(event) => setMonthlyIncomeInput(formatInputElement(event.currentTarget, formatMoneyInput))} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></Field>
+          <Field label="Dirección del trabajo" error={serverFieldErrors.workAddress}><input name="workAddress" maxLength={500} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" placeholder="Calle, número, sector · opcional"/></Field>
+          <Field label="Ubicación de la casa"><input name="homeLocation" maxLength={500} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" placeholder="Enlace de Google Maps o referencia · opcional"/></Field>
           {businessOwner && (
             <BusinessDocumentInputs driveReady={applicationDriveReady} fieldErrors={serverFieldErrors}/>
           )}
@@ -552,6 +554,10 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
           <input type="file" name="identityDocument" accept="application/pdf,image/jpeg,image/png,image/webp" className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/>
         </label>
         {serverFieldErrors.identityDocument && <p role="alert" className="mt-1 text-xs text-danger">{serverFieldErrors.identityDocument}</p>}
+        <label className="mt-3 block text-xs font-semibold text-secondary">Carta de trabajo del cliente (opcional; PDF o imagen, 4 MB máx.)
+          <input type="file" name="workLetterDocument" accept="application/pdf,image/jpeg,image/png,image/webp" className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/>
+        </label>
+        {serverFieldErrors.workLetterDocument && <p role="alert" className="mt-1 text-xs text-danger">{serverFieldErrors.workLetterDocument}</p>}
 
         {/* Loaded Customer Credit Evaluation Summary inside Step 0 */}
         {activeCreditSummary && (customerMode === "existing" ? Boolean(selectedCustomer) : Boolean(monthlyIncomeInput.trim())) && (
