@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type TenantMembership = {
   tenant_id: string;
@@ -16,6 +17,11 @@ export async function getTenantAccess(permission: string) {
   if (!userId) return { ok: false as const, reason: "unauthenticated" as const };
 
   const selectedTenantId = (await cookies()).get("kredimax_tenant")?.value;
+  return resolveTenantAccess(supabase, userId, selectedTenantId, permission);
+}
+
+/** Valida membresía, empresa activa y permiso. Compartido por la web (cookies) y la app móvil (Bearer). */
+export async function resolveTenantAccess(supabase: SupabaseClient, userId: string, selectedTenantId: string | undefined, permission: string) {
   let membership: TenantMembership | null = null;
   if (selectedTenantId) {
     const { data, error } = await supabase

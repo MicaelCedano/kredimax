@@ -1,0 +1,105 @@
+import { clearSession, loadServerUrl, loadSession, saveSession, type Session } from "./storage";
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly reason?: string) { super(message); }
+}
+
+let session: Session | null = null;
+let serverUrl = "";
+let onExpired: () => void = () => undefined;
+let refreshing: Promise<boolean> | null = null;
+
+export function configureApi(options: { session: Session | null; serverUrl: string; onExpired: () => void }) {
+  session = options.session; serverUrl = options.serverUrl; onExpired = options.onExpired;
+}
+export function setServerUrl(url: string) { serverUrl = url; }
+export async function bootstrap() { session = await loadSession(); serverUrl = await loadServerUrl(); return { session, serverUrl }; }
+
+async function raw(path: string, init: { method?: string; body?: unknown; token?: string | null; tenant?: string | null }) {
+  if (!serverUrl) throw new ApiError("Escribe la dirección del servidor.", 0);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(`${serverUrl}${path}`, {
+      method: init.method ?? "GET",
+      signal: controller.signal,
+      headers: {
+        Accept: "application/json",
+        ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
+        ...(init.tenant ? { "X-Kredimax-Tenant": init.tenant } : {}),
+      },
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new ApiError((data as { error?: string }).error ?? "No se pudo completar la acción.", response.status, (data as { reason?: string }).reason);
+    return data;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError("Sin conexión con el servidor. Revisa tu internet e inténtalo otra vez.", 0);
+  } finally { clearTimeout(timer); }
+}
+
+async function refresh(): Promise<boolean> {
+  if (!session) return false;
+  refreshing ??= (async () => {
+    try {
+      const data = await raw("/api/movil/refresh", { method: "POST", body: { refreshToken: session!.refreshToken } }) as { accessToken: string; refreshToken: string };
+      session = { ...session!, accessToken: data.accessToken, refreshToken: data.refreshToken };
+      await saveSession(session);
+      return true;
+    } catch (error) {
+      // Solo se cierra la sesión si el servidor la rechazó; un corte de internet no debe sacar al usuario.
+      if (error instanceof ApiError && error.status === 401) { session = null; await clearSession(); onExpired(); }
+      return false;
+    } finally { refreshing = null; }
+  })();
+  return refreshing;
+}
+
+async function authed<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  if (!session) throw new ApiError("Inicia sesión.", 401);
+  try {
+    return await raw(path, { ...init, token: session.accessToken, tenant: session.tenantId }) as T;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401 && await refresh() && session) {
+      return await raw(path, { ...init, token: session.accessToken, tenant: session.tenantId }) as T;
+    }
+    throw error;
+  }
+}
+
+export async function login(email: string, password: string): Promise<Session> {
+  const data = await raw("/api/movil/login", { method: "POST", body: { email, password } }) as Session;
+  session = { accessToken: data.accessToken, refreshToken: data.refreshToken, tenantId: data.tenantId, name: data.name, role: data.role };
+  await saveSession(session);
+  return session;
+}
+export async function logout(pushToken?: string | null) {
+  if (pushToken && session) await authed("/api/movil/push-token", { method: "DELETE", body: { token: pushToken } }).catch(() => undefined);
+  session = null; await clearSession();
+}
+export const registerPushToken = (token: string) => authed<{ ok: true }>("/api/movil/push-token", { method: "POST", body: { token } });
+
+export type ApplicationSummary = {
+  id: string; status: string; createdAt: string; sellerName: string | null; customerName: string; device: string;
+  salePrice: string | null; installment: string | null; frequency: string | null; installmentCount: number | null;
+};
+export type ApplicationDetail = {
+  id: string; status: string; createdAt: string; sellerName: string | null; reviewNotes: string | null;
+  canReview: boolean; needsChargeReview: boolean; webOnlyReason: string | null;
+  customer: { name: string; identityNumber: string | null; phone: string | null; address: string | null; workAddress: string | null; employer: string | null; monthlyIncome: string | number | null; reference: { name: string; phone: string | null; relationship: string | null } | null };
+  device: { brand: string | null; model: string | null; condition: string | null; imei: string | null; serialNumber: string | null };
+  financing: { salePrice: string | null; downPayment: string | null; downPaymentPercent: string | null; principal: string | null; annualRatePercent: string | null; installment: string | null; frequency: string | null; installmentCount: number | null; termMonths: number | null; totalCustomerPays: string | null; firstInstallmentDate: string | null; finalDueDate: string | null; proposedAdjustment: string | null };
+  evaluation: null | {
+    status: string; totalScore: number | null; riskLevel: string; riskLabel: string; monthlyPaymentCapacity: string; recommendedMaxSalePrice: string;
+    recommendedDownPayment: string; recommendedTermMonths: number; missingFields: string[]; positiveDrivers: string[]; negativeDrivers: string[];
+    comparison: null | { exceedsSalePriceLimit: boolean; exceedsMonthlyCapacity: boolean; monthlyEquivalentInstallment: string; capacityUtilizationPercent: number; requiresManualReview: boolean; alerts: string[]; recommendationText: string };
+  };
+  events: { id: string; type: string; notes: string | null; createdAt: string }[];
+};
+export type ReviewPayload = { decision: "approved" | "rejected" | "documents_requested"; notes: string; additionalChargeCategory?: string; additionalChargeBasis?: string; additionalChargeAttested?: boolean };
+
+export const fetchApplications = () => authed<{ items: ApplicationSummary[] }>("/api/movil/solicitudes").then((data) => data.items);
+export const fetchApplication = (id: string) => authed<ApplicationDetail>(`/api/movil/solicitudes/${id}`);
+export const reviewApplication = (id: string, payload: ReviewPayload) => authed<{ ok: true }>(`/api/movil/solicitudes/${id}/revision`, { method: "POST", body: payload });

@@ -11,6 +11,8 @@ vi.mock("@/lib/financing/application-drive.server", () => ({
 }));
 import { createCreditApplication, reviewCreditApplication, saveFinancingSettings } from "@/modules/financing/actions";
 import { businessDocumentRequirements } from "@/modules/financing/application-income";
+vi.mock("@/lib/mobile/notify-application.server", () => ({ notifyNewApplication: vi.fn() }));
+vi.mock("next/server", () => ({ after: vi.fn() }));
 
 function request(imei: string, incomeSource = "employee") {
   const data = new FormData();

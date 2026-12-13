@@ -351,3 +351,13 @@ export const whatsappNotices = pgTable("whatsapp_notices", {
   sentAt: timestamp("sent_at", { withTimezone: true }), sentByName: text("sent_by_name"),
   sentBy: uuid("sent_by").notNull(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const mobilePushTokens = pgTable("mobile_push_tokens", {
+  id: uuid("id").defaultRandom().primaryKey(), tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  userId: uuid("user_id").notNull(), token: text("token").notNull(), platform: text("platform").notNull().default("android"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("mobile_push_tokens_token_uidx").on(t.token),
+  index("mobile_push_tokens_tenant_idx").on(t.tenantId),
+]);

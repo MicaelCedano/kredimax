@@ -2,11 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { getTenantAccess } from "@/lib/security/tenant-access";
 import { PaymentEvidenceError, readPaymentEvidence } from "@/modules/payments/evidence";
 import { calculateFinancingQuote, DEFAULT_FINANCING_SETTINGS, hasAdvisoryRecovery, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
 import { PRODUCT_CATEGORY_VALUES, identifierValidationMessage, storageLabel } from "@/modules/catalog/categories";
+import { notifyNewApplication } from "@/lib/mobile/notify-application.server";
+import { reviewApplication } from "@/modules/financing/review";
 import { newFinancingTerms } from "@/modules/financing/term-policy";
 import { firstPaymentDate } from "@/modules/financing/schedule-dates";
 import { isoDateInTimeZone } from "@/lib/business-date";
@@ -557,6 +560,9 @@ export async function createCreditApplication(_previousState: CreditApplicationA
     // Keep application creation resilient even if optional profile sync is skipped.
   }
 
+  const notifiedApplicationId = applicationId;
+  const notifiedTenantId = access.membership.tenant_id;
+  after(() => notifyNewApplication(notifiedApplicationId, notifiedTenantId));
   revalidatePath("/solicitudes");
   revalidatePath("/clientes");
   revalidatePath("/dispositivos");
@@ -662,30 +668,15 @@ export async function reviewCreditApplication(_previousState: ReviewCreditApplic
   ].map((key) => [key, value(formData, key)])));
   if (!parsed.success) return { state: "review-invalid" };
 
-  const { data: application } = await access.supabase.from("credit_applications")
-    .select("id,tenant_id,quote_snapshot")
-    .eq("id", parsed.data.applicationId)
-    .eq("tenant_id", access.membership.tenant_id)
-    .maybeSingle();
-  if (!application) return { state: "not-found" };
-  const quote = application.quote_snapshot as { proposedAdjustment?: string; recoveryMet?: boolean; paymentDistribution?: string };
-  let needsChargeReview = false;
-  try { needsChargeReview = parseMoneyToCents(quote.proposedAdjustment ?? "0.00") > 0n; }
-  catch { return { state: "review-invalid" }; }
-  if (parsed.data.decision === "rejected" && !parsed.data.notes) return { state: "review-note-required" };
-  if (parsed.data.decision === "documents_requested" && !parsed.data.notes) return { state: "review-note-required" };
-  if (parsed.data.decision === "approved" && needsChargeReview && (!parsed.data.additionalChargeCategory || !parsed.data.additionalChargeBasis || parsed.data.additionalChargeAttested !== "on")) return { state: "additional-charge-approval-required" };
-  if (parsed.data.decision === "approved" && !hasAdvisoryRecovery(quote.paymentDistribution) && quote.recoveryMet !== true) return { state: "recovery-review-required" };
-
-  const { error } = await access.supabase.rpc("review_credit_application", {
-    p_application_id: parsed.data.applicationId,
-    p_decision: parsed.data.decision,
-    p_notes: parsed.data.notes || null,
-    p_additional_charge_category: parsed.data.additionalChargeCategory || null,
-    p_additional_charge_basis: parsed.data.additionalChargeBasis || null,
-    p_additional_charge_attested: parsed.data.additionalChargeAttested === "on",
+  const outcome = await reviewApplication(access.supabase, access.membership.tenant_id, {
+    applicationId: parsed.data.applicationId,
+    decision: parsed.data.decision,
+    notes: parsed.data.notes,
+    additionalChargeCategory: parsed.data.additionalChargeCategory,
+    additionalChargeBasis: parsed.data.additionalChargeBasis,
+    additionalChargeAttested: parsed.data.additionalChargeAttested === "on",
   });
-  if (error) return { state: error.message.includes("DEVICE_NOT_IN_INVENTORY") ? "device-not-in-inventory" : error.message.includes("ADDITIONAL_CHARGE") ? "additional-charge-approval-required" : "review-error" };
+  if (outcome !== "ok") return { state: outcome };
   revalidatePath("/solicitudes");
   if (parsed.data.decision === "approved") revalidatePath("/mdm");
   revalidatePath(`/solicitudes/${parsed.data.applicationId}`);

@@ -17,6 +17,8 @@ vi.mock("@/modules/financing/handover-context.server", () => ({ loadHandoverCont
 vi.mock("@/lib/customer-documents.server", async (original) => ({ ...(await original<typeof import("@/lib/customer-documents.server")>()), storeCustomerDocument }));
 
 import { activateApprovedLoan } from "@/modules/financing/actions";
+vi.mock("@/lib/mobile/notify-application.server", () => ({ notifyNewApplication: vi.fn() }));
+vi.mock("next/server", () => ({ after: vi.fn() }));
 
 const ids = {
   applicationId: "21000000-0000-4000-8000-000000000001",

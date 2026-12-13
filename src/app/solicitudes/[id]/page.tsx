@@ -15,7 +15,8 @@ import { hasVariableInstallments, InstallmentSummary } from "@/modules/financing
 import { RecoverySummary } from "@/modules/financing/recovery-summary";
 import { quoteDatesFromApproval } from "@/modules/financing/schedule-dates";
 import { isoDateInTimeZone } from "@/lib/business-date";
-import { compareRequestedDeviceWithCapacity, evaluateCustomerCredit, riskLabelForLevel } from "@/modules/credit-evaluation/engine";
+import { riskLabelForLevel } from "@/modules/credit-evaluation/engine";
+import { evaluateApplicationCustomer } from "@/modules/credit-evaluation/application-evaluation";
 import { loadCustomerInternalHistory, loadTenantCreditPolicy } from "@/modules/credit-evaluation/service";
 
 import { CustomerLabel, StatusBadge } from "@/components/ui/status-badge";
@@ -92,47 +93,9 @@ export default async function CreditApplicationDetailPage({ params, searchParams
   const refIdentityNumber = quote.applicant?.reference?.identityNumber || customerProfile?.reference_identity_number || null;
   const referenceText = refName || refPhone || refIdentityNumber ? [quote.applicant?.reference?.relationship || customerProfile?.reference_relationship, refName, refPhone, refIdentityNumber ? `Cédula: ${refIdentityNumber}` : null].filter(Boolean).join(" · ") : "No registrada";
 
-  const evaluation = customerProfile
-    ? evaluateCustomerCredit(
-        {
-          identityNumber: customerProfile.identity_number,
-          phone: customerProfile.phone,
-          address: customerProfile.address,
-          occupation: customerProfile.occupation,
-          employmentType: customerProfile.employment_type,
-          employer: customerProfile.employer || quote.applicant?.employer || null,
-          employmentTenureMonths: customerProfile.employment_tenure_months,
-          declaredMonthlyIncome: customerProfile.monthly_income ?? quote.applicant?.monthlyIncome ?? null,
-          verifiedMonthlyIncome: customerProfile.verified_monthly_income,
-          otherVerifiableIncome: customerProfile.other_verifiable_income,
-          essentialMonthlyExpenses: customerProfile.essential_monthly_expenses,
-          existingMonthlyDebts: customerProfile.existing_monthly_debts,
-          verifiedMonthlyDebts: customerProfile.verified_monthly_debts,
-          dependentsCount: customerProfile.dependents_count,
-          housingType: customerProfile.housing_type,
-          monthlyRentExpense: customerProfile.monthly_rent_expense,
-          referenceName: customerProfile.reference_name || quote.applicant?.reference?.name || null,
-          referencePhone: customerProfile.reference_phone || quote.applicant?.reference?.phone || null,
-          workReferenceName: customerProfile.work_reference_name,
-          workReferencePhone: customerProfile.work_reference_phone,
-          incomeVerificationStatus: customerProfile.income_verification_status,
-          identityVerificationStatus: customerProfile.identity_verification_status,
-          employmentVerificationStatus: customerProfile.employment_verification_status,
-          financialDataConsent: customerProfile.financial_data_consent,
-        },
-        internalHistory,
-        creditPolicy,
-      )
-    : null;
-  const capacityComparison = evaluation && quote.salePrice && quote.fixedInstallment
-    ? compareRequestedDeviceWithCapacity({
-        evaluation,
-        requestedSalePrice: quote.salePrice,
-        fixedInstallment: quote.fixedInstallment,
-        frequency: quote.frequency === "fortnightly" ? "fortnightly" : "monthly",
-        policy: creditPolicy,
-      })
-    : null;
+  const { evaluation, comparison: capacityComparison } = customerProfile
+    ? evaluateApplicationCustomer(customerProfile, quote, internalHistory, creditPolicy)
+    : { evaluation: null, comparison: null };
 
   return <div className="min-h-screen bg-canvas"><Sidebar/><Topbar/><main id="main-content" tabIndex={-1} className="km-main px-4 pb-10 pt-7 sm:px-7 lg:ml-[244px] lg:px-7">
     <Link href="/solicitudes" className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-accent"><ArrowLeft size={15}/>Volver a solicitudes</Link>
