@@ -19,7 +19,9 @@ export function ListScreen({ name, pushState, onOpen, onLogout }: { name: string
     if (loading.current) return;
     loading.current = true;
     if (manual) setRefreshing(true);
-    try { cache = await fetchApplications(); setItems(cache); markSeen(cache).catch(() => undefined); setError(null); }
+    try { cache = await fetchApplications(); setItems(cache);
+      // Solo se marcan como vistas si el usuario realmente tiene la lista a la vista (no si la app pasó a segundo plano mientras cargaba).
+      if (AppState.currentState === "active") markSeen(cache).catch(() => undefined); setError(null); }
     catch (e) { setError(e instanceof ApiError ? e.message : "No se pudieron cargar las solicitudes."); }
     finally { loading.current = false; setRefreshing(false); }
   }, []);
