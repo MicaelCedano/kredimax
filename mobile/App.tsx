@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { bootstrap, configureApi, logout } from "./src/api";
 import { resetSeen, stopBackgroundChecks } from "./src/background";
 import { applicationIdFrom, enablePush } from "./src/push";
+import { refreshEarningsWidget } from "./src/widget/task-handler";
 import { DetailScreen } from "./src/screens/DetailScreen";
 import { clearListCache, ListScreen } from "./src/screens/ListScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
@@ -22,7 +23,7 @@ export default function App() {
 
   useEffect(() => {
     bootstrap().then(({ session: stored, serverUrl: url }) => {
-      configureApi({ session: stored, serverUrl: url, onExpired: () => { clearListCache(); setSession(null); setOpenId(null); } });
+      configureApi({ session: stored, serverUrl: url, onExpired: () => { refreshEarningsWidget(); clearListCache(); setSession(null); setOpenId(null); } });
       setSession(stored); setServerUrlState(url); setReady(true);
     });
   }, []);
@@ -47,7 +48,7 @@ export default function App() {
   const signOut = useCallback(() => {
     Alert.alert("Cerrar sesión", "¿Quieres salir de Kredimax en este teléfono?", [
       { text: "Cancelar", style: "cancel" },
-      { text: "Salir", style: "destructive", onPress: async () => { await logout(pushToken.current); await stopBackgroundChecks(); await resetSeen(); clearListCache(); setSession(null); setOpenId(null); } },
+      { text: "Salir", style: "destructive", onPress: async () => { await logout(pushToken.current); await stopBackgroundChecks(); await resetSeen(); clearListCache(); setSession(null); refreshEarningsWidget(); setOpenId(null); } },
     ]);
   }, []);
 

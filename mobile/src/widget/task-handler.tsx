@@ -1,4 +1,4 @@
-import type { WidgetTaskHandlerProps } from "react-native-android-widget";
+import { requestWidgetUpdate, type WidgetTaskHandlerProps } from "react-native-android-widget";
 import { ApiError, bootstrap, fetchEarnings, type Earnings } from "../api";
 import { EarningsWidget } from "./EarningsWidget";
 
@@ -19,4 +19,19 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
       : "Sin conexión. Toca para abrir la app.";
   }
   props.renderWidget(<EarningsWidget data={data} message={message} width={width} height={height} />);
+}
+
+/** Vuelve a dibujar el widget ya (p. ej. al cerrar sesión, para no dejar cifras visibles en la pantalla de inicio). */
+export async function refreshEarningsWidget() {
+  try {
+    await requestWidgetUpdate({
+      widgetName: EARNINGS_WIDGET,
+      renderWidget: async ({ width, height }) => {
+        const { session } = await bootstrap();
+        if (!session) return <EarningsWidget message="Abre Kredimax e inicia sesión para ver las ganancias." width={width} height={height} />;
+        try { return <EarningsWidget data={await fetchEarnings()} width={width} height={height} />; }
+        catch { return <EarningsWidget message="Sin conexión. Toca para abrir la app." width={width} height={height} />; }
+      },
+    });
+  } catch { /* el widget se actualiza en su próximo ciclo */ }
 }
