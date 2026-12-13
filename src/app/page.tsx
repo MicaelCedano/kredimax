@@ -5,6 +5,7 @@ import { DashboardAccessState, resolveDashboardAccessState } from "@/lib/dashboa
 import { isDashboardSummary } from "@/lib/dashboard/summary-validation";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
+import type { LevelStats } from "@/modules/levels/data.server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -43,13 +44,14 @@ export default async function HomePage() {
   }
 
   const db = access.supabase;
-  const [summary, tenant, branch, extrasResult] = await Promise.all([
+  const [summary, tenant, branch, extrasResult, levelResult] = await Promise.all([
     db.rpc("tenant_dashboard_summary", { p_tenant_id: access.membership.tenant_id, p_from_date: chartStart(today), p_to_date: today }),
     db.from("tenants").select("name").eq("id", access.membership.tenant_id).maybeSingle(),
     access.membership.role !== "tenant_admin" && access.membership.branch_id
       ? db.from("branches").select("name").eq("id", access.membership.branch_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     db.rpc("tenant_dashboard_extras", { p_tenant_id: access.membership.tenant_id }),
+    db.rpc("tenant_level_stats", { p_tenant_id: access.membership.tenant_id }),
   ]);
   const failed = [summary, tenant, branch].some((result) => result.error);
   if (failed || !isDashboardSummary(summary.data) || !tenant.data) {
@@ -79,6 +81,7 @@ export default async function HomePage() {
     recent,
     chart,
     earnings: !extrasOk ? null : { invested: String(extras.invested ?? "0"), today, hourNow: Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Santo_Domingo", hour: "2-digit", hourCycle: "h23" }).format(new Date())), hours: earningHours, days: earningDays },
+    levelStats: !levelResult.error && levelResult.data && typeof levelResult.data === "object" ? (levelResult.data as LevelStats) : null,
     overdueClients: !extrasOk ? null : { total: extraNumber("overdueCustomers"), one: extraNumber("overdueOne"), two: extraNumber("overdueTwo"), threePlus: extraNumber("overdueThreePlus") },
   };
   return <Dashboard data={data} mode="live" />;

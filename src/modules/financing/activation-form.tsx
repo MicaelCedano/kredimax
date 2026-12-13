@@ -11,7 +11,7 @@ import { activateApprovedLoan, type LoanActivationState } from "@/modules/financ
 
 const initialState: LoanActivationState = {};
 
-export function LoanActivationForm({ applicationId, loanId, idempotencyKey, initialAmount, today, profileComplete = true, consentRecorded = true }: {
+export function LoanActivationForm({ applicationId, loanId, idempotencyKey, initialAmount, today, profileComplete = true, consentRecorded = true, noInitialPayment = false }: {
   applicationId: string;
   loanId: string;
   idempotencyKey: string;
@@ -19,6 +19,8 @@ export function LoanActivationForm({ applicationId, loanId, idempotencyKey, init
   today: string;
   profileComplete?: boolean;
   consentRecorded?: boolean;
+  /** Inicial en cero (nivel con 0% de inicial): no se registra pago ni evidencia. */
+  noInitialPayment?: boolean;
 }) {
   const [method, setMethod] = useState("cash");
   const [state, formAction, pending] = useActionState(activateApprovedLoan, initialState);
@@ -30,8 +32,9 @@ export function LoanActivationForm({ applicationId, loanId, idempotencyKey, init
     {!profileComplete && <p role="status" className="km-feedback" data-tone="warning">Completa y guarda los datos del expediente en el paso 1 para habilitar la entrega.</p>}
     <fieldset disabled={!profileComplete || pending} className="min-w-0 space-y-4 disabled:opacity-60">
     <div className="rounded-lg border border-accent-line bg-accent-soft p-3 text-xs leading-5 text-accent">
-      Se registrará el inicial cotizado de <b>{initialAmount}</b>. La operación registra el pago, la declaración de firma del expediente y la entrega, y activa el financiamiento en una transacción.
+      {noInitialPayment ? <>Este financiamiento no lleva inicial (<b>{initialAmount}</b>) por el nivel del cliente. La operación registra la declaración de firma del expediente y la entrega, y activa el financiamiento.</> : <>Se registrará el inicial cotizado de <b>{initialAmount}</b>. La operación registra el pago, la declaración de firma del expediente y la entrega, y activa el financiamiento en una transacción.</>}
     </div>
+    {noInitialPayment ? <><input type="hidden" name="paymentMethod" value="cash"/><input type="hidden" name="paymentReference" value=""/></> : <>
     <label className="block text-xs font-semibold text-secondary">Método de pago del inicial *
       <select required name="paymentMethod" value={method} onChange={(event) => setMethod(event.target.value)} className="km-input mt-1.5 w-full rounded-lg border border-field-border bg-surface px-3 py-2.5 text-sm font-normal">
         <option value="cash">Efectivo</option><option value="bank_transfer">Transferencia</option><option value="card">Tarjeta</option><option value="other">Otro</option>
@@ -42,6 +45,7 @@ export function LoanActivationForm({ applicationId, loanId, idempotencyKey, init
     </label>
     <PrintBeforePayment loanId={loanId} type="down_payment" idempotencyKey={idempotencyKey}/>
     <PaymentEvidenceInput key={method} method={method} disabled={pending}/>
+    </>}
     <label className="block text-xs font-semibold text-secondary">Contrato firmado y acta definitiva (PDF o imagen, 4 MB máx.) *
       <input required type="file" name="signedContractFile" accept="application/pdf,image/jpeg,image/png,image/webp" className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/>
     </label>
@@ -62,7 +66,7 @@ export function LoanActivationForm({ applicationId, loanId, idempotencyKey, init
     </fieldset>
     {state.error && <p role="alert" className="rounded-lg border border-danger-line bg-danger-soft p-3 text-xs leading-5 text-danger">{state.error}</p>}
     <SubmitButton disabled={pending || !profileComplete} className="km-primary w-full">
-      {pending && <LoaderCircle size={15} className="motion-safe:animate-spin"/>}{pending ? "Registrando evidencia…" : "Confirmar inicial, firma y entrega"}
+      {pending && <LoaderCircle size={15} className="motion-safe:animate-spin"/>}{pending ? "Registrando evidencia…" : noInitialPayment ? "Confirmar firma y entrega" : "Confirmar inicial, firma y entrega"}
     </SubmitButton>
   </form>;
 }

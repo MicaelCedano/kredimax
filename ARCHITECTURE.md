@@ -26,6 +26,13 @@
 
 `tenants`, `branches`, `tenant_memberships`, `roles`, `permissions`, `role_permissions`, `customers`, `customer_documents`, `devices`, `mdm_providers`, `mdm_commands`, `credit_applications`, `credit_contracts`, `loans`, `installments`, `payments`, `payment_allocations`, `ledger_accounts`, `ledger_entries`, `notifications`, `audit_logs` y `tenant_settings`.
 
+## Programa de niveles de clientes
+
+- Tablas `customer_levels`, `level_program_settings` y `customer_level_history`; `customers.level_id` (migración 0107). Todo porcentaje, límite, plazo y regla se edita en Configuración → Programa de niveles; nada está fijo en el código.
+- Escrituras solo por RPC `SECURITY DEFINER` con `settings.manage`; un trigger impide cambiar el nivel de un cliente por otra vía.
+- `customer_financing_terms` es el único cálculo: inicial mínimo = max(% del nivel × precio, precio − crédito disponible, 0). `create_credit_application` lo vuelve a aplicar y guarda `quote_snapshot.levelConditions`, así los contratos existentes nunca cambian.
+- Un nivel con clientes o historial no se puede borrar (solo desactivar).
+
 ## Pendientes antes de usar datos reales
 
 1. **Verificación local ejecutada:** `npm run verify:local` cubre seis suites SQL transaccionales y tres pruebas concurrentes con roles, aislamiento de tenant/sucursal, cobros, activación, reversos y guardia de último Administrador. Además, un flujo E2E local con identidad ficticia de cajero comprobó la interfaz de cobros, RPC autorizada, distribución, asiento, auditoría, lectura del recibo y denegaciones por rol. Antes de producción todavía se requiere una matriz autenticada completa en una base de preproducción independiente, con la política de autenticación vigente (TOTP actualmente deshabilitado) y usuarios de distintas sucursales.
