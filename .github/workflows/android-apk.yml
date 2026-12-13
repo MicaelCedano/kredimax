@@ -10,6 +10,9 @@ on:
         required: false
         default: ""
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -50,3 +53,12 @@ jobs:
         with:
           name: kredimax-solicitudes-apk
           path: mobile/android/app/build/outputs/apk/release/*.apk
+      - name: Publicar en Releases
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp mobile/android/app/build/outputs/apk/release/*.apk kredimax-solicitudes.apk
+          gh release create "apk-${{ github.run_number }}" kredimax-solicitudes.apk \
+            --title "App Solicitudes (build ${{ github.run_number }})" \
+            --notes "APK de la app Android de solicitudes. Instalar en el teléfono (permitir fuentes desconocidas)."
