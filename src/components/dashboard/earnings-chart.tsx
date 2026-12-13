@@ -1,0 +1,71 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatDop } from "@/lib/format-money";
+
+export type EarningsDay = { d: string; collected: string; profit: string };
+export type EarningsData = { invested: string; today: string; days: EarningsDay[] };
+
+const RANGES = [
+  { key: "7D", label: "7D", days: 7, text: "los últimos 7 días" },
+  { key: "1M", label: "1M", days: 30, text: "el último mes" },
+  { key: "3M", label: "3M", days: 90, text: "los últimos 3 meses" },
+  { key: "6M", label: "6M", days: 180, text: "los últimos 6 meses" },
+  { key: "1A", label: "1A", days: 365, text: "el último año" },
+  { key: "MAX", label: "MAX", days: 0, text: "en total" },
+] as const;
+
+const DAY = 86_400_000;
+const toTime = (d: string) => Date.parse(`${d}T12:00:00Z`);
+const toDate = (t: number) => new Date(t).toISOString().slice(0, 10);
+const fmt = (n: number) => formatDop(n.toFixed(2));
+
+export function EarningsChart({ data }: { data: EarningsData }) {
+  const [range, setRange] = useState<(typeof RANGES)[number]["key"]>("7D");
+  const byDay = useMemo(() => new Map(data.days.map((r) => [r.d, { profit: Number(r.profit), collected: Number(r.collected) }])), [data.days]);
+  const current = RANGES.find((r) => r.key === range)!;
+
+  const { points, gain } = useMemo(() => {
+    const end = toTime(data.today);
+    const first = data.days.length ? toTime(data.days[0].d) : end;
+    const start = current.days ? end - (current.days - 1) * DAY : first;
+    const rows: { date: string; day: number; total: number }[] = [];
+    let total = 0;
+    for (let t = Math.min(start, end); t <= end; t += DAY) {
+      const date = toDate(t);
+      const day = byDay.get(date)?.profit ?? 0;
+      total += day;
+      rows.push({ date, day, total: Math.round(total * 100) / 100 });
+    }
+    return { points: rows, gain: total };
+  }, [byDay, current, data.days, data.today]);
+
+  const todayGain = byDay.get(data.today)?.profit ?? 0;
+  const positive = gain >= 0;
+  const tone = positive ? "var(--positive)" : "var(--danger)";
+  const dateText = (date: string) => new Intl.DateTimeFormat("es-DO", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
+
+  return <div>
+    <p className="text-xs text-muted">Total invertido</p>
+    <p className="km-amount mt-1 text-3xl font-bold tracking-tight text-ink sm:text-4xl">{formatDop(data.invested)}</p>
+    <p className="mt-2 text-sm font-semibold" style={{ color: tone }}>{positive ? "+" : "−"}{fmt(Math.abs(gain))} <span className="font-normal text-muted">ganados en {current.text}</span></p>
+    <p className="mt-1 text-xs text-muted">Hoy: <b className="text-ink">{todayGain >= 0 ? "+" : "−"}{fmt(Math.abs(todayGain))}</b> de ganancia</p>
+    <div className="mt-4 h-[200px] w-full" role="img" aria-label={`Ganancia acumulada en ${current.text}`}>
+      <ResponsiveContainer width="100%" height="100%"><AreaChart data={points} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
+        <defs><linearGradient id="earnings-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={tone} stopOpacity={0.28}/><stop offset="100%" stopColor={tone} stopOpacity={0.02}/></linearGradient></defs>
+        <XAxis dataKey="date" hide/>
+        <YAxis hide domain={[0, (max: number) => Math.max(max * 1.1, 1)]}/>
+        <Tooltip cursor={{ stroke: "var(--muted)", strokeDasharray: "3 3" }} content={({ active, payload }) => {
+          const row = active && payload?.[0]?.payload as { date: string; day: number; total: number } | undefined;
+          if (!row) return null;
+          return <div className="rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-sm"><p className="font-semibold text-ink">{dateText(row.date)}</p><p className="mt-1 text-muted">Ganado ese día: <b className="text-ink">{fmt(row.day)}</b></p><p className="text-muted">Acumulado: <b className="text-ink">{fmt(row.total)}</b></p></div>;
+        }}/>
+        <Area isAnimationActive={false} type="monotone" dataKey="total" stroke={tone} fill="url(#earnings-fill)" strokeWidth={2.5} dot={false} activeDot={{ r: 4 }}/>
+      </AreaChart></ResponsiveContainer>
+    </div>
+    <div className="mt-3 flex justify-between gap-1 rounded-xl bg-soft p-1" role="tablist" aria-label="Rango de fechas">
+      {RANGES.map((r) => <button key={r.key} type="button" role="tab" aria-selected={r.key === range} onClick={() => setRange(r.key)} className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${r.key === range ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>{r.label}</button>)}
+    </div>
+  </div>;
+}
