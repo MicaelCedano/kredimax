@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
-import { ApiError, fetchApplication, reviewApplication, type ApplicationDetail, type ReviewPayload } from "../api";
+import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { ApiError, documentImageSource, fetchApplication, reviewApplication, type ApplicationDetail, type ReviewPayload } from "../api";
 import { dateOnly, dateTime, eventLabels, frequencyLabel, money } from "../format";
 import { colors } from "../theme";
 import { Button, Card, Notice, Pill, Row } from "../ui";
@@ -20,6 +20,7 @@ export function DetailScreen({ id, onBack, onDone }: { id: string; onBack: () =>
   const [data, setData] = useState<ApplicationDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [decision, setDecision] = useState<Decision | null>(null);
+  const [preview, setPreview] = useState<{ docId: string; label: string } | null>(null);
 
   const load = useCallback(async () => {
     try { setData(await fetchApplication(id)); setError(null); }
@@ -92,6 +93,29 @@ export function DetailScreen({ id, onBack, onDone }: { id: string; onBack: () =>
               <Row label="Serie" value={data.device.serialNumber} />
             </Card>
 
+            <Card title="Documentos">
+              {data.documents.length === 0 ? <Text style={s.noDocs}>Esta solicitud no tiene documentos subidos.</Text> : (
+                <View style={s.docGrid}>
+                  {data.documents.map((doc) => {
+                    const isImage = doc.contentType?.startsWith("image/");
+                    return (
+                      <View key={doc.id} style={s.docItem}>
+                        {isImage ? (
+                          <Pressable onPress={() => setPreview({ docId: doc.id, label: doc.label })} accessibilityLabel={`Ver ${doc.label}`}>
+                            <Image source={documentImageSource(data.id, doc.id)} style={s.thumb} resizeMode="cover" />
+                          </Pressable>
+                        ) : (
+                          <View style={[s.thumb, s.pdfThumb]}><Text style={s.pdfText}>PDF</Text></View>
+                        )}
+                        <Text style={s.docLabel} numberOfLines={2}>{doc.label}</Text>
+                        {!isImage ? <Text style={s.docHint}>Ábrelo desde la web</Text> : null}
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </Card>
+
             <Card title="Historial">
               <Row label="Vendedor" value={data.sellerName} />
               {data.events.map((event) => <Row key={event.id} label={dateTime(event.createdAt)} value={`${eventLabels[event.type] ?? event.type}${event.notes ? `\n${event.notes}` : ""}`} />)}
@@ -106,6 +130,15 @@ export function DetailScreen({ id, onBack, onDone }: { id: string; onBack: () =>
           ) : null}
           {data.canReview ? <Pressable onPress={() => setDecision("documents_requested")} style={s.docsLink}><Text style={{ color: colors.accent, fontWeight: "700" }}>Pedir documentos</Text></Pressable> : null}
         </>
+      ) : null}
+      {preview && data ? (
+        <Modal transparent animationType="fade" onRequestClose={() => setPreview(null)}>
+          <Pressable style={s.viewer} onPress={() => setPreview(null)}>
+            <Text style={s.viewerTitle}>{preview.label}</Text>
+            <Image source={documentImageSource(data.id, preview.docId)} style={s.viewerImage} resizeMode="contain" />
+            <Text style={s.viewerClose}>Toca para cerrar</Text>
+          </Pressable>
+        </Modal>
       ) : null}
       {decision && data ? <DecisionSheet id={id} decision={decision} needsCharge={data.needsChargeReview} onCancel={() => setDecision(null)} onDone={onDone} /> : null}
     </View>
@@ -166,6 +199,18 @@ const s = StyleSheet.create({
   drivers: { fontSize: 13, lineHeight: 19, marginTop: 8 },
   missing: { fontSize: 13, color: colors.warning, marginTop: 8 },
   actions: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingTop: 12, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line },
+  noDocs: { color: colors.muted, fontSize: 14 },
+  docGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  docItem: { width: 104 },
+  thumb: { width: 104, height: 104, borderRadius: 12, backgroundColor: colors.canvas, borderWidth: 1, borderColor: colors.line },
+  pdfThumb: { alignItems: "center", justifyContent: "center" },
+  pdfText: { fontSize: 18, fontWeight: "800", color: colors.muted },
+  docLabel: { fontSize: 12, fontWeight: "700", color: colors.ink, marginTop: 6 },
+  docHint: { fontSize: 11, color: colors.muted },
+  viewer: { flex: 1, backgroundColor: "rgba(0,0,0,0.92)", alignItems: "center", justifyContent: "center", padding: 12 },
+  viewerTitle: { color: "#fff", fontSize: 16, fontWeight: "800", marginBottom: 12 },
+  viewerImage: { width: "100%", height: "78%" },
+  viewerClose: { color: "#BFD3F2", fontSize: 13, marginTop: 12 },
   docsLink: { alignItems: "center", paddingVertical: 12, backgroundColor: colors.surface },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)" },
   sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "85%", flexGrow: 0 },

@@ -45,6 +45,7 @@ jobs:
       - name: Generar proyecto Android
         env:
           EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+          APP_BUILD: ${{ github.run_number }}
         run: npx expo prebuild --platform android --no-install
       - name: Compilar APK
         working-directory: mobile/android
