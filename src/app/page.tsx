@@ -68,6 +68,7 @@ export default async function HomePage() {
   const extras = (extrasResult.error || !extrasResult.data || typeof extrasResult.data !== "object" ? {} : extrasResult.data) as Record<string, unknown>;
   const extraNumber = (key: string) => Number(extras[key] ?? 0) || 0;
   const earningDays = Array.isArray(extras.earnings) ? (extras.earnings as { d: string; collected: string; profit: string }[]).filter((row) => row && typeof row.d === "string") : [];
+  const earningHours = Array.isArray(extras.hours) ? (extras.hours as { h: number; profit: string }[]).filter((row) => row && typeof row.h === "number") : [];
   const data: DashboardData = {
     company: tenant.data?.name ?? "Empresa",
     branch: access.membership.role === "tenant_admin" ? "Todas las sucursales" : branch.data?.name ?? "Todas las sucursales",
@@ -76,7 +77,7 @@ export default async function HomePage() {
     upcoming,
     recent,
     chart,
-    earnings: { invested: String(extras.invested ?? "0"), today, days: earningDays },
+    earnings: { invested: String(extras.invested ?? "0"), today, hourNow: Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Santo_Domingo", hour: "2-digit", hourCycle: "h23" }).format(new Date())), hours: earningHours, days: earningDays },
     overdueClients: { total: extraNumber("overdueCustomers"), one: extraNumber("overdueOne"), two: extraNumber("overdueTwo"), threePlus: extraNumber("overdueThreePlus") },
   };
   return <Dashboard data={data} mode="live" />;

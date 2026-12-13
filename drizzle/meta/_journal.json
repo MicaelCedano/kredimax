@@ -708,6 +708,13 @@
       "when": 1796856000000,
       "tag": "0104_dashboard_earnings",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796942400000,
+      "tag": "0105_dashboard_hourly",
+      "breakpoints": true
     }
   ]
 }

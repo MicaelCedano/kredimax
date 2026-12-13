@@ -23,7 +23,7 @@ export const DEFAULT_DASHBOARD_DATA: DashboardData = {
     { month: "ago", amount: 52 }, { month: "sep", amount: 58 }, { month: "oct", amount: 61 },
   ],
   earnings: {
-    invested: "4850000", today: "2026-10-20",
+    invested: "4850000", today: "2026-10-20", hourNow: 15, hours: [{ h: 9, profit: "1200" }, { h: 11, profit: "2400" }, { h: 14, profit: "1800" }],
     days: Array.from({ length: 60 }, (_, i) => { const d = new Date(Date.UTC(2026, 9, 20) - (59 - i) * 86_400_000).toISOString().slice(0, 10); return { d, collected: String(9000 + (i % 7) * 900), profit: String(3200 + (i % 7) * 350) }; }),
   },
   overdueClients: { total: 41, one: 22, two: 11, threePlus: 8 },
