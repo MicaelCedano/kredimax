@@ -96,6 +96,7 @@ export type ApplicationDetail = {
     recommendedDownPayment: string; recommendedTermMonths: number; missingFields: string[]; positiveDrivers: string[]; negativeDrivers: string[];
     comparison: null | { exceedsSalePriceLimit: boolean; exceedsMonthlyCapacity: boolean; monthlyEquivalentInstallment: string; capacityUtilizationPercent: number; requiresManualReview: boolean; alerts: string[]; recommendationText: string };
   };
+  documents: { id: string; type: string; label: string; contentType: string | null; createdAt: string }[];
   events: { id: string; type: string; notes: string | null; createdAt: string }[];
 };
 export type ReviewPayload = { decision: "approved" | "rejected" | "documents_requested"; notes: string; additionalChargeCategory?: string; additionalChargeBasis?: string; additionalChargeAttested?: boolean };
@@ -106,3 +107,8 @@ export const reviewApplication = (id: string, payload: ReviewPayload) => authed<
 
 export type Earnings = { invested: number; todayProfit: number; periodProfit: number; periodDays: number; days: { d: string; profit: number }[]; updatedAt: string };
 export const fetchEarnings = () => authed<Earnings>("/api/movil/ganancias");
+
+/** Para mostrar un documento con <Image>: dirección y cabeceras con la sesión actual. */
+export function documentImageSource(applicationId: string, docId: string) {
+  return { uri: `${serverUrl}/api/movil/solicitudes/${applicationId}/documentos/${docId}`, headers: { Authorization: `Bearer ${session?.accessToken ?? ""}`, "X-Kredimax-Tenant": session?.tenantId ?? "" } };
+}

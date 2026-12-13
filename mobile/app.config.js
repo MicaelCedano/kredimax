@@ -12,7 +12,8 @@ module.exports = {
     icon: "./assets/icon.png",
     android: {
       package: "com.kredimax.solicitudes",
-      versionCode: 1,
+      versionCode: Number(process.env.APP_BUILD) || 1,
+      permissions: ["android.permission.REQUEST_INSTALL_PACKAGES"],
       adaptiveIcon: { foregroundImage: "./assets/icon.png", backgroundColor: "#12294B" },
       ...(hasGoogleServices ? { googleServicesFile: "./google-services.json" } : {}),
     },

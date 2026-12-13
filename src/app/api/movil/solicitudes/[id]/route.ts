@@ -2,6 +2,7 @@ import { getMobileAccess, mobileAccessError, mobileJson } from "@/lib/mobile/acc
 import { evaluateApplicationCustomer, type EvaluationQuote } from "@/modules/credit-evaluation/application-evaluation";
 import { loadCustomerInternalHistory, loadTenantCreditPolicy } from "@/modules/credit-evaluation/service";
 import { hasAdvisoryRecovery, parseMoneyToCents } from "@/modules/financing/calculator";
+import { customerDocumentTypes, type CustomerDocumentType } from "@/modules/financing/customer-documents";
 import { quoteDatesFromApproval } from "@/modules/financing/schedule-dates";
 import { isoDateInTimeZone } from "@/lib/business-date";
 
@@ -39,11 +40,12 @@ export async function GET(request: Request, { params }: Context) {
   const quote: Quote = isPreview && savedQuote.schedule?.length && (savedQuote.frequency === "monthly" || savedQuote.frequency === "fortnightly")
     ? { ...savedQuote, ...quoteDatesFromApproval({ frequency: savedQuote.frequency, firstInstallmentDate: savedQuote.firstInstallmentDate ?? "", finalDueDate: savedQuote.finalDueDate ?? "", schedule: savedQuote.schedule }, isoDateInTimeZone(new Date())) }
     : savedQuote;
-  const [{ data: customer }, history, policy, { data: events }] = await Promise.all([
+  const [{ data: customer }, history, policy, { data: events }, { data: documents }] = await Promise.all([
     access.supabase.from("customers").select(customerColumns).eq("id", application.customer_id).eq("tenant_id", tenantId).maybeSingle(),
     loadCustomerInternalHistory(access.supabase, tenantId, application.customer_id),
     loadTenantCreditPolicy(access.supabase, tenantId),
     access.supabase.from("credit_application_events").select("id,event_type,notes,created_at").eq("application_id", id).eq("tenant_id", tenantId).order("created_at", { ascending: true }),
+    access.supabase.from("customer_documents").select("id,document_type,content_type,created_at").eq("tenant_id", tenantId).eq("application_id", id).order("created_at", { ascending: false }),
   ]);
   const result = customer ? evaluateApplicationCustomer(customer, quote, history, policy) : null;
   const { evaluation, comparison } = result ?? { evaluation: null, comparison: null };
@@ -89,6 +91,10 @@ export async function GET(request: Request, { params }: Context) {
         requiresManualReview: comparison.requiresManualReview, alerts: comparison.alerts, recommendationText: comparison.recommendationText,
       } : null,
     } : null,
+    documents: (documents ?? []).map((doc) => ({
+      id: doc.id, type: doc.document_type, label: customerDocumentTypes[doc.document_type as CustomerDocumentType] ?? "Documento",
+      contentType: doc.content_type, createdAt: doc.created_at,
+    })),
     events: (events ?? []).map((event) => ({ id: event.id, type: event.event_type, notes: event.notes, createdAt: event.created_at })),
   });
 }
