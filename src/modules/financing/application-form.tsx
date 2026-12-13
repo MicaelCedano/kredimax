@@ -28,6 +28,9 @@ import { applicationIncomeSources, businessDocumentRequirements, businessDocumen
 import { DOCUMENT_CONSENT_TEXT } from "@/modules/financing/customer-documents";
 import { BusinessDocumentInputs } from "@/modules/financing/business-document-inputs";
 import { hasVariableInstallments, InstallmentSummary } from "@/modules/financing/installment-summary";
+import { fetchLevelTerms } from "@/modules/levels/terms-action";
+import { effectiveMinDownPercent, isCreditBlocked, levelDownPaymentOptions, levelTermOptions, type LevelTerms } from "@/modules/levels/terms";
+import { LevelTermsCard } from "@/modules/levels/level-terms-card";
 import { DownPaymentSelector } from "@/modules/financing/down-payment-selector";
 import { FinancingPeriodSelector } from "@/modules/financing/period-selector";
 import { RecoverySummary } from "@/modules/financing/recovery-summary";
@@ -59,9 +62,9 @@ function Field({ label, children, hint, error }: { label: string; children: Reac
   return <label data-error={Boolean(error)} className="block text-sm font-semibold text-secondary">{label}{children}{error ? <span className="mt-2 block text-xs font-medium leading-5 text-danger">{error}</span> : hint && <span className="mt-2 block text-xs font-normal leading-5 text-muted">{hint}</span>}</label>;
 }
 
-function SaveButton() {
+function SaveButton({ blocked = false }: { blocked?: boolean }) {
   const { pending } = useFormStatus();
-  return <button disabled={pending} aria-busy={pending} className="km-primary w-full disabled:cursor-wait disabled:opacity-70"><ClipboardList size={16}/>{pending ? "Guardando y enviando..." : "Guardar y enviar a evaluación"}</button>;
+  return <button disabled={pending || blocked} aria-busy={pending} className="km-primary w-full disabled:cursor-wait disabled:opacity-70"><ClipboardList size={16}/>{pending ? "Guardando y enviando..." : "Guardar y enviar a evaluación"}</button>;
 }
 
 const applicationErrorMessages: Record<string, string> = {
@@ -91,6 +94,8 @@ const applicationErrorMessages: Record<string, string> = {
   "device-identifier-conflict": "Ese IMEI ya está registrado. Verifica el equipo antes de continuar.",
   "duplicate-customer": "Ya existe un cliente con ese documento; selecciónalo para evitar duplicarlo.",
   duplicate: "Ya existe una solicitud para este envío. Actualiza la lista antes de volver a intentarlo.",
+  "credit-limit-exceeded": "El financiamiento supera el crédito disponible del cliente según su nivel. Sube el inicial o revisa el precio.",
+  "level-terms-changed": "El nivel o el crédito del cliente cambió mientras llenabas el formulario. Revisa el inicial y el plazo e inténtalo otra vez.",
   "save-error": "No se pudo guardar la solicitud. Tus datos siguen en el formulario; puedes volver a intentar.",
 };
 
@@ -157,7 +162,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
   const [imeiTouched, setImeiTouched] = useState(false);
   const imeiError = imeiTouched ? identifierValidationMessage(category, imei) : undefined;
   const [salePrice, setSalePrice] = useState(draft?.salePrice ?? "");
-  const [downPaymentPercent, setDownPaymentPercent] = useState(() => {
+  const [downPaymentChoice, setDownPaymentPercent] = useState(() => {
     const permitted = downPaymentOptions(settings.downPaymentPercent);
     const saved = draft?.downPaymentPercent ? permitted.find((percent) => Number(percent) === Number(draft.downPaymentPercent)) : undefined;
     if (saved !== undefined) return resolveDownPaymentPercent(saved, settings.downPaymentPercent);
@@ -165,8 +170,41 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
   });
   const defaultTermMonths = settings.allowedTerms.includes(6) ? 6 : settings.allowedTerms[0] ?? 12;
   const draftTerm = draft && settings.allowedTerms.includes(draft.termMonths) ? draft.termMonths : null;
-  const [termMonths, setTermMonths] = useState(draftTerm ?? defaultTermMonths);
+  const [termChoice, setTermMonths] = useState(draftTerm ?? defaultTermMonths);
   const [frequency, setFrequency] = useState<"monthly" | "fortnightly">(draftTerm !== null && draft ? draft.frequency : "fortnightly");
+
+  // --- Programa de niveles: condiciones del cliente (solo ayuda visual; el servidor las vuelve a validar) ---
+  const [levelTerms, setLevelTerms] = useState<LevelTerms | null>(null);
+  const [levelLoading, setLevelLoading] = useState(false);
+  const levelPrice = (() => { try { const value = normalizeMoneyInput(salePrice); return /^\d+(\.\d{1,2})?$/.test(value) && Number(value) > 0 ? value : ""; } catch { return ""; } })();
+  const levelCustomerKey = customerMode === "existing" ? customerId : "";
+  useEffect(() => {
+    if (customerMode === "existing" && !levelCustomerKey) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setLevelLoading(true);
+      fetchLevelTerms(customerMode === "existing" ? levelCustomerKey : null, levelPrice)
+        .then((result) => { if (!cancelled) setLevelTerms(result.status === "ok" ? result.terms : null); })
+        .catch(() => { if (!cancelled) setLevelTerms(null); })
+        .finally(() => { if (!cancelled) setLevelLoading(false); });
+    }, 350);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [customerMode, levelCustomerKey, levelPrice]);
+  const levelTermsForCustomer = customerMode === "existing" && !levelCustomerKey ? null : levelTerms;
+  const programTerms = levelTermsForCustomer?.programEnabled ? levelTermsForCustomer : null;
+  const effectiveMin = (() => {
+    if (!programTerms) return null;
+    if (!levelPrice) return programTerms.minDownPaymentPercent;
+    try { return effectiveMinDownPercent({ salePrice: levelPrice, levelPercent: programTerms.minDownPaymentPercent, availableCredit: programTerms.availableCredit }).percent; }
+    catch { return programTerms.effectiveMinDownPaymentPercent; }
+  })();
+  const creditBlocked = Boolean(programTerms && effectiveMin && levelPrice && isCreditBlocked(effectiveMin));
+  const downOptions = programTerms && effectiveMin && !creditBlocked ? levelDownPaymentOptions(effectiveMin) : downPaymentOptions(settings.downPaymentPercent);
+  const termChoices = levelTermOptions(settings.allowedTerms, levelTermsForCustomer);
+  // Si lo elegido ya no cumple el nivel (otro cliente, otro precio), se usa el mínimo o un plazo permitido.
+  // Nunca se baja lo que el cajero eligió de más.
+  const downPaymentPercent = programTerms && effectiveMin && !creditBlocked && Number(downPaymentChoice) < Number(effectiveMin) ? effectiveMin : downPaymentChoice;
+  const termMonths = programTerms && termChoices.length > 0 && !termChoices.includes(termChoice) ? (termChoices.includes(6) ? 6 : termChoices[0]) : termChoice;
 
   // --- Borrador automático (un solo borrador por usuario, guardado en este navegador) ---
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(draft?.savedAt ?? null);
@@ -639,8 +677,9 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
       <section data-application-step="2" hidden={step !== 2} className="km-panel p-5 sm:p-6">
         <PanelHeading title="Condiciones financieras" description="Los valores predeterminados los controla administración." icon={CalendarDays} inset="form"/>
         <div className="grid gap-5 sm:grid-cols-2">
-          <DownPaymentSelector value={downPaymentPercent} allowedOptions={downPaymentOptions(settings.downPaymentPercent)} onChange={setDownPaymentPercent} error={serverFieldErrors.downPaymentPercent}/>
-          <FinancingPeriodSelector allowedTerms={settings.allowedTerms} termMonths={termMonths} frequency={frequency} onTermChange={setTermMonths} onFrequencyChange={setFrequency} termError={serverFieldErrors.termMonths} frequencyError={serverFieldErrors.frequency} quote={quote} today={today} recoveryTargetPercent={settings.recoveryTargetPercent}/>
+          {programTerms && effectiveMin && <LevelTermsCard terms={programTerms} effectiveMinPercent={effectiveMin} blocked={creditBlocked} loading={levelLoading}/>}
+          <DownPaymentSelector levelOptions={programTerms && !creditBlocked ? downOptions : undefined} value={downPaymentPercent} allowedOptions={downOptions} onChange={setDownPaymentPercent} error={serverFieldErrors.downPaymentPercent}/>
+          <FinancingPeriodSelector allowedTerms={termChoices} termMonths={termMonths} frequency={frequency} onTermChange={setTermMonths} onFrequencyChange={setFrequency} termError={serverFieldErrors.termMonths} frequencyError={serverFieldErrors.frequency} quote={quote} today={today} recoveryTargetPercent={settings.recoveryTargetPercent}/>
           <Field label="Tasa simple anual configurada"><input readOnly value={`${settings.annualRatePercent}%`} className="km-input mt-1.5 w-full rounded-lg border border-line bg-subtle px-3 py-2.5 text-sm font-normal"/></Field>
           <Field label="Interés aplicado al plazo" hint={`${Number(settings.annualRatePercent)}% anual × ${termMonths}/12 meses. Se calcula una sola vez sobre el capital financiado.`}><input readOnly value={`${new Intl.NumberFormat("es-DO", { maximumFractionDigits: 2 }).format(Number(settings.annualRatePercent) * termMonths / 12)}% en ${termMonths} meses`} className="km-input mt-1.5 w-full rounded-lg border border-line bg-subtle px-3 py-2.5 text-sm font-normal"/></Field>
           <Field label="Gastos legales configurados"><input readOnly value={currency(settings.legalExpenses)} className="km-input mt-1.5 w-full rounded-lg border border-line bg-subtle px-3 py-2.5 text-sm font-normal"/></Field>
@@ -720,7 +759,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
           <details className="border-t border-line pt-3"><summary className="cursor-pointer py-1 font-semibold text-accent">Ver cronograma · {quote.installmentCount} cuotas</summary><div className="mt-3 max-h-72 overflow-auto rounded-lg border border-line"><table className="w-full text-left text-[11px]"><thead className="sticky top-0 bg-subtle text-muted"><tr><th className="px-2 py-2">#</th><th className="px-2 py-2">Vence</th><th className="px-2 py-2 text-right">Cuota</th></tr></thead><tbody>{quote.schedule.map((row) => <tr key={row.sequence} className="border-t border-line"><td className="px-2 py-2">{row.sequence}</td><td className="px-2 py-2">{new Intl.DateTimeFormat("es-DO", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${row.dueDate}T00:00:00.000Z`))}</td><td className="px-2 py-2 text-right font-semibold tabular-nums">{currency(row.amount)}</td></tr>)}</tbody></table></div></details>
         </div> : <p className="p-5 text-xs leading-5 text-muted">{quoteResult.error || "Escribe el precio del equipo para calcular la cuota y el monto total."}</p>}
       </section>
-      {step === 3 && <div className="rounded-xl border border-line bg-surface p-4"><p className="mb-3 text-xs leading-5 text-muted">Al guardar, se conserva la cotización y su cronograma para la evaluación.</p><SaveButton/><Link href="/solicitudes" className="mt-3 inline-flex w-full items-center justify-center gap-2 py-2 text-xs font-semibold text-secondary"><ArrowLeft size={14}/>Volver a solicitudes</Link></div>}
+      {step === 3 && <div className="rounded-xl border border-line bg-surface p-4"><p className="mb-3 text-xs leading-5 text-muted">Al guardar, se conserva la cotización y su cronograma para la evaluación.</p><SaveButton blocked={creditBlocked}/><Link href="/solicitudes" className="mt-3 inline-flex w-full items-center justify-center gap-2 py-2 text-xs font-semibold text-secondary"><ArrowLeft size={14}/>Volver a solicitudes</Link></div>}
     </aside>
   </form>;
 }

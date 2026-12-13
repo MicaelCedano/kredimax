@@ -167,7 +167,7 @@ export function calculateFinancingQuote(input: {
   const installmentRounding = input.installmentRounding ?? "up_50";
   const roundInstallment = (amount: bigint) => installmentRounding === "up_50" ? ceilDiv(amount, 5000n) * 5000n : amount;
   if (salePrice <= 0n || deviceCost <= 0n) throw new Error("El precio y el costo del equipo deben ser mayores que cero.");
-  if (downPaymentBps <= 0n || downPaymentBps > 10000n) throw new Error("El inicial debe estar entre 0.01% y 100%.");
+  if (downPaymentBps < 0n || downPaymentBps >= 10000n) throw new Error("El inicial debe estar entre 0% y 99.99%.");
   if (annualRateBps > 100000n || legalExpenses < 0n) throw new Error("Revisa la tasa anual y los gastos legales.");
   if (![3, 5, 6, 8, 12, 18, 24].includes(input.termMonths)) throw new Error("El plazo seleccionado no está permitido.");
   const firstDate = new Date(`${input.firstInstallmentDate}T00:00:00.000Z`);

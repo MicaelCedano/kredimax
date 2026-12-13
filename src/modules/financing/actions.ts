@@ -25,6 +25,8 @@ import { loadHandoverContext } from "@/modules/financing/handover-context.server
 import { missingHandoverFields } from "@/modules/financing/handover-requirements";
 import { customerDocumentErrorMessages, readCustomerDocumentFile, storeCustomerDocument } from "@/lib/customer-documents.server";
 import { DOCUMENT_CONSENT_VERSION } from "@/modules/financing/customer-documents";
+import { loadCustomerTerms } from "@/modules/levels/data.server";
+import { isCreditBlocked, resolveLevelDownPayment } from "@/modules/levels/terms";
 
 const uuidSchema = z.string().uuid();
 const incomeSourceSchema = z.enum(applicationIncomeSources.map(({ value }) => value));
@@ -364,10 +366,25 @@ export async function createCreditApplication(_previousState: CreditApplicationA
   if (settingsError) return { state: "unavailable" };
   if (!customer) return { state: "customer-not-found" };
   const settings = settingsValues(settingsRow);
-  let downPaymentPercent;
-  try { downPaymentPercent = resolveDownPaymentPercent(parsed.data.downPaymentPercent, settings.downPaymentPercent); }
-  catch { return { state: "invalid-form", fieldErrors: { downPaymentPercent: "Selecciona un porcentaje de inicial disponible." } }; }
+  // Programa de niveles: el nivel del cliente fija inicial mínimo, crédito disponible y plazos.
+  // La base de datos repite estas validaciones al guardar; aquí solo se dan mensajes claros.
   if (!settings.allowedTerms.some((term) => term === parsed.data.termMonths)) return { state: "term-not-allowed", fieldErrors: { termMonths: "Selecciona uno de los plazos habilitados." } };
+  if (customer.id) await access.supabase.rpc("evaluate_customer_level", { p_tenant_id: access.membership.tenant_id, p_customer_id: customer.id });
+  // Si no se pudo leer el nivel se aplican las reglas estándar aquí; la base de datos vuelve a validar el nivel al guardar.
+  const levelTerms = await loadCustomerTerms(access, customer.id, parsed.data.salePrice).catch(() => null);
+  const programTerms = levelTerms?.programEnabled ? levelTerms : null;
+  let downPaymentPercent;
+  if (programTerms) {
+    if (isCreditBlocked(programTerms.effectiveMinDownPaymentPercent)) return { state: "credit-limit-exceeded", fieldErrors: { downPaymentPercent: "El cliente no tiene crédito disponible para esta venta." } };
+    try { downPaymentPercent = resolveLevelDownPayment(parsed.data.downPaymentPercent, programTerms.effectiveMinDownPaymentPercent); }
+    catch { return { state: "invalid-form", fieldErrors: { downPaymentPercent: `El inicial mínimo para este cliente es ${Number(programTerms.effectiveMinDownPaymentPercent)}% según su nivel ${programTerms.level.name}.` } }; }
+    if (!programTerms.allowedTerms.includes(parsed.data.termMonths)) {
+      return { state: "term-not-allowed", fieldErrors: { termMonths: `El nivel ${programTerms.level.name} no autoriza ese plazo.` } };
+    }
+  } else {
+    try { downPaymentPercent = resolveDownPaymentPercent(parsed.data.downPaymentPercent, settings.downPaymentPercent); }
+    catch { return { state: "invalid-form", fieldErrors: { downPaymentPercent: "Selecciona un porcentaje de inicial disponible." } }; }
+  }
 
   const hasReference = Boolean(parsed.data.referenceName || parsed.data.referencePhone || parsed.data.referenceRelationship || parsed.data.referenceIdentityNumber);
   if (hasReference && parsed.data.referenceConsent !== "on") return { state: "reference-consent-required", fieldErrors: { referenceConsent: "Confirma la autorización para registrar esta referencia." } };
@@ -502,6 +519,8 @@ export async function createCreditApplication(_previousState: CreditApplicationA
   }
   if (saveError || !applicationId) {
     if (saveError?.message.includes("DEVICE_IMEI_CONFLICT")) return { state: "device-identifier-conflict", fieldErrors: { imei: "Ese IMEI ya está registrado. Verifica el número real del equipo." } };
+    if (saveError?.message.includes("CREDIT_LIMIT_EXCEEDED")) return { state: "credit-limit-exceeded", fieldErrors: { downPaymentPercent: "El financiamiento supera el crédito disponible del cliente. Sube el inicial." } };
+    if (saveError?.message.includes("INVALID_QUOTE_TERMS")) return { state: "level-terms-changed" };
     if (saveError?.code === "23505") return { state: parsed.data.customerMode === "new" ? "duplicate-customer" : "duplicate" };
     return { state: "save-error" };
   }
@@ -723,9 +742,13 @@ export async function activateApprovedLoan(_previous: LoanActivationState, formD
     return { error: "Tu rol no puede registrar el pago inicial en esta sucursal." };
   }
 
-  let evidence;
-  try { evidence = await readPaymentEvidence(formData, parsed.data.paymentMethod); }
-  catch (error) { return { error: error instanceof PaymentEvidenceError ? error.message : "No se pudo leer la evidencia del pago inicial." }; }
+  // Nivel con inicial 0%: no hay pago inicial que registrar, así que tampoco hay evidencia de pago.
+  const noInitialPayment = Number(loan.down_payment) === 0;
+  let evidence: { image: string | null; signedReceiptAttested: boolean } = { image: null, signedReceiptAttested: false };
+  if (!noInitialPayment) {
+    try { evidence = await readPaymentEvidence(formData, parsed.data.paymentMethod); }
+    catch (error) { return { error: error instanceof PaymentEvidenceError ? error.message : "No se pudo leer la evidencia del pago inicial." }; }
+  }
   if (loan.status === "approved") {
     // Upload the signed contract to private storage first; its path becomes the contract's document reference.
     if (parsed.data.documentConsent === "on") {

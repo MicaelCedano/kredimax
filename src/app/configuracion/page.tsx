@@ -3,7 +3,7 @@ import { PanelHeading } from "@/components/ui/panel-heading";
 import { MoneyInput } from "@/components/forms/money-input";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Clock, MessageCircle, Settings2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ChevronRight, Clock, MessageCircle, Medal, Settings2, ShieldCheck } from "lucide-react";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
 import { AppearanceControl } from "@/components/ui/appearance-control";
@@ -36,6 +36,7 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
     <Link href="/" className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-accent"><ArrowLeft size={15}/>Volver al dashboard</Link>
     <div className="mb-6"><p className="text-xs font-semibold uppercase tracking-[.14em] text-accent">Administración · KrediMax</p><h1 className="mt-1 text-[26px] font-bold tracking-[-.6px] text-ink">Configuración financiera y políticas crediticias</h1><p className="mt-1 text-sm text-muted">Todos los cambios realizados por administradores quedan registrados en el historial de auditoría.</p></div>
     <section className="km-panel mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-4 p-5"><div><h2 className="text-base font-semibold text-ink">Apariencia</h2><p className="mt-1 text-sm text-muted">Elige cómo se ve KrediMax en este dispositivo.</p></div><AppearanceControl expanded/></section>
+    <Link href="/configuracion/niveles" className="km-panel mb-6 flex max-w-6xl items-center justify-between gap-4 p-5 hover:bg-subtle/60"><span className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent"><Medal size={20} aria-hidden/></span><span><span className="block text-base font-semibold text-ink">Programa de niveles de clientes</span><span className="mt-0.5 block text-sm text-muted">Bronce, Plata, Oro y Diamante: inicial mínimo, límite de crédito, plazos y reglas de ascenso.</span></span></span><ChevronRight size={18} className="shrink-0 text-muted" aria-hidden/></Link>
     {estado === "guardada" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">Los valores predeterminados de financiamiento quedaron guardados y auditados.</p>}
     {estado === "politica-guardada" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">Las políticas de evaluación crediticia interna quedaron guardadas y auditadas.</p>}
     {estado === "mora-guardada" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">La configuración de mora quedó guardada y auditada.</p>}

@@ -37,6 +37,8 @@ import {
   type StoredCreditEvaluationRow,
 } from "@/modules/credit-evaluation/service";
 import { CustomerLabel } from "@/components/ui/status-badge";
+import { CustomerLevelPanel } from "@/modules/levels/customer-level-panel";
+import { loadCustomerLevelProfile, loadLevelProgram } from "@/modules/levels/data.server";
 
 type ApplicantSnapshot = {
   employer?: string | null;
@@ -55,9 +57,9 @@ export default async function CustomerDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ evaluacion?: string; promesa?: string; gestion?: string }>;
+  searchParams: Promise<{ evaluacion?: string; promesa?: string; gestion?: string; nivel?: string }>;
 }) {
-  const [{ id }, { evaluacion, promesa, gestion }, access, writeAccess] = await Promise.all([
+  const [{ id }, { evaluacion, promesa, gestion, nivel }, access, writeAccess] = await Promise.all([
     params,
     searchParams,
     getTenantAccess("customers.read"),
@@ -120,6 +122,9 @@ export default async function CustomerDetailPage({
   ]);
 
   if (!customer || error) notFound();
+  // Programa de niveles: reevalúa y carga el perfil; un fallo aquí nunca impide ver el expediente.
+  const [levelProfile, levelAdmin] = await Promise.all([loadCustomerLevelProfile(access, id).catch(() => null), getTenantAccess("settings.manage")]);
+  const levelProgram = levelAdmin.ok && levelProfile?.programEnabled ? await loadLevelProgram(levelAdmin).catch(() => null) : null;
   const notices = await loadNoticeData(access, [{ id: customer.id, name: customer.full_name }]);
   const noticeVars = notices.vars[customer.id];
   const noticeDefault = noticeVars && Number(noticeVars.dias_atraso) > 0 ? "cuota_vencida" : "recordatorio";
@@ -255,6 +260,8 @@ export default async function CustomerDetailPage({
 
         <PaymentPromisePanel customerId={customer.id} saved={promesa === "guardada"} />
         <CollectionActivityPanel customerId={customer.id} saved={gestion === "guardada"} />
+
+        {levelProfile?.programEnabled && <CustomerLevelPanel customerId={customer.id} profile={levelProfile} levels={levelProgram?.levels ?? []} canAssign={levelAdmin.ok && Boolean(levelProgram)} saved={nivel === "actualizado"} />}
 
         {/* KrediMax — Perfil crediticio */}
         <div className="mb-6">
