@@ -9,11 +9,12 @@ muestra la lista de pendientes con su evaluación y permite **aprobar, rechazar 
   (`src/modules/financing/review.ts` + función SQL `review_credit_application`).
 - La dirección del servidor se cambia en la pantalla de acceso (sirve para pasar al VPS local con Cloudflare Tunnel sin recompilar).
 
-## Avisos push (Firebase, gratis)
-1. Crear un proyecto en Firebase y agregar una app Android con el paquete `com.kredimax.solicitudes`.
-2. Descargar `google-services.json` → secreto de GitHub `GOOGLE_SERVICES_JSON` (en base64: `base64 -w0 google-services.json`).
-3. Ajustes del proyecto > Cuentas de servicio > Generar clave privada → variable `FIREBASE_SERVICE_ACCOUNT` del servidor Kredimax (el JSON tal cual o en base64).
-4. Aplicar `drizzle/0103_mobile_push_tokens.sql` en la base.
+## Avisos de solicitudes nuevas (sin Firebase)
+La app revisa el servidor en segundo plano (Android la despierta cada ~15 minutos o más, según el ahorro de batería)
+y muestra una notificación local si hay solicitudes nuevas; al tocarla abre esa solicitud. Con la app abierta se actualiza cada 45 segundos.
+No hace falta ninguna cuenta externa. Importante: en el teléfono, desactiva la optimización de batería para la app
+para que Android no la deje dormida. Si algún día se quiere aviso instantáneo, el servidor ya soporta Firebase
+(`google-services.json` + variable `FIREBASE_SERVICE_ACCOUNT`), pero no es necesario.
 
 ## Generar el APK
 GitHub > Actions > "Android APK (Solicitudes)" > Run workflow. Al terminar, descargar el artefacto `kredimax-solicitudes-apk`.

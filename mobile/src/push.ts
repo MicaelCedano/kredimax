@@ -1,6 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
-import { registerPushToken } from "./api";
+import { ensureChannel, startBackgroundChecks } from "./background";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
@@ -8,22 +8,17 @@ Notifications.setNotificationHandler({
 
 export type PushStatus = { state: "active" | "denied" | "unavailable"; token: string | null };
 
-/** Pide permiso, obtiene el token de Firebase y lo registra en el servidor. Nunca lanza. */
+/** Pide permiso de notificaciones y activa la revisión en segundo plano. No usa Firebase. Nunca lanza. */
 export async function enablePush(): Promise<PushStatus> {
   if (Platform.OS !== "android") return { state: "unavailable", token: null };
   try {
-    await Notifications.setNotificationChannelAsync("solicitudes", {
-      name: "Solicitudes nuevas", importance: Notifications.AndroidImportance.MAX, vibrationPattern: [0, 250, 150, 250], lightColor: "#006BE0",
-    });
+    await ensureChannel();
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== "granted") status = (await Notifications.requestPermissionsAsync()).status;
     if (status !== "granted") return { state: "denied", token: null };
-    const device = await Notifications.getDevicePushTokenAsync();
-    const token = String(device.data);
-    await registerPushToken(token);
-    return { state: "active", token };
+    await startBackgroundChecks();
+    return { state: "active", token: null };
   } catch {
-    // Sin google-services.json o sin Google Play Services no hay token; la app sigue funcionando sin avisos.
     return { state: "unavailable", token: null };
   }
 }
