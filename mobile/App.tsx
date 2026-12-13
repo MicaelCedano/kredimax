@@ -35,8 +35,9 @@ export default function App() {
 
   // Tocar el aviso abre directamente la solicitud (también si la app estaba cerrada).
   useEffect(() => {
-    const id = applicationIdFrom(lastResponse);
-    if (id && session) setOpenId(id);
+    if (!lastResponse || !session) return;
+    // Aviso de una sola solicitud: abre esa solicitud. Aviso agrupado (varias nuevas): abre la lista.
+    setOpenId(applicationIdFrom(lastResponse));
   }, [lastResponse, session]);
 
   useEffect(() => {
