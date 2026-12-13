@@ -2,6 +2,8 @@ import { getMobileAccess, mobileAccessError, mobileJson } from "@/lib/mobile/acc
 import { evaluateApplicationCustomer, type EvaluationQuote } from "@/modules/credit-evaluation/application-evaluation";
 import { loadCustomerInternalHistory, loadTenantCreditPolicy } from "@/modules/credit-evaluation/service";
 import { hasAdvisoryRecovery, parseMoneyToCents } from "@/modules/financing/calculator";
+import { quoteDatesFromApproval } from "@/modules/financing/schedule-dates";
+import { isoDateInTimeZone } from "@/lib/business-date";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
@@ -13,6 +15,7 @@ type Quote = EvaluationQuote & {
   deviceCost?: string; downPayment?: string; downPaymentPercent?: string; principal?: string; annualRatePercent?: string;
   totalCustomerPays?: string; installmentCount?: number; termMonths?: number; firstInstallmentDate?: string; finalDueDate?: string;
   proposedAdjustment?: string; recoveryMet?: boolean; paymentDistribution?: string;
+  schedule?: { sequence: number; dueDate: string; amount: string; principal: string; interest: string; legalExpenses: string; proposedAdjustment: string }[];
 };
 
 const customerColumns = "id,full_name,identity_number,phone,address,home_location,work_address,employer,occupation,employment_type,employment_tenure_months,monthly_income,verified_monthly_income,other_verifiable_income,essential_monthly_expenses,existing_monthly_debts,verified_monthly_debts,dependents_count,housing_type,monthly_rent_expense,reference_name,reference_phone,reference_relationship,work_reference_name,work_reference_phone,income_verification_status,identity_verification_status,employment_verification_status,financial_data_consent";
@@ -30,7 +33,12 @@ export async function GET(request: Request, { params }: Context) {
   if (error) return mobileJson({ error: "No se pudo cargar la solicitud." }, 503);
   if (!application) return mobileJson({ error: "Solicitud no encontrada." }, 404);
 
-  const quote = (application.quote_snapshot ?? {}) as Quote;
+  const savedQuote = (application.quote_snapshot ?? {}) as Quote;
+  // Igual que la ficha web: al aprobar, el cronograma se reprograma desde la fecha de aprobación, así que la vista previa debe mostrar esas fechas.
+  const isPreview = ["pending", "documents_requested"].includes(application.status);
+  const quote: Quote = isPreview && savedQuote.schedule?.length && (savedQuote.frequency === "monthly" || savedQuote.frequency === "fortnightly")
+    ? { ...savedQuote, ...quoteDatesFromApproval({ frequency: savedQuote.frequency, firstInstallmentDate: savedQuote.firstInstallmentDate ?? "", finalDueDate: savedQuote.finalDueDate ?? "", schedule: savedQuote.schedule }, isoDateInTimeZone(new Date())) }
+    : savedQuote;
   const [{ data: customer }, history, policy, { data: events }] = await Promise.all([
     access.supabase.from("customers").select(customerColumns).eq("id", application.customer_id).eq("tenant_id", tenantId).maybeSingle(),
     loadCustomerInternalHistory(access.supabase, tenantId, application.customer_id),
