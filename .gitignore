@@ -16,3 +16,11 @@ supabase/.temp/
 
 .vercel
 .env*
+
+# App móvil (Expo)
+mobile/node_modules/
+mobile/.expo/
+mobile/android/
+mobile/ios/
+mobile/google-services.json
+mobile/dist/

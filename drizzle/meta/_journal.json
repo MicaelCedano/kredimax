@@ -694,6 +694,13 @@
       "when": 1796683200000,
       "tag": "0102_pasola_category",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796769600000,
+      "tag": "0103_mobile_push_tokens",
+      "breakpoints": true
     }
   ]
 }

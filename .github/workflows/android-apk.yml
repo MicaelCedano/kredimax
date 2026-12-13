@@ -1,0 +1,52 @@
+name: Android APK (Solicitudes)
+
+# Arma el APK de la app móvil en los servidores de GitHub (no hace falta cuenta de Expo).
+# Se ejecuta a mano: Actions > "Android APK (Solicitudes)" > Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Dirección del servidor Kredimax que usará la app por defecto"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Firebase (avisos push)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 -d > google-services.json
+          else
+            echo "::warning::Falta el secreto GOOGLE_SERVICES_JSON: el APK saldrá sin avisos push."
+          fi
+      - name: Generar proyecto Android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+        run: npx expo prebuild --platform android --no-install
+      - name: Compilar APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kredimax-solicitudes-apk
+          path: mobile/android/app/build/outputs/apk/release/*.apk
