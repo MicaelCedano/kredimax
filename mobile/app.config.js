@@ -19,6 +19,15 @@ module.exports = {
     plugins: [
       "expo-secure-store",
       "expo-background-task",
+      ["react-native-android-widget", {
+        widgets: [{
+          name: "Ganancias",
+          label: "Kredimax Ganancias",
+          description: "Gráfica de ganancias de los últimos 7 días, hoy y total invertido.",
+          minWidth: "250dp", minHeight: "110dp", targetCellWidth: 4, targetCellHeight: 2,
+          resizeMode: "horizontal|vertical", updatePeriodMillis: 1800000,
+        }],
+      }],
       ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#006BE0" }],
     ],
     extra: {
