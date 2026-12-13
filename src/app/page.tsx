@@ -43,12 +43,13 @@ export default async function HomePage() {
   }
 
   const db = access.supabase;
-  const [summary, tenant, branch] = await Promise.all([
+  const [summary, tenant, branch, extrasResult] = await Promise.all([
     db.rpc("tenant_dashboard_summary", { p_tenant_id: access.membership.tenant_id, p_from_date: chartStart(today), p_to_date: today }),
     db.from("tenants").select("name").eq("id", access.membership.tenant_id).maybeSingle(),
     access.membership.role !== "tenant_admin" && access.membership.branch_id
       ? db.from("branches").select("name").eq("id", access.membership.branch_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    db.rpc("tenant_dashboard_extras", { p_tenant_id: access.membership.tenant_id }),
   ]);
   const failed = [summary, tenant, branch].some((result) => result.error);
   if (failed || !isDashboardSummary(summary.data) || !tenant.data) {
@@ -64,6 +65,9 @@ export default async function HomePage() {
     month: new Intl.DateTimeFormat("es-DO", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month}-01T12:00:00Z`)),
     amount: Number(row.amount) / 1_000_000,
   }));
+  const extras = (extrasResult.error || !extrasResult.data || typeof extrasResult.data !== "object" ? {} : extrasResult.data) as Record<string, unknown>;
+  const extraNumber = (key: string) => Number(extras[key] ?? 0) || 0;
+  const earningDays = Array.isArray(extras.earnings) ? (extras.earnings as { d: string; collected: string; profit: string }[]).filter((row) => row && typeof row.d === "string") : [];
   const data: DashboardData = {
     company: tenant.data?.name ?? "Empresa",
     branch: access.membership.role === "tenant_admin" ? "Todas las sucursales" : branch.data?.name ?? "Todas las sucursales",
@@ -72,6 +76,8 @@ export default async function HomePage() {
     upcoming,
     recent,
     chart,
+    earnings: { invested: String(extras.invested ?? "0"), today, days: earningDays },
+    overdueClients: { total: extraNumber("overdueCustomers"), one: extraNumber("overdueOne"), two: extraNumber("overdueTwo"), threePlus: extraNumber("overdueThreePlus") },
   };
   return <Dashboard data={data} mode="live" />;
 }

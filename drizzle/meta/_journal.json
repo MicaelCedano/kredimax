@@ -701,6 +701,13 @@
       "when": 1796769600000,
       "tag": "0103_mobile_push_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796856000000,
+      "tag": "0104_dashboard_earnings",
+      "breakpoints": true
     }
   ]
 }
