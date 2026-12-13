@@ -33,7 +33,8 @@ export async function notifyNewApplication(applicationId: string, tenantId: stri
     const { data: members } = await admin.from("tenant_memberships").select("user_id,role,branch_id")
       .eq("tenant_id", tenantId).eq("status", "active").in("role", roleKeys);
     const userIds = (members ?? [])
-      .filter((member) => member.role === "tenant_admin" || !member.branch_id || member.branch_id === application.branch_id)
+      // Misma visibilidad que la RLS (can_read_application_creator): solo el admin ve todo; los demás, lo que ellos crearon.
+      .filter((member) => member.role === "tenant_admin" || (member.user_id === application.created_by && (!member.branch_id || member.branch_id === application.branch_id)))
       .map((member) => member.user_id);
     if (userIds.length === 0) return;
 
