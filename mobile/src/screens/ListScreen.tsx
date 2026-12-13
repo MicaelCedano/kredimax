@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ApiError, fetchApplications, type ApplicationSummary } from "../api";
 import { dateTime, frequencyLabel, money } from "../format";
+import { markSeen } from "../background";
 import { colors } from "../theme";
 import { Notice, Pill } from "../ui";
 
@@ -18,7 +19,7 @@ export function ListScreen({ name, pushState, onOpen, onLogout }: { name: string
     if (loading.current) return;
     loading.current = true;
     if (manual) setRefreshing(true);
-    try { cache = await fetchApplications(); setItems(cache); setError(null); }
+    try { cache = await fetchApplications(); setItems(cache); markSeen(cache).catch(() => undefined); setError(null); }
     catch (e) { setError(e instanceof ApiError ? e.message : "No se pudieron cargar las solicitudes."); }
     finally { loading.current = false; setRefreshing(false); }
   }, []);

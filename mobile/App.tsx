@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, BackHandler, View } from "react-native";
 import * as Notifications from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
 import { bootstrap, configureApi, logout } from "./src/api";
+import { resetSeen, stopBackgroundChecks } from "./src/background";
 import { applicationIdFrom, enablePush } from "./src/push";
 import { DetailScreen } from "./src/screens/DetailScreen";
 import { clearListCache, ListScreen } from "./src/screens/ListScreen";
@@ -46,7 +47,7 @@ export default function App() {
   const signOut = useCallback(() => {
     Alert.alert("Cerrar sesión", "¿Quieres salir de Kredimax en este teléfono?", [
       { text: "Cancelar", style: "cancel" },
-      { text: "Salir", style: "destructive", onPress: async () => { await logout(pushToken.current); clearListCache(); setSession(null); setOpenId(null); } },
+      { text: "Salir", style: "destructive", onPress: async () => { await logout(pushToken.current); await stopBackgroundChecks(); await resetSeen(); clearListCache(); setSession(null); setOpenId(null); } },
     ]);
   }, []);
 
