@@ -65,7 +65,8 @@ export default async function HomePage() {
     month: new Intl.DateTimeFormat("es-DO", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month}-01T12:00:00Z`)),
     amount: Number(row.amount) / 1_000_000,
   }));
-  const extras = (extrasResult.error || !extrasResult.data || typeof extrasResult.data !== "object" ? {} : extrasResult.data) as Record<string, unknown>;
+  const extrasOk = !extrasResult.error && Boolean(extrasResult.data) && typeof extrasResult.data === "object";
+  const extras = (extrasOk ? extrasResult.data : {}) as Record<string, unknown>;
   const extraNumber = (key: string) => Number(extras[key] ?? 0) || 0;
   const earningDays = Array.isArray(extras.earnings) ? (extras.earnings as { d: string; collected: string; profit: string }[]).filter((row) => row && typeof row.d === "string") : [];
   const earningHours = Array.isArray(extras.hours) ? (extras.hours as { h: number; profit: string }[]).filter((row) => row && typeof row.h === "number") : [];
@@ -77,8 +78,8 @@ export default async function HomePage() {
     upcoming,
     recent,
     chart,
-    earnings: { invested: String(extras.invested ?? "0"), today, hourNow: Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Santo_Domingo", hour: "2-digit", hourCycle: "h23" }).format(new Date())), hours: earningHours, days: earningDays },
-    overdueClients: { total: extraNumber("overdueCustomers"), one: extraNumber("overdueOne"), two: extraNumber("overdueTwo"), threePlus: extraNumber("overdueThreePlus") },
+    earnings: !extrasOk ? null : { invested: String(extras.invested ?? "0"), today, hourNow: Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Santo_Domingo", hour: "2-digit", hourCycle: "h23" }).format(new Date())), hours: earningHours, days: earningDays },
+    overdueClients: !extrasOk ? null : { total: extraNumber("overdueCustomers"), one: extraNumber("overdueOne"), two: extraNumber("overdueTwo"), threePlus: extraNumber("overdueThreePlus") },
   };
   return <Dashboard data={data} mode="live" />;
 }
