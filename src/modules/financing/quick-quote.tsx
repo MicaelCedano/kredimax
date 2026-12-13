@@ -48,6 +48,7 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
       <select id="quick-down" value={down} onChange={(event) => setDown(event.target.value)} className="km-input mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm">
         {options.map((option) => <option key={option} value={option}>{Number(option)}%</option>)}
       </select>
+      {first ? <p className="mt-3 rounded-lg border border-accent-line bg-accent-soft px-3 py-2.5 text-sm text-accent">Debe pagar de inicial: <b className="tabular-nums">{formatDop(first.downPayment)}</b></p> : null}
       <p className={`${label} mt-4`}>Frecuencia de pago</p>
       <div className="mt-1.5 flex gap-2">
         <button type="button" aria-pressed={frequency === "fortnightly"} onClick={() => setFrequency("fortnightly")} className={chip(frequency === "fortnightly")}>Quincenal</button>
@@ -57,7 +58,7 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
       <p id="quick-error" role="alert" className="mt-3 text-sm text-danger">{rows.error}</p>
     </section>
     <section className="km-panel overflow-hidden">
-      <PanelHeading title="Lo que pagaría el cliente" description={first ? `Inicial de ${formatDop(first.downPayment)} (${Number(down)}%). Cuotas ${cadence}.` : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator}/>
+      <PanelHeading title="Lo que pagaría el cliente" description={first ? `Debe pagar de inicial ${formatDop(first.downPayment)} (${Number(down)}%). Cuotas ${cadence}.` : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator}/>
       {rows.items.length ? <div className="overflow-x-auto"><table className="km-table min-w-[420px]">
         <thead><tr><th>Plazo</th><th>Cuota {frequency === "fortnightly" ? "quincenal" : "mensual"}</th><th>Total a pagar</th></tr></thead>
         <tbody>{rows.items.map(({ months, quote, groups }) => <tr key={months}>
