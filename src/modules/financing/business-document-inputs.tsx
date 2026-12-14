@@ -33,7 +33,7 @@ export function BusinessDocumentInputs({ driveReady, fieldErrors }: { driveReady
     if (file.size === 0 || (file.type ? !documentTypes.includes(file.type) : !/\.(pdf|jpe?g|png|webp)$/i.test(file.name))) {
       error = "Selecciona un archivo PDF, JPG, PNG o WebP.";
     } else if (Object.values(selection).reduce((total, selected) => total + (selected?.size ?? 0), 0) > businessDocumentsMaxBytes) {
-      error = "Los tres archivos juntos deben pesar 4 MB o menos.";
+      error = "El archivo debe pesar 4 MB o menos.";
     }
     setErrors({ ...errors, [field]: error });
     if (error) input.value = "";
@@ -43,7 +43,7 @@ export function BusinessDocumentInputs({ driveReady, fieldErrors }: { driveReady
   return (
     <fieldset ref={fieldset} className="min-w-0 space-y-3 rounded-lg border border-line bg-subtle p-4 sm:col-span-2" aria-describedby="business-documents-instructions">
       <legend className="px-1 text-sm font-bold text-ink">Documentos para negocio propio</legend>
-      <p id="business-documents-instructions" className="text-xs text-muted">Los tres documentos son obligatorios. Adjunta un PDF o una imagen JPG, PNG o WebP por requisito, con un máximo de 4 MB en total.</p>
+      <p id="business-documents-instructions" className="text-xs text-muted">El estado de cuenta bancario de los últimos 6 meses es obligatorio. Adjunta un PDF o una imagen JPG, PNG o WebP, con un máximo de 4 MB.</p>
       {!driveReady && <p role="status" className="rounded-lg border border-warning-line bg-warning-soft p-2 text-xs text-warning">{businessDocumentsUnavailableMessage}</p>}
       {businessDocumentRequirements.map(({ field, label }) => {
         const error = errors[field] ?? fieldErrors[field];
