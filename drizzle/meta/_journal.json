@@ -729,6 +729,13 @@
       "when": 1797115200000,
       "tag": "0107_customer_levels",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797201600000,
+      "tag": "0108_zero_initial_activation_replay",
+      "breakpoints": true
     }
   ]
 }
