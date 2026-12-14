@@ -3,8 +3,9 @@ import { downloadBusinessApplicationDocument, uploadBusinessApplicationDocuments
 import { businessDocumentRequirements } from "@/modules/financing/application-income";
 
 const context = { tenantId: "tenant-test", submissionKey: "submission-test", actorId: "actor-test" };
-const ids = ["financial-file", "utility-file", "registry-file"];
-const documents = businessDocumentRequirements.map(({ field, label }) => ({
+// The Drive batch logic is generic: use two files so partial-failure cleanup is still covered.
+const ids = ["financial-file", "extra-file"];
+const documents = [...businessDocumentRequirements, { field: "extraTestDocument" as never, label: "Documento adicional de prueba" }].map(({ field, label }) => ({
   field, label, bytes: Buffer.from("%PDF-1.4\nTest document"), mimeType: "application/pdf" as const,
 }));
 
@@ -45,13 +46,13 @@ describe("Application document storage in Drive", () => {
     vi.unstubAllGlobals();
   });
 
-  it("stores all three files under the private folder and keeps the references retained by the application", async () => {
+  it("stores all files under the private folder and keeps the references retained by the application", async () => {
     const { uploads, deletions } = mockDrive();
     const batch = await uploadBusinessApplicationDocuments(documents, context);
     expect(batch.documents.map(({ driveFileId }) => driveFileId)).toEqual(ids);
-    expect(uploads).toHaveLength(3);
+    expect(uploads).toHaveLength(ids.length);
     expect(uploads.every((upload) => upload.includes('"parents":["private-folder"]') && upload.includes("%PDF-1.4"))).toBe(true);
-    await batch.discardUnlinked([ids[0], ids[2]]);
+    await batch.discardUnlinked([ids[0]]);
     expect(deletions).toEqual([ids[1]]);
   });
 
