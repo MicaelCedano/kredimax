@@ -9,7 +9,7 @@ export default function PrivacyPage() {
       <p>Este aviso explica cómo KrediMax utiliza los archivos y el permiso de la cuenta que el administrador conecta para guardar los adjuntos de las solicitudes.</p>
       <section>
         <h2>Datos y finalidad</h2>
-        <p>Cuando el personal envía una solicitud de negocio propio, KrediMax utiliza el estado financiero, el comprobante de servicio público y el certificado del Registro Mercantil para vincularlos al expediente y permitir su revisión.</p>
+        <p>Cuando el personal envía una solicitud de negocio propio, KrediMax utiliza el estado de cuenta bancario, el comprobante de servicio público y el certificado del Registro Mercantil para vincularlos al expediente y permitir su revisión.</p>
       </section>
       <section>
         <h2>Almacenamiento y acceso</h2>

@@ -4,7 +4,7 @@ export const applicationIncomeSources = [
 ] as const;
 
 export const businessDocumentRequirements = [
-  { field: "businessFinancialStatement", label: "Estado financiero de los últimos 6 meses" },
+  { field: "businessFinancialStatement", label: "Estado de cuenta bancario de los últimos 6 meses" },
   { field: "businessUtilityBill", label: "Comprobante de un servicio público a nombre del solicitante" },
   { field: "businessRegistryCertificate", label: "Certificado del Registro Mercantil" },
 ] as const;
