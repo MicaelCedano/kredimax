@@ -1,0 +1,61 @@
+import { getMobileAccess, mobileAccessError, mobileJson } from "@/lib/mobile/access.server";
+import { isoDateInTimeZone } from "@/lib/business-date";
+
+export const runtime = "nodejs";
+
+type Summary = Record<string, unknown> & {
+  upcoming?: { customer: string; device: string; dueDate: string; amount: string | number }[];
+  recent?: { title: string; detail: string; date: string; amount: string | number | null }[];
+};
+type Extras = {
+  invested?: string;
+  earnings?: { d: string; profit: string }[];
+  overdueCustomers?: number; overdueOne?: number; overdueTwo?: number; overdueThreePlus?: number;
+};
+const DAYS = 7;
+
+function addDays(iso: string, delta: number) {
+  const date = new Date(`${iso}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Inicio de la app: las mismas funciones SQL que el inicio web (tenant_dashboard_summary y tenant_dashboard_extras). */
+export async function GET(request: Request) {
+  const access = await getMobileAccess(request, "reports.read");
+  if (!access.ok) return mobileAccessError(access.reason);
+  const tenantId = access.membership.tenant_id;
+  const today = isoDateInTimeZone(new Date());
+  const [summaryResult, extrasResult] = await Promise.all([
+    access.supabase.rpc("tenant_dashboard_summary", { p_tenant_id: tenantId, p_from_date: addDays(today, -30), p_to_date: today }),
+    access.supabase.rpc("tenant_dashboard_extras", { p_tenant_id: tenantId }),
+  ]);
+  if (summaryResult.error || !summaryResult.data || typeof summaryResult.data !== "object" || extrasResult.error || !extrasResult.data || typeof extrasResult.data !== "object") {
+    return mobileJson({ error: "No se pudo cargar el resumen." }, 503);
+  }
+  const summary = summaryResult.data as Summary;
+  const extras = extrasResult.data as Extras;
+  const num = (value: unknown) => Number(value ?? 0) || 0;
+  const byDay = new Map((extras.earnings ?? []).map((row) => [row.d, num(row.profit)]));
+  const days = Array.from({ length: DAYS }, (_, index) => {
+    const d = addDays(today, index - (DAYS - 1));
+    return { d, profit: byDay.get(d) ?? 0 };
+  });
+  return mobileJson({
+    invested: num(extras.invested),
+    todayProfit: days[days.length - 1].profit,
+    periodProfit: Math.round(days.reduce((sum, day) => sum + day.profit, 0) * 100) / 100,
+    days,
+    activeBalance: num(summary.activeBalance),
+    received: num(summary.allTimePaymentsReceived),
+    overdueBalance: num(summary.overdueBalance),
+    collectionRate: num(summary.collectionRate),
+    customers: num(summary.customers),
+    activeLoans: num(summary.activeLoans),
+    overdueInstallments: num(summary.overdueInstallments),
+    overdueClients: { total: num(extras.overdueCustomers), one: num(extras.overdueOne), two: num(extras.overdueTwo), threePlus: num(extras.overdueThreePlus) },
+    upcoming: (summary.upcoming ?? []).slice(0, 15).map((row) => ({ customer: row.customer, device: row.device, dueDate: row.dueDate, amount: num(row.amount) })),
+    recent: (summary.recent ?? []).slice(0, 10).map((row) => ({ title: row.title, detail: row.detail, date: row.date, amount: row.amount === null ? null : num(row.amount) })),
+    updatedAt: new Date().toISOString(),
+  });
+}

@@ -112,3 +112,14 @@ export const fetchEarnings = () => authed<Earnings>("/api/movil/ganancias");
 export function documentImageSource(applicationId: string, docId: string) {
   return { uri: `${serverUrl}/api/movil/solicitudes/${applicationId}/documentos/${docId}`, headers: { Authorization: `Bearer ${session?.accessToken ?? ""}`, "X-Kredimax-Tenant": session?.tenantId ?? "" } };
 }
+
+export type Summary = {
+  invested: number; todayProfit: number; periodProfit: number; days: { d: string; profit: number }[];
+  activeBalance: number; received: number; overdueBalance: number; collectionRate: number;
+  customers: number; activeLoans: number; overdueInstallments: number;
+  overdueClients: { total: number; one: number; two: number; threePlus: number };
+  upcoming: { customer: string; device: string; dueDate: string; amount: number }[];
+  recent: { title: string; detail: string; date: string; amount: number | null }[];
+  updatedAt: string;
+};
+export const fetchSummary = () => authed<Summary>("/api/movil/resumen");
