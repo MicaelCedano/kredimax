@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { MoneyInput } from "@/components/forms/money-input";
 import { PanelHeading } from "@/components/ui/panel-heading";
 import { Calculator } from "lucide-react";
+import { PrintButton } from "@/components/print-button";
 import { calculateFinancingQuote, downPaymentOptions, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
 import { groupInstallments } from "@/modules/financing/installment-groups";
 import { firstPaymentDate } from "@/modules/financing/schedule-dates";
@@ -55,8 +56,8 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
   const label = "text-xs font-semibold text-secondary";
   const chip = (active: boolean) => `inline-flex min-h-10 items-center rounded-lg border px-4 text-sm font-semibold ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface text-secondary hover:border-accent-line"}`;
 
-  return <div className="grid gap-5 lg:grid-cols-[minmax(0,360px)_1fr]">
-    <section className="km-panel h-fit p-5">
+  return <div className="grid gap-5 lg:grid-cols-[minmax(0,360px)_1fr] print:block">
+    <section className="km-panel h-fit p-5 print:hidden">
       <label className={label} htmlFor="quick-price">Precio del equipo</label>
       <div className="mt-1.5"><MoneyInput id="quick-price" autoFocus autoComplete="off" spellCheck={false} maxLength={18} value={price} onChange={(event) => setPrice(formatInputElement(event.currentTarget, formatMoneyInput))} placeholder="0.00" aria-describedby="quick-error"/></div>
       <label className={`${label} mt-4 block`} htmlFor="quick-down">Inicial</label>
@@ -78,6 +79,10 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
       <p id="quick-error" role="alert" className="mt-3 text-sm text-danger">{rows.error}</p>
     </section>
     <section className="km-panel overflow-hidden">
+      {first && <div className="hidden px-5 pb-2 pt-4 text-sm print:block">
+        <p className="text-lg font-bold">Kredimax · Cotización de financiamiento</p>
+        <p className="mt-1">Fecha: {today} · Precio del equipo: <b>{formatDop(first.salePrice)}</b> · Inicial: <b>{formatDop(first.downPayment)}</b> ({Number(first.downPaymentPercent)}%) · Pagos {cadence}</p>
+      </div>}
       <PanelHeading title="Lo que pagaría el cliente" description={first ? `Debe pagar de inicial ${formatDop(first.downPayment)} (${Number(first.downPaymentPercent)}%). Cuotas ${cadence}.` : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator}/>
       {rows.items.length ? <div className="overflow-x-auto"><table className="km-table min-w-[420px]">
         <thead><tr><th>Plazo</th><th>Cuota {frequency === "fortnightly" ? "quincenal" : "mensual"}</th><th>Total a pagar</th>{incomeCents > 0n && <th>¿Califica?</th>}</tr></thead>
@@ -88,7 +93,9 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
           {incomeCents > 0n && (() => { const ok = groups.every((group) => fits(group.amount)); return <td className={`font-semibold ${ok ? "text-positive" : "text-danger"}`}>{ok ? "Sí, la cuota cabe" : "No, supera el límite"}</td>; })()}
         </tr>)}</tbody>
       </table></div> : <p className="p-5 text-sm text-muted">Sin cotización todavía.</p>}
-      {canCreate && <div className="border-t border-line p-4"><Link href="/solicitudes/nueva" className="text-sm font-semibold text-accent">Si le conviene, crear la solicitud →</Link></div>}
+      {first && <p className="hidden px-5 py-3 text-xs text-muted print:block">Cotización de referencia, sujeta a aprobación del crédito. Incluye interés y gastos legales según la configuración vigente.</p>}
+      {rows.items.length ? <div className="border-t border-line p-4 print:hidden"><PrintButton label="Imprimir cotización"/></div> : null}
+      {canCreate && <div className="border-t border-line p-4 print:hidden"><Link href="/solicitudes/nueva" className="text-sm font-semibold text-accent">Si le conviene, crear la solicitud →</Link></div>}
     </section>
   </div>;
 }
