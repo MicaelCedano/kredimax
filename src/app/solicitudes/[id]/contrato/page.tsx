@@ -24,7 +24,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const unit = quote.frequency === "fortnightly" ? "quincenales" : quote.frequency === "monthly" ? "mensuales" : "";
   const dueText = quote.frequency === "fortnightly"
     ? `cada 15 días, desde el ${dmy(quote.firstInstallmentDate)} hasta el ${dmy(quote.finalDueDate)}`
-    : quote.firstInstallmentDate ? `día ${Number(quote.firstInstallmentDate.slice(8, 10))} de cada mes, hasta el ${dmy(quote.finalDueDate)}` : "[____]";
+    : quote.firstInstallmentDate ? `día ${Number(quote.firstInstallmentDate.slice(8, 10))} de cada mes${Number(quote.firstInstallmentDate.slice(8, 10)) > 28 ? " (en los meses más cortos, el último día del mes)" : ""}, hasta el ${dmy(quote.finalDueDate)}` : "[____]";
   const installmentText = (() => {
     try {
       const groups = new Map<string, number>();
