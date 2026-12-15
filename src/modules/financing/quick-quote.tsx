@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { MoneyInput } from "@/components/forms/money-input";
 import { PanelHeading } from "@/components/ui/panel-heading";
 import { Calculator } from "lucide-react";
-import { calculateFinancingQuote, downPaymentOptions, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
+import { calculateFinancingQuote, downPaymentOptions, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
 import { groupInstallments } from "@/modules/financing/installment-groups";
 import { firstPaymentDate } from "@/modules/financing/schedule-dates";
 import { formatInputElement, formatMoneyInput, normalizeMoneyInput } from "@/modules/financing/input-format";
@@ -17,13 +17,21 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
   const [frequency, setFrequency] = useState<"monthly" | "fortnightly">("fortnightly");
   const options = useMemo(() => downPaymentOptions(settings.downPaymentPercent), [settings.downPaymentPercent]);
   const [down, setDown] = useState(() => resolveDownPaymentPercent("30.00", settings.downPaymentPercent));
+  const [amountInput, setAmountInput] = useState("");
   const rows = useMemo(() => {
     if (!price) return { items: [], error: "" };
     try {
       const amount = normalizeMoneyInput(price);
+      const customDown = normalizeMoneyInput(amountInput);
+      if (customDown) {
+        const priceCents = parseMoneyToCents(amount); const downCents = parseMoneyToCents(customDown);
+        const cfg = BigInt(Math.round(Number(settings.downPaymentPercent) * 100));
+        const minCents = (priceCents * (cfg > 0n && cfg < 3000n ? cfg : 3000n) + 5000n) / 10000n;
+        if (downCents < minCents) throw new Error(`El inicial mínimo es ${formatDop((Number(minCents) / 100).toFixed(2))}.`);
+      }
       const items = settings.allowedTerms.map((months) => {
         const quote = calculateFinancingQuote({
-          salePrice: amount, deviceCost: amount, downPaymentPercent: down,
+          salePrice: amount, deviceCost: amount, downPaymentPercent: down, downPaymentAmount: customDown || undefined,
           annualRatePercent: settings.annualRatePercent, legalExpenses: settings.legalExpenses,
           termMonths: months, frequency, firstInstallmentDate: firstPaymentDate(today, frequency), today,
           recoveryTargetPercent: settings.recoveryTargetPercent, recoveryEnabled: settings.recoveryEnabled,
@@ -34,7 +42,7 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
     } catch (error) {
       return { items: [], error: error instanceof Error ? error.message : "No se pudo calcular la cotización." };
     }
-  }, [price, down, frequency, settings, today]);
+  }, [price, down, amountInput, frequency, settings, today]);
   const first = rows.items[0]?.quote;
   const cadence = frequency === "fortnightly" ? "quincenales" : "mensuales";
   const label = "text-xs font-semibold text-secondary";
@@ -45,9 +53,11 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
       <label className={label} htmlFor="quick-price">Precio del equipo</label>
       <div className="mt-1.5"><MoneyInput id="quick-price" autoFocus autoComplete="off" spellCheck={false} maxLength={18} value={price} onChange={(event) => setPrice(formatInputElement(event.currentTarget, formatMoneyInput))} placeholder="0.00" aria-describedby="quick-error"/></div>
       <label className={`${label} mt-4 block`} htmlFor="quick-down">Inicial</label>
-      <select id="quick-down" value={down} onChange={(event) => setDown(event.target.value)} className="km-input mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm">
+      <select id="quick-down" value={down} onChange={(event) => { setAmountInput(""); setDown(event.target.value); }} className="km-input mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm">
         {options.map((option) => <option key={option} value={option}>{Number(option)}%</option>)}
       </select>
+      <label className={`${label} mt-4 block`} htmlFor="quick-down-amount">O inicial en pesos (opcional)</label>
+      <div className="mt-1.5"><MoneyInput id="quick-down-amount" autoComplete="off" spellCheck={false} maxLength={18} value={amountInput} onChange={(event) => setAmountInput(formatInputElement(event.currentTarget, formatMoneyInput))} placeholder="Ej. 30,000.00"/></div>
       {first ? <p className="mt-3 rounded-lg border border-accent-line bg-accent-soft px-3 py-2.5 text-sm text-accent">Debe pagar de inicial: <b className="tabular-nums">{formatDop(first.downPayment)}</b></p> : null}
       <p className={`${label} mt-4`}>Frecuencia de pago</p>
       <div className="mt-1.5 flex gap-2">
@@ -58,7 +68,7 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
       <p id="quick-error" role="alert" className="mt-3 text-sm text-danger">{rows.error}</p>
     </section>
     <section className="km-panel overflow-hidden">
-      <PanelHeading title="Lo que pagaría el cliente" description={first ? `Debe pagar de inicial ${formatDop(first.downPayment)} (${Number(down)}%). Cuotas ${cadence}.` : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator}/>
+      <PanelHeading title="Lo que pagaría el cliente" description={first ? `Debe pagar de inicial ${formatDop(first.downPayment)} (${Number(first.downPaymentPercent)}%). Cuotas ${cadence}.` : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator}/>
       {rows.items.length ? <div className="overflow-x-auto"><table className="km-table min-w-[420px]">
         <thead><tr><th>Plazo</th><th>Cuota {frequency === "fortnightly" ? "quincenal" : "mensual"}</th><th>Total a pagar</th></tr></thead>
         <tbody>{rows.items.map(({ months, quote, groups }) => <tr key={months}>

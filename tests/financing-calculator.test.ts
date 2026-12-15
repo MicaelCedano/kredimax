@@ -164,4 +164,12 @@ describe("financing quote calculator", () => {
     expect(() => calculateFinancingQuote({ ...defaults, today: "2026-11-21" })).toThrow("fecha válida");
     expect(calculateFinancingQuote({ ...defaults, today: "2026-11-20" }).firstInstallmentDate).toBe("2026-11-20");
   });
+
+  it("accepts the down payment as an exact peso amount", () => {
+    const quote = calculateFinancingQuote({ ...defaults, salePrice: "45000.00", deviceCost: "45000.00", downPaymentAmount: "30000.00", termMonths: 6 });
+    expect(quote.downPayment).toBe("30000.00");
+    expect(quote.principal).toBe("15000.00");
+    expect(quote.downPaymentPercent).toBe("66.667");
+    expect(() => calculateFinancingQuote({ ...defaults, downPaymentAmount: "10000.00" })).toThrow("menor que el precio");
+  });
 });

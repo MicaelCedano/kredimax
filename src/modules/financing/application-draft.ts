@@ -41,6 +41,7 @@ export type ApplicationDraft = {
   imei: string;
   salePrice: string;
   downPaymentPercent: string;
+  downPaymentAmount?: string;
   termMonths: number;
   frequency: "monthly" | "fortnightly";
   fields: Record<string, string>;
@@ -68,7 +69,7 @@ export function parseDraft(raw: string | null, now = Date.now()): ApplicationDra
       customerId: customer ? customer.id : "", customer, branchId: str(data.branchId), incomeSource: str(data.incomeSource),
       customerIdentityNumber: str(data.customerIdentityNumber), customerQuery: str(data.customerQuery), employer: str(data.employer),
       monthlyIncome: str(data.monthlyIncome), referenceRelationship: str(data.referenceRelationship), category: str(data.category), modelChoice: str(data.modelChoice), storageGb: str(data.storageGb),
-      brand: str(data.brand), model: str(data.model), imei: str(data.imei), salePrice: str(data.salePrice), downPaymentPercent: str(data.downPaymentPercent),
+      brand: str(data.brand), model: str(data.model), imei: str(data.imei), salePrice: str(data.salePrice), downPaymentPercent: str(data.downPaymentPercent), downPaymentAmount: str(data.downPaymentAmount),
       termMonths: Number.isFinite(term) ? term : 0, frequency: data.frequency === "fortnightly" ? "fortnightly" : "monthly", fields,
     };
   } catch { return null; }

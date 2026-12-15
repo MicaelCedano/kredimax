@@ -26,7 +26,7 @@ import { missingHandoverFields } from "@/modules/financing/handover-requirements
 import { customerDocumentErrorMessages, readCustomerDocumentFile, storeCustomerDocument } from "@/lib/customer-documents.server";
 import { DOCUMENT_CONSENT_VERSION } from "@/modules/financing/customer-documents";
 import { loadCustomerTerms } from "@/modules/levels/data.server";
-import { isCreditBlocked, resolveLevelDownPayment } from "@/modules/levels/terms";
+import { effectiveMinDownPercent, isCreditBlocked, resolveLevelDownPayment } from "@/modules/levels/terms";
 
 const uuidSchema = z.string().uuid();
 const incomeSourceSchema = z.enum(applicationIncomeSources.map(({ value }) => value));
@@ -54,6 +54,7 @@ const applicationSchema = z.object({
   condition: z.enum(["new", "used"]),
   salePrice: z.string().transform(normalizeMoneyInput),
   downPaymentPercent: z.string(),
+  downPaymentAmount: z.string().transform((v) => { try { return v.trim() ? normalizeMoneyInput(v) : ""; } catch { return "invalid"; } }),
   termMonths: z.coerce.number().int(),
   frequency: z.enum(["monthly", "fortnightly"]),
   firstInstallmentDate: z.string(),
@@ -308,7 +309,7 @@ export async function createCreditApplication(_previousState: CreditApplicationA
 
   const parsed = applicationSchema.safeParse(Object.fromEntries([
     "submissionKey", "customerMode", "customerId", "customerFullName", "customerIdentityNumber", "customerPhone", "customerAddress", "branchId", "brand", "model", "category", "storageGb", "imei", "condition",
-    "salePrice", "downPaymentPercent", "termMonths", "frequency", "firstInstallmentDate", "employer", "monthlyIncome", "averageBankBalance",
+    "salePrice", "downPaymentPercent", "downPaymentAmount", "termMonths", "frequency", "firstInstallmentDate", "employer", "monthlyIncome", "averageBankBalance",
     "referenceName", "referencePhone", "referenceRelationship", "referenceIdentityNumber", "referenceConsent", "documentConsent",
   ].map((key) => [key, value(formData, key)])));
   if (!parsed.success) return { state: "invalid-form", fieldErrors: applicationIssueFields(parsed.error.issues) };
@@ -387,6 +388,26 @@ export async function createCreditApplication(_previousState: CreditApplicationA
     catch { return { state: "invalid-form", fieldErrors: { downPaymentPercent: "Selecciona un porcentaje de inicial disponible." } }; }
   }
 
+  // Inicial escrito como monto en pesos: debe ser al menos el mínimo (del nivel o 30%/configurado) y menor que el precio.
+  const downPaymentAmount = parsed.data.downPaymentAmount;
+  if (downPaymentAmount) {
+    const amountError = (message: string) => ({ state: "invalid-form" as const, fieldErrors: { downPaymentPercent: message } });
+    let amountCents: bigint; let priceCents: bigint;
+    try { amountCents = parseMoneyToCents(downPaymentAmount); priceCents = parseMoneyToCents(parsed.data.salePrice); }
+    catch { return amountError("Escribe un monto de inicial válido, con hasta dos decimales."); }
+    if (amountCents >= priceCents) return amountError("El inicial debe ser menor que el precio del equipo.");
+    let minCents: bigint;
+    if (programTerms) {
+      try { minCents = effectiveMinDownPercent({ salePrice: parsed.data.salePrice, levelPercent: programTerms.minDownPaymentPercent, availableCredit: programTerms.availableCredit }).amountCents; }
+      catch { return amountError("No se pudo validar el inicial mínimo del nivel."); }
+    } else {
+      const configuredBps = BigInt(Math.round(Number(settings.downPaymentPercent) * 100));
+      const minBps = configuredBps > 0n && configuredBps < 3000n ? configuredBps : 3000n;
+      minCents = (priceCents * minBps + 5000n) / 10000n;
+    }
+    if (amountCents < minCents) return amountError(`El inicial mínimo para esta venta es RD$${(Number(minCents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`);
+  }
+
   const hasReference = Boolean(parsed.data.referenceName || parsed.data.referencePhone || parsed.data.referenceRelationship || parsed.data.referenceIdentityNumber);
   if (hasReference && parsed.data.referenceConsent !== "on") return { state: "reference-consent-required", fieldErrors: { referenceConsent: "Confirma la autorización para registrar esta referencia." } };
   if (hasReference && (!parsed.data.referenceName || !parsed.data.referencePhone)) return { state: "invalid-reference", fieldErrors: { referenceName: "Completa nombre y teléfono de la referencia, o deja ambos vacíos." } };
@@ -413,6 +434,7 @@ export async function createCreditApplication(_previousState: CreditApplicationA
       salePrice: parsed.data.salePrice,
       deviceCost: parsed.data.salePrice,
       downPaymentPercent,
+      downPaymentAmount: downPaymentAmount || undefined,
       annualRatePercent: settings.annualRatePercent,
       legalExpenses: settings.legalExpenses,
       termMonths: parsed.data.termMonths,

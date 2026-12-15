@@ -16,7 +16,7 @@ export function FinancingPeriodSelector({ allowedTerms, termMonths, frequency, o
     if (!quote) return { months, groups: null };
     try {
       const preview = months === quote.termMonths ? quote : calculateFinancingQuote({
-        salePrice: quote.salePrice, deviceCost: quote.deviceCost, downPaymentPercent: quote.downPaymentPercent,
+        salePrice: quote.salePrice, deviceCost: quote.deviceCost, downPaymentPercent: quote.downPaymentPercent, downPaymentAmount: quote.downPayment,
         annualRatePercent: quote.annualRatePercent, legalExpenses: quote.legalExpenses, termMonths: months,
         frequency: quote.frequency, firstInstallmentDate: quote.firstInstallmentDate, today,
         recoveryTargetPercent, recoveryEnabled: quote.recoveryEnabled,
