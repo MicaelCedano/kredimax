@@ -113,7 +113,9 @@ export function documentImageSource(applicationId: string, docId: string) {
   return { uri: `${serverUrl}/api/movil/solicitudes/${applicationId}/documentos/${docId}`, headers: { Authorization: `Bearer ${session?.accessToken ?? ""}`, "X-Kredimax-Tenant": session?.tenantId ?? "" } };
 }
 
+export type EarningsSeries = { today: string; hourNow: number; hours: { h: number; profit: number }[]; days: { d: string; profit: number }[] };
 export type Summary = {
+  earnings: EarningsSeries;
   invested: number; todayProfit: number; periodProfit: number; days: { d: string; profit: number }[];
   activeBalance: number; received: number; overdueBalance: number; collectionRate: number;
   customers: number; activeLoans: number; overdueInstallments: number;
