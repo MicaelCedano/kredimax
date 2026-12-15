@@ -10,6 +10,7 @@ import { groupInstallments } from "@/modules/financing/installment-groups";
 import { firstPaymentDate } from "@/modules/financing/schedule-dates";
 import { formatInputElement, formatMoneyInput, normalizeMoneyInput } from "@/modules/financing/input-format";
 import { formatDop } from "@/lib/format-money";
+import { INCOME_CAPACITY_PERCENT } from "@/modules/credit-evaluation/engine";
 
 /** Cotización rápida: no pide datos del cliente y no guarda nada. */
 export function QuickQuote({ settings, today, canCreate }: { settings: FinancingSettings; today: string; canCreate: boolean }) {
@@ -18,6 +19,12 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
   const options = useMemo(() => downPaymentOptions(settings.downPaymentPercent), [settings.downPaymentPercent]);
   const [down, setDown] = useState(() => resolveDownPaymentPercent("30.00", settings.downPaymentPercent));
   const [amountInput, setAmountInput] = useState("");
+  const [incomeInput, setIncomeInput] = useState("");
+  // Regla del 30%: la cuota mensual no pasa del 30% de lo que cobra; la quincenal es la mitad.
+  const incomeCents = (() => { try { return incomeInput ? parseMoneyToCents(normalizeMoneyInput(incomeInput)) : 0n; } catch { return 0n; } })();
+  const monthlyCapCents = (incomeCents * INCOME_CAPACITY_PERCENT) / 100n;
+  const installmentCapCents = frequency === "fortnightly" ? monthlyCapCents / 2n : monthlyCapCents;
+  const fits = (amount: string) => { try { return parseMoneyToCents(amount) <= installmentCapCents; } catch { return false; } };
   const rows = useMemo(() => {
     if (!price) return { items: [], error: "" };
     try {
@@ -59,6 +66,9 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
       <label className={`${label} mt-4 block`} htmlFor="quick-down-amount">O inicial en pesos (opcional)</label>
       <div className="mt-1.5"><MoneyInput id="quick-down-amount" autoComplete="off" spellCheck={false} maxLength={18} value={amountInput} onChange={(event) => setAmountInput(formatInputElement(event.currentTarget, formatMoneyInput))} placeholder="Ej. 30,000.00"/></div>
       {first ? <p className="mt-3 rounded-lg border border-accent-line bg-accent-soft px-3 py-2.5 text-sm text-accent">Debe pagar de inicial: <b className="tabular-nums">{formatDop(first.downPayment)}</b></p> : null}
+      <label className={`${label} mt-4 block`} htmlFor="quick-income">¿Cuánto cobra al mes? (opcional)</label>
+      <div className="mt-1.5"><MoneyInput id="quick-income" autoComplete="off" spellCheck={false} maxLength={18} value={incomeInput} onChange={(event) => setIncomeInput(formatInputElement(event.currentTarget, formatMoneyInput))} placeholder="Sueldo o balance promedio" className="km-input w-full rounded-lg border border-line px-3 py-2.5 text-sm"/></div>
+      {incomeCents > 0n ? <p className="mt-2 rounded-lg border border-line bg-subtle px-3 py-2 text-xs text-secondary">Cuota máxima que puede financiar ({Number(INCOME_CAPACITY_PERCENT)}% de lo que cobra): <b className="tabular-nums">{formatDop((Number(installmentCapCents) / 100).toFixed(2))}</b> {frequency === "fortnightly" ? "quincenal" : "mensual"}.</p> : null}
       <p className={`${label} mt-4`}>Frecuencia de pago</p>
       <div className="mt-1.5 flex gap-2">
         <button type="button" aria-pressed={frequency === "fortnightly"} onClick={() => setFrequency("fortnightly")} className={chip(frequency === "fortnightly")}>Quincenal</button>
@@ -70,11 +80,12 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
     <section className="km-panel overflow-hidden">
       <PanelHeading title="Lo que pagaría el cliente" description={first ? `Debe pagar de inicial ${formatDop(first.downPayment)} (${Number(first.downPaymentPercent)}%). Cuotas ${cadence}.` : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator}/>
       {rows.items.length ? <div className="overflow-x-auto"><table className="km-table min-w-[420px]">
-        <thead><tr><th>Plazo</th><th>Cuota {frequency === "fortnightly" ? "quincenal" : "mensual"}</th><th>Total a pagar</th></tr></thead>
+        <thead><tr><th>Plazo</th><th>Cuota {frequency === "fortnightly" ? "quincenal" : "mensual"}</th><th>Total a pagar</th>{incomeCents > 0n && <th>¿Califica?</th>}</tr></thead>
         <tbody>{rows.items.map(({ months, quote, groups }) => <tr key={months}>
           <td className="font-semibold">{months} meses</td>
           <td>{groups.map((group) => <div key={group.first} className="tabular-nums"><b>{formatDop(group.amount)}</b>{groups.length > 1 && <span className="ml-2 text-xs text-muted">{group.first === group.last ? `cuota ${group.first}` : `cuotas ${group.first}–${group.last}`}</span>}</div>)}</td>
           <td className="tabular-nums">{formatDop(quote.totalCustomerPays)}</td>
+          {incomeCents > 0n && (() => { const ok = groups.every((group) => fits(group.amount)); return <td className={`font-semibold ${ok ? "text-positive" : "text-danger"}`}>{ok ? "Sí, la cuota cabe" : "No, supera el límite"}</td>; })()}
         </tr>)}</tbody>
       </table></div> : <p className="p-5 text-sm text-muted">Sin cotización todavía.</p>}
       {canCreate && <div className="border-t border-line p-4"><Link href="/solicitudes/nueva" className="text-sm font-semibold text-accent">Si le conviene, crear la solicitud →</Link></div>}
