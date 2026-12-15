@@ -22,16 +22,28 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const money = (value?: string | null) => { if (value == null) return BLANK; try { return formatDop(value); } catch { return BLANK; } };
   const charges = (() => { try { return quote.legalExpenses == null && quote.proposedAdjustment == null ? null : formatDop(centsToDecimal(decimalToCents(quote.legalExpenses ?? "0") + decimalToCents(quote.proposedAdjustment ?? "0"))); } catch { return null; } })();
   const unit = quote.frequency === "fortnightly" ? "quincenales" : quote.frequency === "monthly" ? "mensuales" : "";
-  const dueDays = [...new Set((quote.schedule ?? []).map((row) => Number(row.dueDate.slice(8, 10))).filter(Boolean))].sort((a, b) => a - b).join(" y ");
-  const installment = quote.fixedInstallment ?? quote.schedule?.[0]?.amount;
+  const dueText = quote.frequency === "fortnightly"
+    ? `cada 15 días, desde el ${dmy(quote.firstInstallmentDate)} hasta el ${dmy(quote.finalDueDate)}`
+    : quote.firstInstallmentDate ? `día ${Number(quote.firstInstallmentDate.slice(8, 10))} de cada mes, hasta el ${dmy(quote.finalDueDate)}` : "[____]";
+  const installmentText = (() => {
+    try {
+      const groups = new Map<string, number>();
+      for (const row of quote.schedule ?? []) { const key = formatDop(row.amount); groups.set(key, (groups.get(key) ?? 0) + 1); }
+      if (groups.size === 0) return money(quote.fixedInstallment);
+      if (groups.size === 1) return [...groups.keys()][0];
+      return [...groups].map(([amount, count]) => `${count} de ${amount}`).join(" y ");
+    } catch { return money(quote.fixedInstallment); }
+  })();
+  const termChoices = [6, 12, 18, 24];
+  if (quote.termMonths != null && !termChoices.includes(quote.termMonths)) termChoices.push(quote.termMonths);
   const rows: [string, React.ReactNode][] = [
     ["Precio de contado, impuestos incluidos", money(loan.sale_price)], ["Inicial", money(loan.down_payment)], ["Capital financiado", money(loan.principal)],
     ["Tasa de interés anual fija", quote.annualRatePercent != null ? `${quote.annualRatePercent} %` : "[____] %"],
     ["Cargos administrativos y gastos cierre", charges ?? BLANK], ["Monto total a pagar", money(quote.totalCustomerPays)],
     ["Número y periodicidad de cuotas", `${quote.installmentCount ?? "[________]"} cuotas ${unit || "[________]"}`],
-    ["Plazo Financiamiento", <span key="t">{[6, 12, 18, 24].map((m) => <span key={m} className="mr-4 whitespace-nowrap">[{quote.termMonths === m ? "X" : "__"}] {m} meses</span>)}</span>],
-    ["Monto de cada cuota", money(installment)], ["Fecha de la primera cuota", dmy(quote.firstInstallmentDate)],
-    ["Día de vencimiento", dueDays || "[____]"], ["Cargo por mora", "Sin cargo por mora"],
+    ["Plazo Financiamiento", <span key="t">{termChoices.map((m) => <span key={m} className="mr-4 whitespace-nowrap">[{quote.termMonths === m ? "X" : "__"}] {m} meses</span>)}</span>],
+    ["Monto de cada cuota", installmentText], ["Fecha de la primera cuota", dmy(quote.firstInstallmentDate)],
+    ["Día de vencimiento", dueText], ["Cargo por mora", "Sin cargo por mora"],
   ];
   const lines = (items: [string, string][]) => items.map(([label, value]) => <p key={label} className="mt-1"><b>{label}:</b> {value}</p>);
   return <main id="main-content" className="mx-auto max-w-4xl px-4 py-6 sm:p-8">
