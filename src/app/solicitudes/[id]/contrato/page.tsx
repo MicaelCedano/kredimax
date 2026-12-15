@@ -34,16 +34,14 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       return [...groups].map(([amount, count]) => `${count} de ${amount}`).join(" y ");
     } catch { return money(quote.fixedInstallment); }
   })();
-  const termChoices = [6, 12, 18, 24];
-  if (quote.termMonths != null && !termChoices.includes(quote.termMonths)) termChoices.push(quote.termMonths);
   const rows: [string, React.ReactNode][] = [
     ["Precio de contado, impuestos incluidos", money(loan.sale_price)], ["Inicial", money(loan.down_payment)], ["Capital financiado", money(loan.principal)],
     ["Tasa de interés anual fija", quote.annualRatePercent != null ? `${quote.annualRatePercent} %` : "[____] %"],
     ["Cargos administrativos y gastos cierre", charges ?? BLANK], ["Monto total a pagar", money(quote.totalCustomerPays)],
     ["Número y periodicidad de cuotas", `${quote.installmentCount ?? "[________]"} cuotas ${unit || "[________]"}`],
-    ["Plazo Financiamiento", <span key="t">{termChoices.map((m) => <span key={m} className="mr-4 whitespace-nowrap">[{quote.termMonths === m ? "X" : "__"}] {m} meses</span>)}</span>],
+    ["Plazo del financiamiento", quote.termMonths != null ? `${quote.termMonths} meses` : "[____] meses"],
     ["Monto de cada cuota", installmentText], ["Fecha de la primera cuota", dmy(quote.firstInstallmentDate)],
-    ["Día de vencimiento", dueText], ["Cargo por mora", "Sin cargo por mora"],
+    ["Día de vencimiento", dueText],
   ];
   const lines = (items: [string, string][]) => items.map(([label, value]) => <p key={label} className="mt-1"><b>{label}:</b> {value}</p>);
   return <main id="main-content" className="mx-auto max-w-4xl px-4 py-6 sm:p-8">
@@ -54,7 +52,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       <h2 className="mt-6 text-center font-bold">DATOS DEL CLIENTE:</h2>
       {lines([["Nombres y apellidos", field(customer.full_name)], ["Cédula/Pasaporte", field(customer.identity_number)], ["Teléfono", field(customer.phone)], ["Correo electrónico", BLANK], ["Dirección", field(customer.address)], ["Sector / Ciudad o municipio", BLANK], ["Referencia que le quede cerca", field(customer.home_location)]])}
       <h2 className="mt-6 text-center font-bold">DIRECCIÓN DE FACTURACIÓN:</h2>
-      {lines([["Dirección", BLANK], ["Sector / Ciudad", BLANK], ["Referencia que le quede cerca", BLANK]])}
+      {lines([["Dirección", "Calle Duarte, esquina Dr. Teófilo Ferry #54"], ["Sector / Ciudad", "La Romana"], ["Referencia que le quede cerca", BLANK]])}
       <h2 className="mt-6 text-center font-bold">DATOS DEL EQUIPO:</h2>
       <p className="mt-1"><b>Marca:</b> {field(quote.device?.brand)} <b>Modelo:</b> {field(quote.device?.model)} <b>Color:</b> {BLANK}</p>
       <p className="mt-1"><b>IMEI/Serie:</b> {field(quote.device?.imei || quote.device?.serialNumber)} <b>Estado:</b> {quote.device?.condition === "new" ? "Nuevo" : quote.device?.condition === "used" ? "Usado certificado" : "[Nuevo / Usado certificado]"}</p>
