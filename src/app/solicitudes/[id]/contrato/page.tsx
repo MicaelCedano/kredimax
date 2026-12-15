@@ -23,7 +23,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
     ["Tasa anual simple", quote.annualRatePercent != null ? `${quote.annualRatePercent}%` : "[POR COMPLETAR]"], ["Interés del plazo", money(quote.baseInterest)],
     ["Gastos legales", money(quote.legalExpenses)], ["Ajuste contractual", money(quote.proposedAdjustment)], ["Total a pagar, incluido el inicial", money(quote.totalCustomerPays)],
     ["Cantidad y frecuencia de cuotas", `${quote.installmentCount ?? "[POR COMPLETAR]"} · ${frequency}`], ["Plazo", quote.termMonths != null ? `${quote.termMonths} meses` : "[POR COMPLETAR]"],
-    ["Primera cuota", field(quote.firstInstallmentDate)], ["Última cuota", field(quote.finalDueDate)], ["Cargo por mora", "[POR COMPLETAR]"],
+    ["Primera cuota", field(quote.firstInstallmentDate)], ["Última cuota", field(quote.finalDueDate)], ["Cargo por mora", "Sin cargo por mora"],
   ];
   return <main id="main-content" className="mx-auto max-w-4xl px-4 py-6 sm:p-8">
     <div className="mb-6 flex flex-wrap gap-3 print:hidden"><Link href={`/solicitudes/${id}/entrega`} className="km-secondary">Volver a preparar entrega</Link><PrintButton/></div>
