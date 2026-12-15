@@ -24,6 +24,7 @@ import {
 import { formatDop } from "@/lib/format-money";
 import { PRODUCT_CATEGORIES, identifierValidationMessage, isPhoneCategory, STORAGE_CHOICES, storageLabel, type ProductModelOption } from "@/modules/catalog/categories";
 import { applicationFields } from "@/modules/financing/application-errors";
+import { capacityBasisForApplicant } from "@/modules/credit-evaluation/application-evaluation";
 import { applicationIncomeSources, businessDocumentRequirements, businessDocumentsUnavailableMessage } from "@/modules/financing/application-income";
 import { DOCUMENT_CONSENT_TEXT } from "@/modules/financing/customer-documents";
 import { BusinessDocumentInputs } from "@/modules/financing/business-document-inputs";
@@ -142,6 +143,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
   const [customerId, setCustomerId] = useState(draft?.customerId ?? "");
   const [employerInput, setEmployerInput] = useState(draft?.employer ?? "");
   const [monthlyIncomeInput, setMonthlyIncomeInput] = useState(draft?.monthlyIncome ?? "");
+  const [averageBalanceInput, setAverageBalanceInput] = useState("");
   const [referenceRelationship, setReferenceRelationship] = useState(draft?.referenceRelationship ?? "");
   const [brand, setBrand] = useState(draft?.brand ?? "");
   const [category, setCategory] = useState<string>(draft?.category || "phone");
@@ -300,7 +302,13 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
 
   // Active internal credit evaluation for selected existing customer or live new customer input
   const activeCreditSummary = useMemo((): CustomerCreditSummaryForApplication | null => {
-    if (customerMode === "existing" && selectedCustomer?.credit_evaluation && !monthlyIncomeInput.trim()) {
+    // Regla del 30%: sueldo (empleado) o balance promedio del estado de cuenta (negocio propio).
+    const capacityBasisMonthly = capacityBasisForApplicant({
+      incomeSource: businessOwner ? "business_owner" : "employee",
+      averageBankBalance: normalizeMoneyInput(averageBalanceInput) || null,
+      monthlyIncome: normalizeMoneyInput(monthlyIncomeInput) || selectedCustomer?.monthly_income || null,
+    });
+    if (!capacityBasisMonthly && customerMode === "existing" && selectedCustomer?.credit_evaluation && !monthlyIncomeInput.trim()) {
       return selectedCustomer.credit_evaluation;
     }
     const policy = resolveCreditPolicy(null, settings);
@@ -309,11 +317,12 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
         identityNumber: customerMode === "existing" ? selectedCustomer?.identity_number : customerIdentityNumber,
         employer: employerInput || selectedCustomer?.employer || null,
         declaredMonthlyIncome: normalizeMoneyInput(monthlyIncomeInput) || selectedCustomer?.monthly_income || null,
+        capacityBasisMonthly,
       },
       EMPTY_PAYMENT_HISTORY,
       policy,
     );
-    if (customerMode === "existing" && selectedCustomer?.credit_evaluation && selectedCustomer.credit_evaluation.status === "complete") {
+    if (!capacityBasisMonthly && customerMode === "existing" && selectedCustomer?.credit_evaluation && selectedCustomer.credit_evaluation.status === "complete") {
       return selectedCustomer.credit_evaluation;
     }
     return {
@@ -329,7 +338,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
       recommendedTermMonths: liveEval.recommendedTermMonths,
       evaluatedAt: null,
     };
-  }, [customerMode, selectedCustomer, customerIdentityNumber, employerInput, monthlyIncomeInput, settings]);
+  }, [customerMode, selectedCustomer, customerIdentityNumber, employerInput, monthlyIncomeInput, averageBalanceInput, businessOwner, settings]);
 
   const capacityComparison = useMemo(() => {
     if (!activeCreditSummary || !quote) return null;
@@ -577,6 +586,14 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
           <Field label="Dirección del trabajo" error={serverFieldErrors.workAddress}><input name="workAddress" maxLength={500} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" placeholder="Calle, número, sector · opcional"/></Field>
           <Field label="Ubicación de la casa"><input name="homeLocation" maxLength={500} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal" placeholder="Enlace de Google Maps o referencia · opcional"/></Field>
           {businessOwner && (
+            <div className="sm:col-span-2">
+              <Field label="Balance promedio del estado de cuenta (últimos 6 meses, RD$) *" error={serverFieldErrors.averageBankBalance}>
+                <MoneyInput name="averageBankBalance" required inputMode="decimal" maxLength={18} placeholder="0.00" value={averageBalanceInput} onChange={(event) => setAverageBalanceInput(formatInputElement(event.currentTarget, formatMoneyInput))} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/>
+              </Field>
+              <p className="mt-1 text-[11px] text-muted">Se financia como máximo el 30% de este balance (cuota mensual); la cuota quincenal es la mitad.</p>
+            </div>
+          )}
+          {businessOwner && (
             <BusinessDocumentInputs driveReady={applicationDriveReady} fieldErrors={serverFieldErrors}/>
           )}
           <Field label="Parentesco de referencia"><select name="referenceRelationship" value={referenceRelationship} onChange={(event) => setReferenceRelationship(event.target.value)} className="km-input mt-1.5 w-full rounded-lg border border-field-border bg-surface px-3 py-2.5 text-sm font-normal"><option value="">Selecciona un parentesco</option>{REFERENCE_RELATIONSHIPS.map((relationship) => <option key={relationship} value={relationship}>{relationship}</option>)}</select></Field>
@@ -614,11 +631,11 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
             {activeCreditSummary.status === "complete" ? (
               <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-accent-line pt-3 sm:grid-cols-3 lg:grid-cols-5">
                 <div>
-                  <dt className="text-muted">Capacidad mensual</dt>
+                  <dt className="text-muted">Capacidad mensual (30%)</dt>
                   <dd className="km-amount mt-0.5 font-bold text-ink">{currency(activeCreditSummary.monthlyPaymentCapacity)}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted">Capacidad quincenal</dt>
+                  <dt className="text-muted">Capacidad quincenal (30%)</dt>
                   <dd className="km-amount mt-0.5 font-bold text-ink">{currency(Math.round((Number(activeCreditSummary.monthlyPaymentCapacity) / 2) * 100) / 100)}</dd>
                 </div>
                 <div>

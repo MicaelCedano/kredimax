@@ -11,6 +11,7 @@ export const applicationFields: Record<string, { label: string; step: number }> 
   incomeSource: { label: "Fuente de ingresos", step: 0 },
   ...Object.fromEntries(businessDocumentRequirements.map(({ field, label }) => [field, { label, step: 0 }])),
   monthlyIncome: { label: "Ingreso mensual", step: 0 },
+  averageBankBalance: { label: "Balance promedio del estado de cuenta", step: 0 },
   referenceIdentityNumber: { label: "Cédula de referencia", step: 0 },
   referenceName: { label: "Referencia personal", step: 0 },
   referenceRelationship: { label: "Parentesco de referencia", step: 0 },

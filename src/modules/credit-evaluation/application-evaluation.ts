@@ -10,9 +10,14 @@ export type EvaluationCustomerRow = {
 };
 
 export type EvaluationQuote = {
-  applicant?: { monthlyIncome?: string | null; employer?: string | null; reference?: { name: string; phone: string } | null };
+  applicant?: { monthlyIncome?: string | null; incomeSource?: string | null; averageBankBalance?: string | null; employer?: string | null; reference?: { name: string; phone: string } | null };
   salePrice?: string; fixedInstallment?: string; frequency?: string;
 };
+
+/** Base de la regla del 30%: balance promedio (negocio propio) o sueldo mensual (empleado). */
+export function capacityBasisForApplicant(input: { incomeSource?: string | null; averageBankBalance?: string | null; monthlyIncome?: string | number | null }) {
+  return input.incomeSource === "business_owner" ? input.averageBankBalance || null : input.monthlyIncome ?? null;
+}
 
 /** Misma evaluación que muestra la ficha web de la solicitud; la usa también la API de la app móvil. */
 export function evaluateApplicationCustomer(
@@ -49,6 +54,11 @@ export function evaluateApplicationCustomer(
       identityVerificationStatus: c.identity_verification_status,
       employmentVerificationStatus: c.employment_verification_status,
       financialDataConsent: c.financial_data_consent,
+      capacityBasisMonthly: capacityBasisForApplicant({
+        incomeSource: quote.applicant?.incomeSource,
+        averageBankBalance: quote.applicant?.averageBankBalance,
+        monthlyIncome: c.verified_monthly_income || c.monthly_income || quote.applicant?.monthlyIncome,
+      }),
     } as Parameters<typeof evaluateCustomerCredit>[0],
     history,
     policy,
