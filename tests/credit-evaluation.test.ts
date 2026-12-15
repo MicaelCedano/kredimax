@@ -273,3 +273,11 @@ describe("regla del 30% del ingreso", () => {
     expect(result.monthlyPaymentCapacity).toBe("30000.00");
   });
 });
+
+describe("regla del 30% sin sueldo", () => {
+  it("negocio propio con solo balance promedio obtiene capacidad", () => {
+    const result = evaluateCustomerCredit({ identityNumber: "00112345678", employer: "Negocio", capacityBasisMonthly: "80000.00" }, EMPTY_PAYMENT_HISTORY, DEFAULT_CREDIT_POLICY_SETTINGS);
+    expect(result.status).toBe("complete");
+    expect(result.monthlyPaymentCapacity).toBe("24000.00");
+  });
+});

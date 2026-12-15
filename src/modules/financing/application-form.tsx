@@ -308,6 +308,9 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
       averageBankBalance: normalizeMoneyInput(averageBalanceInput) || null,
       monthlyIncome: normalizeMoneyInput(monthlyIncomeInput) || selectedCustomer?.monthly_income || null,
     });
+    // Cliente existente con capacidad 0 (mora o riesgo alto): se respeta su evaluación real, que sí conoce su historial.
+    const storedBlocksFinancing = customerMode === "existing" && selectedCustomer?.credit_evaluation?.status === "complete" && Number(selectedCustomer.credit_evaluation.monthlyPaymentCapacity) <= 0;
+    if (storedBlocksFinancing && selectedCustomer?.credit_evaluation) return selectedCustomer.credit_evaluation;
     if (!capacityBasisMonthly && customerMode === "existing" && selectedCustomer?.credit_evaluation && !monthlyIncomeInput.trim()) {
       return selectedCustomer.credit_evaluation;
     }

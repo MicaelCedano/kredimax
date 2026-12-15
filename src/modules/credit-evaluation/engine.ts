@@ -312,7 +312,10 @@ export function evaluateCustomerCredit(
   history: InternalPaymentHistoryInput = EMPTY_PAYMENT_HISTORY,
   policy: CreditPolicySettings = DEFAULT_CREDIT_POLICY_SETTINGS,
 ): CreditEvaluationResult {
-  const declaredIncomeCents = safeMoneyToCents(customer.declaredMonthlyIncome);
+  const capacityBasisInputCents = safeMoneyToCents(customer.capacityBasisMonthly);
+  const declaredIncomeInputCents = safeMoneyToCents(customer.declaredMonthlyIncome);
+  // Negocio propio sin sueldo registrado: el balance promedio hace de ingreso base.
+  const declaredIncomeCents = declaredIncomeInputCents <= 0n && safeMoneyToCents(customer.verifiedMonthlyIncome) <= 0n ? capacityBasisInputCents : declaredIncomeInputCents;
   const verifiedIncomeCents = safeMoneyToCents(customer.verifiedMonthlyIncome);
   const otherVerifiableCents = safeMoneyToCents(customer.otherVerifiableIncome);
   const essentialExpensesCents = safeMoneyToCents(customer.essentialMonthlyExpenses);
