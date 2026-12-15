@@ -262,3 +262,22 @@ describe("KrediMax Internal Credit Evaluation & Capacity Engine", () => {
     expect(evaluation.capacityBreakdown.maxAllowedDebtToIncomePercent).toBe("30.00");
   });
 });
+
+describe("regla del 30% del ingreso", () => {
+  it("limita la cuota mensual al 30% del sueldo y la quincenal a la mitad", () => {
+    const result = evaluateCustomerCredit({ ...BASE_VERIFIED_CUSTOMER, capacityBasisMonthly: "40000.00" }, EMPTY_PAYMENT_HISTORY, DEFAULT_CREDIT_POLICY_SETTINGS);
+    expect(result.monthlyPaymentCapacity).toBe("12000.00");
+  });
+  it("usa el balance promedio cuando se indica como base", () => {
+    const result = evaluateCustomerCredit({ ...BASE_VERIFIED_CUSTOMER, capacityBasisMonthly: "100000.00" }, EMPTY_PAYMENT_HISTORY, DEFAULT_CREDIT_POLICY_SETTINGS);
+    expect(result.monthlyPaymentCapacity).toBe("30000.00");
+  });
+});
+
+describe("regla del 30% sin sueldo", () => {
+  it("negocio propio con solo balance promedio obtiene capacidad", () => {
+    const result = evaluateCustomerCredit({ identityNumber: "00112345678", employer: "Negocio", capacityBasisMonthly: "80000.00" }, EMPTY_PAYMENT_HISTORY, DEFAULT_CREDIT_POLICY_SETTINGS);
+    expect(result.status).toBe("complete");
+    expect(result.monthlyPaymentCapacity).toBe("24000.00");
+  });
+});

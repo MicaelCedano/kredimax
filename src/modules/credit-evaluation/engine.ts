@@ -93,7 +93,12 @@ export type CustomerFinancialInput = {
   identityVerificationStatus?: string | null;
   employmentVerificationStatus?: string | null;
   financialDataConsent?: boolean | null;
+  /** Base mensual para la regla del 30%: sueldo (empleado) o balance promedio del estado de cuenta de 6 meses (negocio propio). */
+  capacityBasisMonthly?: string | number | null;
 };
+
+/** La cuota mensual financiable no supera este porcentaje de la base de ingresos. */
+export const INCOME_CAPACITY_PERCENT = 30n;
 
 export type InternalPaymentHistoryInput = {
   activeLoansCount: number;
@@ -307,7 +312,10 @@ export function evaluateCustomerCredit(
   history: InternalPaymentHistoryInput = EMPTY_PAYMENT_HISTORY,
   policy: CreditPolicySettings = DEFAULT_CREDIT_POLICY_SETTINGS,
 ): CreditEvaluationResult {
-  const declaredIncomeCents = safeMoneyToCents(customer.declaredMonthlyIncome);
+  const capacityBasisInputCents = safeMoneyToCents(customer.capacityBasisMonthly);
+  const declaredIncomeInputCents = safeMoneyToCents(customer.declaredMonthlyIncome);
+  // Negocio propio sin sueldo registrado: el balance promedio hace de ingreso base.
+  const declaredIncomeCents = declaredIncomeInputCents <= 0n && safeMoneyToCents(customer.verifiedMonthlyIncome) <= 0n ? capacityBasisInputCents : declaredIncomeInputCents;
   const verifiedIncomeCents = safeMoneyToCents(customer.verifiedMonthlyIncome);
   const otherVerifiableCents = safeMoneyToCents(customer.otherVerifiableIncome);
   const essentialExpensesCents = safeMoneyToCents(customer.essentialMonthlyExpenses);
@@ -665,14 +673,22 @@ export function evaluateCustomerCredit(
     ? (netDisposableAfterLivingAndDebtCents * 85n) / 100n
     : 0n;
 
-  const unadjustedMonthlyCapacityCents = dtiLimitedCapacityCents < cashflowLimitedCapacityCents
-    ? dtiLimitedCapacityCents
-    : cashflowLimitedCapacityCents;
+  // Regla de la casa: si hay base de ingresos (sueldo o balance promedio), la cuota máxima es el 30% de esa base.
+  const capacityBasisCents = safeMoneyToCents(customer.capacityBasisMonthly);
+  const useIncomeRule = capacityBasisCents > 0n;
+  const incomeRuleCapacityCents = (capacityBasisCents * INCOME_CAPACITY_PERCENT) / 100n;
+  const unadjustedMonthlyCapacityCents = useIncomeRule
+    ? incomeRuleCapacityCents
+    : dtiLimitedCapacityCents < cashflowLimitedCapacityCents
+      ? dtiLimitedCapacityCents
+      : cashflowLimitedCapacityCents;
 
   // 3. Risk multiplier according to internal risk classification and arrears
   let riskMultiplierPercent = 100;
   if (history.overdueInstallmentsCount > 0) {
     riskMultiplierPercent = 0;
+  } else if (useIncomeRule) {
+    riskMultiplierPercent = 100;
   } else if (riskLevel === "low") {
     riskMultiplierPercent = 100;
   } else if (riskLevel === "moderate_low") {
@@ -759,8 +775,9 @@ export function evaluateCustomerCredit(
   const formulaSteps = [
     `1. Ingreso mensual computable (Y): RD$${centsToDecimal(effectiveIncomeCents)} (${incomeBasisNote})`,
     `2. Gastos esenciales + vivienda (G): RD$${centsToDecimal(prudentEssentialOutflowCents)} · Obligaciones mensuales vigentes (D): RD$${centsToDecimal(totalDebtObligationsCents)}`,
+    ...(useIncomeRule ? [`3. Regla del ${INCOME_CAPACITY_PERCENT}%: cuota mensual máxima = ${INCOME_CAPACITY_PERCENT}% de RD$${centsToDecimal(capacityBasisCents)} (sueldo mensual o balance promedio del estado de cuenta de 6 meses) = RD$${centsToDecimal(incomeRuleCapacityCents)}/mes · cuota quincenal máxima: RD$${centsToDecimal(incomeRuleCapacityCents / 2n)}`] : []),
     `3. Tope por endeudamiento (${policy.maxDebtToIncomePercent}% de Y − D): RD$${centsToDecimal(dtiLimitedCapacityCents)} · Tope por flujo neto (85% de [Y − G − D]): RD$${centsToDecimal(cashflowLimitedCapacityCents)}`,
-    `4. Cuota máxima orientativa (C_máx = mín(tope DTI, tope flujo) × ${riskMultiplierPercent}% ajuste de riesgo): RD$${centsToDecimal(prudentMonthlyCapacityCents)}/mes`,
+    `4. Cuota máxima orientativa (C_máx = ${useIncomeRule ? `${INCOME_CAPACITY_PERCENT}% de la base de ingresos` : "mín(tope DTI, tope flujo)"} × ${riskMultiplierPercent}% ajuste de riesgo): RD$${centsToDecimal(prudentMonthlyCapacityCents)}/mes`,
     `5. Capital máximo financiable en interés simple (P_máx = [C_máx × ${termMonths} − RD$${centsToDecimal(legalExpensesCents)}] ÷ [1 + ${Number(policy.annualRatePercent).toFixed(2)}% × ${termMonths}/12]): RD$${centsToDecimal(recommendedMaxPrincipalCents)}`,
     `6. Precio máximo sugerido del equipo (S_máx = P_máx ÷ [1 − ${policy.downPaymentPercent}% inicial]): RD$${centsToDecimal(recommendedMaxSalePriceCents)} (Inicial requerida: RD$${centsToDecimal(recommendedDownPaymentCents)})`,
   ];

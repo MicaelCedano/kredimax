@@ -154,6 +154,7 @@ describe("Application validation before persistence", () => {
     const documents = businessDocumentRequirements.map(({ field }, index) => ({ field, driveFileId: `test-drive-file-${index}` }));
     const discardUnlinked = vi.fn();
     if (incomeSource === "business_owner") {
+      data.set("averageBankBalance", "80,000.00");
       for (const { field } of documents) data.set(field, pdf());
       driveConfigured.mockReturnValue(true);
       uploadDocuments.mockResolvedValue({ documents, discardUnlinked });
@@ -161,6 +162,7 @@ describe("Application validation before persistence", () => {
     await createCreditApplication(null, data);
     const applicant = rpc.mock.lastCall?.[1].p_quote_snapshot.applicant;
     expect(applicant?.incomeSource).toBe(incomeSource);
+    expect(applicant?.averageBankBalance).toBe(incomeSource === "business_owner" ? "80000.00" : undefined);
     expect(applicant?.employer).toBe(incomeSource === "business_owner" ? "Negocio de prueba" : "Empresa de prueba");
     expect(applicant?.businessDocumentFiles).toEqual(incomeSource === "business_owner" ? documents : undefined);
     if (incomeSource === "business_owner") {

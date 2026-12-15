@@ -60,6 +60,7 @@ const applicationSchema = z.object({
   firstInstallmentDate: z.string(),
   employer: z.string().trim().max(160),
   monthlyIncome: z.string().transform(normalizeMoneyInput),
+  averageBankBalance: z.string().transform(normalizeMoneyInput),
   referenceName: z.string().trim().max(160),
   referenceIdentityNumber: z.string().trim().transform(formatIdentityInput).refine(value => !value || /^\d{3}-\d{7}-\d$/.test(value), "Escribe una cédula de referencia de 11 dígitos."),
   referenceRelationship: z.enum(["", ...REFERENCE_RELATIONSHIPS]),
@@ -308,7 +309,7 @@ export async function createCreditApplication(_previousState: CreditApplicationA
 
   const parsed = applicationSchema.safeParse(Object.fromEntries([
     "submissionKey", "customerMode", "customerId", "customerFullName", "customerIdentityNumber", "customerPhone", "customerAddress", "branchId", "brand", "model", "category", "storageGb", "imei", "condition",
-    "salePrice", "downPaymentPercent", "downPaymentAmount", "termMonths", "frequency", "firstInstallmentDate", "employer", "monthlyIncome",
+    "salePrice", "downPaymentPercent", "downPaymentAmount", "termMonths", "frequency", "firstInstallmentDate", "employer", "monthlyIncome", "averageBankBalance",
     "referenceName", "referencePhone", "referenceRelationship", "referenceIdentityNumber", "referenceConsent", "documentConsent",
   ].map((key) => [key, value(formData, key)])));
   if (!parsed.success) return { state: "invalid-form", fieldErrors: applicationIssueFields(parsed.error.issues) };
@@ -417,6 +418,15 @@ export async function createCreditApplication(_previousState: CreditApplicationA
     catch { return { state: "invalid-income", fieldErrors: { monthlyIncome: "Escribe un importe válido no negativo." } }; }
   }
 
+  let averageBankBalance: string | null = null;
+  if (incomeSource?.data === "business_owner") {
+    const balanceError = { state: "invalid-income", fieldErrors: { averageBankBalance: "Escribe el balance promedio del estado de cuenta (mayor que cero)." } } as const;
+    try {
+      averageBankBalance = parsed.data.averageBankBalance.trim();
+      if (!averageBankBalance || parseMoneyToCents(averageBankBalance) <= 0n) return balanceError;
+    } catch { return balanceError; }
+  }
+
   let quote;
   const quoteDate = isoDateInTimeZone(new Date());
   try {
@@ -455,6 +465,7 @@ export async function createCreditApplication(_previousState: CreditApplicationA
       employer: parsed.data.employer || null,
       monthlyIncome: income,
       ...(incomeSource?.data ? { incomeSource: incomeSource.data } : {}),
+      ...(averageBankBalance ? { averageBankBalance } : {}),
       reference: hasReference ? { name: parsed.data.referenceName, phone: parsed.data.referencePhone, identityNumber: parsed.data.referenceIdentityNumber || null, relationship: parsed.data.referenceRelationship || null, consentRecorded: true } : null,
     },
     device: {
