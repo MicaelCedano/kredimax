@@ -8,7 +8,7 @@ module.exports = {
     name: "Kredimax Solicitudes",
     slug: "kredimax-solicitudes",
     version: "1.0.0",
-    orientation: "portrait",
+    orientation: "default",
     icon: "./assets/icon.png",
     android: {
       package: "com.kredimax.solicitudes",

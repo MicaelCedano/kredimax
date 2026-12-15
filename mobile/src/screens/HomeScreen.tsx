@@ -33,7 +33,7 @@ function Chart({ days }: { days: Summary["days"] }) {
   );
 }
 
-export function HomeScreen({ name, onLogout }: { name: string; onLogout: () => void }) {
+export function HomeScreen({ name, onLogout, wide }: { name: string; onLogout: () => void; wide?: boolean }) {
   const [data, setData] = useState<Summary | null>(cache);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -66,7 +66,8 @@ export function HomeScreen({ name, onLogout }: { name: string; onLogout: () => v
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[colors.accent]} />}>
           {error ? <Notice tone="bad" text={error} /> : null}
           {data ? (
-            <>
+            <View style={wide ? { flexDirection: "row", gap: 12, alignItems: "flex-start" } : undefined}>
+              <View style={wide ? { flex: 1 } : undefined}>
               <Card title="Ganancias · últimos 7 días">
                 <View style={s.statsRow}>
                   <Stat label="Hoy" value={money(data.todayProfit)} />
@@ -98,6 +99,8 @@ export function HomeScreen({ name, onLogout }: { name: string; onLogout: () => v
                   </View>
                 ) : <Text style={s.empty}>Nadie está atrasado. 🎉</Text>}
               </Card>
+              </View>
+              <View style={wide ? { flex: 1 } : undefined}>
               <Card title="Próximos cobros · 7 días">
                 {data.upcoming.length ? data.upcoming.map((row, index) => (
                   <View key={`${row.dueDate}-${index}`} style={[s.item, index > 0 && s.itemBorder]}>
@@ -114,7 +117,8 @@ export function HomeScreen({ name, onLogout }: { name: string; onLogout: () => v
                   </View>
                 )) : <Text style={s.empty}>Todavía no hay actividad.</Text>}
               </Card>
-            </>
+              </View>
+            </View>
           ) : null}
         </ScrollView>
       )}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, BackHandler, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Alert, BackHandler, Pressable, Text, View, useWindowDimensions } from "react-native";
 import * as Notifications from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
 import { bootstrap, configureApi, logout } from "./src/api";
@@ -22,6 +22,8 @@ export default function App() {
   const [tab, setTab] = useState<"home" | "requests">("home");
   const [pushState, setPushState] = useState("unavailable");
   const pushToken = useRef<string | null>(null);
+  const { width } = useWindowDimensions();
+  const wide = width >= 600; // plegable abierto, tableta o teléfono en horizontal
   const lastResponse = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
@@ -44,10 +46,10 @@ export default function App() {
   }, [lastResponse, session]);
 
   useEffect(() => {
-    if (!openId) return;
+    if (!openId || wide) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => { setOpenId(null); return true; });
     return () => sub.remove();
-  }, [openId]);
+  }, [openId, wide]);
 
   const signOut = useCallback(() => {
     Alert.alert("Cerrar sesión", "¿Quieres salir de Kredimax en este teléfono?", [
@@ -61,12 +63,23 @@ export default function App() {
     <>
       <StatusBar style="light" />
       {!session ? <LoginScreen initialServer={serverUrl} onLoggedIn={setSession} />
-        : openId ? <DetailScreen key={openId} id={openId} onBack={() => setOpenId(null)} onDone={(message) => { setOpenId(null); Alert.alert("Listo", message); }} />
+        : openId && !wide ? <DetailScreen key={openId} id={openId} onBack={() => setOpenId(null)} onDone={(message) => { setOpenId(null); Alert.alert("Listo", message); }} />
         : (
           <View style={{ flex: 1 }}>
             <UpdateBanner />
             <View style={{ flex: 1 }}>
-              {tab === "home" ? <HomeScreen name={session.name} onLogout={signOut} /> : <ListScreen name={session.name} pushState={pushState} onOpen={setOpenId} onLogout={signOut} />}
+              {tab === "home" ? <HomeScreen name={session.name} onLogout={signOut} wide={wide} /> : wide ? (
+                <View style={{ flex: 1, flexDirection: "row" }}>
+                  <View style={{ flex: 2, borderRightWidth: 1, borderRightColor: colors.line }}>
+                    <ListScreen name={session.name} pushState={pushState} onOpen={setOpenId} onLogout={signOut} selectedId={openId} />
+                  </View>
+                  <View style={{ flex: 3 }}>
+                    {openId
+                      ? <DetailScreen key={openId} id={openId} onBack={() => setOpenId(null)} onDone={(message) => { setOpenId(null); Alert.alert("Listo", message); }} />
+                      : <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.canvas }}><Text style={{ color: colors.muted, fontSize: 16 }}>Elige una solicitud para ver el detalle</Text></View>}
+                  </View>
+                </View>
+              ) : <ListScreen name={session.name} pushState={pushState} onOpen={setOpenId} onLogout={signOut} />}
             </View>
             <View style={{ flexDirection: "row", backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line, paddingBottom: 12 }}>
               {([["home", "Inicio"], ["requests", "Solicitudes"]] as const).map(([key, label]) => (

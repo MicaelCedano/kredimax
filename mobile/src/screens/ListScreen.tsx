@@ -9,7 +9,7 @@ import { Notice, Pill } from "../ui";
 let cache: ApplicationSummary[] | null = null; // se muestra al instante al volver; luego se refresca
 export function clearListCache() { cache = null; }
 
-export function ListScreen({ name, pushState, onOpen, onLogout }: { name: string; pushState: string; onOpen: (id: string) => void; onLogout: () => void }) {
+export function ListScreen({ name, pushState, onOpen, onLogout, selectedId }: { name: string; pushState: string; onOpen: (id: string) => void; onLogout: () => void; selectedId?: string | null }) {
   const [items, setItems] = useState<ApplicationSummary[] | null>(cache);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -52,7 +52,7 @@ export function ListScreen({ name, pushState, onOpen, onLogout }: { name: string
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[colors.accent]} />}
           ListEmptyComponent={error ? undefined : <View style={s.empty}><Text style={s.emptyTitle}>Todo al día</Text><Text style={s.emptyText}>No hay solicitudes esperando decisión.</Text></View>}
           renderItem={({ item }) => (
-            <Pressable onPress={() => onOpen(item.id)} style={({ pressed }) => [s.card, pressed && { opacity: 0.85 }]}>
+            <Pressable onPress={() => onOpen(item.id)} style={({ pressed }) => [s.card, pressed && { opacity: 0.85 }, item.id === selectedId && { borderColor: colors.accent, borderWidth: 2 }]}>
               <View style={s.cardTop}>
                 <Text style={s.name} numberOfLines={1}>{item.customerName}</Text>
                 {item.status === "documents_requested" ? <Pill text="Documentos pedidos" tone="warn" /> : <Pill text="Pendiente" tone="info" />}
