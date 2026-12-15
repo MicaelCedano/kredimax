@@ -205,8 +205,8 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
   // Nunca se baja lo que el cajero eligió de más.
   const downPaymentPercent = programTerms && effectiveMin && !creditBlocked && Number(downPaymentChoice) < Number(effectiveMin) ? effectiveMin : downPaymentChoice;
   // Inicial escrito como monto en pesos (opcional): manda sobre el porcentaje si llega al mínimo.
-  const [downAmountInput, setDownAmountInput] = useState("");
-  const downAmountCheck = (() => {
+  const [downAmountInput, setDownAmountInput] = useState(draft?.downPaymentAmount ?? "");
+  const downAmountCheck = (() => { try {
     let amount = ""; try { amount = normalizeMoneyInput(downAmountInput); } catch { return { value: "", error: "Escribe un monto válido." }; }
     if (!amount) return { value: "", error: "" };
     if (!levelPrice) return { value: "", error: "Escribe primero el precio del equipo." };
@@ -217,7 +217,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
     else { const cfg = BigInt(Math.round(Number(settings.downPaymentPercent) * 100)); min = (price * (cfg > 0n && cfg < 3000n ? cfg : 3000n) + 5000n) / 10000n; }
     if (cents < min) return { value: "", error: `El inicial mínimo es ${currency((Number(min) / 100).toFixed(2))}.` };
     return { value: amount, error: "" };
-  })();
+  } catch { return { value: "", error: "Escribe un monto válido, con hasta dos decimales." }; } })();
   const downPaymentAmount = downAmountCheck.value;
   const termMonths = programTerms && termChoices.length > 0 && !termChoices.includes(termChoice) ? (termChoices.includes(6) ? 6 : termChoices[0]) : termChoice;
 
@@ -243,7 +243,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
         v: DRAFT_VERSION, savedAt: Date.now(), step, customerMode, customerId,
         customer: customerMode === "existing" ? selectedCustomer : null, branchId, incomeSource, customerIdentityNumber, customerQuery,
         employer: employerInput, monthlyIncome: monthlyIncomeInput, referenceRelationship, category, modelChoice, storageGb, brand, model, imei, salePrice,
-        downPaymentPercent, termMonths, frequency, fields,
+        downPaymentPercent, downPaymentAmount: downAmountInput, termMonths, frequency, fields,
       };
     };
   });
@@ -259,7 +259,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
     snapshot.current = latest.current();
     draftTimer.current = window.setTimeout(persistDraft, 700);
   }, [draftScope, persistDraft]);
-  useEffect(() => { scheduleDraftSave(); }, [scheduleDraftSave, step, customerMode, customerId, branchId, incomeSource, customerIdentityNumber, customerQuery, employerInput, monthlyIncomeInput, referenceRelationship, category, modelChoice, storageGb, brand, model, imei, salePrice, downPaymentPercent, termMonths, frequency]);
+  useEffect(() => { scheduleDraftSave(); }, [scheduleDraftSave, step, customerMode, customerId, branchId, incomeSource, customerIdentityNumber, customerQuery, employerInput, monthlyIncomeInput, referenceRelationship, category, modelChoice, storageGb, brand, model, imei, salePrice, downPaymentPercent, downAmountInput, termMonths, frequency]);
   useEffect(() => {
     const flush = () => { if (draftTimer.current) { window.clearTimeout(draftTimer.current); persistDraft(); } };
     const onHide = () => { if (document.visibilityState === "hidden") flush(); };
@@ -498,6 +498,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
       const field = formRef.current?.elements.namedItem("imei");
       if (field instanceof HTMLInputElement) field.setCustomValidity(identifierValidationMessage(category, imei) ?? "");
     }
+    if (step === 2 && downAmountCheck.error) { document.querySelector<HTMLInputElement>('input[aria-label="Inicial en pesos"]')?.focus(); return; }
     const fields = formRef.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[data-application-step="${step}"] input, [data-application-step="${step}"] select, [data-application-step="${step}"] textarea`);
     for (const field of fields ?? []) {
       if (!field.reportValidity()) return;
@@ -515,6 +516,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
     if (identifierValidationMessage(category, imei)) {
       event.preventDefault(); setImeiTouched(true); focusField("imei"); return;
     }
+    if (downAmountCheck.error) { event.preventDefault(); setStep(2); return; }
     submitting.current = true;
     const data = new FormData(event.currentTarget);
     submittedValues.current = Object.fromEntries(Array.from(data.entries(), ([name, field]) => [name, typeof field === "string" ? field : ""]));
