@@ -3,31 +3,17 @@ import { ActivityIndicator, AppState, FlatList, Pressable, RefreshControl, Style
 import { ApiError, fetchApplications, type ApplicationSummary } from "../api";
 import { dateTime, frequencyLabel, money } from "../format";
 import { markSeen } from "../background";
-import { checkForUpdate, downloadAndInstall, type AvailableUpdate } from "../update";
 import { colors } from "../theme";
 import { Notice, Pill } from "../ui";
 
 let cache: ApplicationSummary[] | null = null; // se muestra al instante al volver; luego se refresca
 export function clearListCache() { cache = null; }
 
-export function ListScreen({ name, pushState, onOpen, onLogout }: { name: string; pushState: string; onOpen: (id: string) => void; onLogout: () => void }) {
+export function ListScreen({ name, pushState, onOpen, onLogout, selectedId }: { name: string; pushState: string; onOpen: (id: string) => void; onLogout: () => void; selectedId?: string | null }) {
   const [items, setItems] = useState<ApplicationSummary[] | null>(cache);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const loading = useRef(false);
-  const [update, setUpdate] = useState<AvailableUpdate | null>(null);
-  const [updating, setUpdating] = useState(false);
-  const [updateError, setUpdateError] = useState<string | null>(null);
-
-  useEffect(() => { checkForUpdate().then(setUpdate); }, []);
-
-  async function installUpdate() {
-    if (!update) return;
-    setUpdating(true); setUpdateError(null);
-    try { await downloadAndInstall(update); }
-    catch { setUpdateError("No se pudo descargar la actualización. Revisa tu internet e inténtalo otra vez."); }
-    finally { setUpdating(false); }
-  }
 
   const load = useCallback(async (manual = false) => {
     if (loading.current) return;
@@ -56,15 +42,6 @@ export function ListScreen({ name, pushState, onOpen, onLogout }: { name: string
         </View>
         <Pressable onPress={onLogout} hitSlop={12}><Text style={s.logout}>Salir</Text></Pressable>
       </View>
-      {update ? (
-        <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
-          <Pressable onPress={installUpdate} disabled={updating} style={s.update}>
-            <Text style={s.updateTitle}>{updating ? "Descargando actualización…" : "Hay una versión nueva de la app"}</Text>
-            <Text style={s.updateText}>{updating ? "Cuando termine, Android te pedirá confirmar la instalación." : "Toca aquí para descargarla e instalarla."}</Text>
-          </Pressable>
-          {updateError ? <Notice tone="bad" text={updateError} /> : null}
-        </View>
-      ) : null}
       {pushState === "denied" ? <View style={{ paddingHorizontal: 16, paddingTop: 12 }}><Notice text="Las notificaciones están desactivadas. Actívalas en los ajustes del teléfono para enterarte de las solicitudes nuevas." /></View> : null}
       {error ? <View style={{ paddingHorizontal: 16, paddingTop: 12 }}><Notice tone="bad" text={error} /></View> : null}
       {items === null && !error ? <ActivityIndicator style={{ marginTop: 48 }} color={colors.accent} size="large" /> : (
@@ -75,7 +52,7 @@ export function ListScreen({ name, pushState, onOpen, onLogout }: { name: string
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[colors.accent]} />}
           ListEmptyComponent={error ? undefined : <View style={s.empty}><Text style={s.emptyTitle}>Todo al día</Text><Text style={s.emptyText}>No hay solicitudes esperando decisión.</Text></View>}
           renderItem={({ item }) => (
-            <Pressable onPress={() => onOpen(item.id)} style={({ pressed }) => [s.card, pressed && { opacity: 0.85 }]}>
+            <Pressable onPress={() => onOpen(item.id)} style={({ pressed }) => [s.card, pressed && { opacity: 0.85 }, item.id === selectedId && { borderColor: colors.accent, borderWidth: 2 }]}>
               <View style={s.cardTop}>
                 <Text style={s.name} numberOfLines={1}>{item.customerName}</Text>
                 {item.status === "documents_requested" ? <Pill text="Documentos pedidos" tone="warn" /> : <Pill text="Pendiente" tone="info" />}
