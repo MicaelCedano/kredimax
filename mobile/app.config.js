@@ -5,7 +5,7 @@ const hasGoogleServices = fs.existsSync(`${__dirname}/google-services.json`);
 
 module.exports = {
   expo: {
-    name: "Kredimax Solicitudes",
+    name: "Kredimax",
     slug: "kredimax-solicitudes",
     version: "1.0.0",
     orientation: "default",
@@ -26,7 +26,7 @@ module.exports = {
           label: "Kredimax Ganancias",
           description: "Gráfica de ganancias de los últimos 7 días, hoy y total invertido.",
           minWidth: "250dp", minHeight: "150dp", targetCellWidth: 4, targetCellHeight: 3,
-          resizeMode: "horizontal|vertical", updatePeriodMillis: 1800000,
+          previewImage: "./assets/widget-preview.png", resizeMode: "horizontal|vertical", updatePeriodMillis: 1800000,
         }],
       }],
       ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#006BE0" }],
