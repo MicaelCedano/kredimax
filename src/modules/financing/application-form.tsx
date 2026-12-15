@@ -8,7 +8,7 @@ import { Fragment, useActionState, useCallback, useEffect, useMemo, useRef, useS
 import { useFormStatus } from "react-dom";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ClipboardList, FileClock, Gauge, ShieldAlert, Smartphone, Trash2, UserRound } from "lucide-react";
 import { clearDraft, DRAFT_FIELD_NAMES, DRAFT_VERSION, draftHasContent, saveDraft, type ApplicationDraft } from "@/modules/financing/application-draft";
-import { calculateFinancingQuote, downPaymentOptions, hasAdvisoryRecovery, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
+import { calculateFinancingQuote, downPaymentOptions, hasAdvisoryRecovery, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
 import {
   createCreditApplication,
   lookupCustomerByIdentityNumber,
@@ -204,6 +204,21 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
   // Si lo elegido ya no cumple el nivel (otro cliente, otro precio), se usa el mínimo o un plazo permitido.
   // Nunca se baja lo que el cajero eligió de más.
   const downPaymentPercent = programTerms && effectiveMin && !creditBlocked && Number(downPaymentChoice) < Number(effectiveMin) ? effectiveMin : downPaymentChoice;
+  // Inicial escrito como monto en pesos (opcional): manda sobre el porcentaje si llega al mínimo.
+  const [downAmountInput, setDownAmountInput] = useState("");
+  const downAmountCheck = (() => {
+    let amount = ""; try { amount = normalizeMoneyInput(downAmountInput); } catch { return { value: "", error: "Escribe un monto válido." }; }
+    if (!amount) return { value: "", error: "" };
+    if (!levelPrice) return { value: "", error: "Escribe primero el precio del equipo." };
+    const price = parseMoneyToCents(levelPrice); const cents = parseMoneyToCents(amount);
+    if (cents >= price) return { value: "", error: "El inicial debe ser menor que el precio del equipo." };
+    let min: bigint;
+    if (programTerms) { try { min = effectiveMinDownPercent({ salePrice: levelPrice, levelPercent: programTerms.minDownPaymentPercent, availableCredit: programTerms.availableCredit }).amountCents; } catch { min = 0n; } }
+    else { const cfg = BigInt(Math.round(Number(settings.downPaymentPercent) * 100)); min = (price * (cfg > 0n && cfg < 3000n ? cfg : 3000n) + 5000n) / 10000n; }
+    if (cents < min) return { value: "", error: `El inicial mínimo es ${currency((Number(min) / 100).toFixed(2))}.` };
+    return { value: amount, error: "" };
+  })();
+  const downPaymentAmount = downAmountCheck.value;
   const termMonths = programTerms && termChoices.length > 0 && !termChoices.includes(termChoice) ? (termChoices.includes(6) ? 6 : termChoices[0]) : termChoice;
 
   // --- Borrador automático (un solo borrador por usuario, guardado en este navegador) ---
@@ -283,7 +298,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
     try {
       return { quote: calculateFinancingQuote({
         salePrice: normalizeMoneyInput(salePrice), deviceCost: normalizeMoneyInput(salePrice),
-        downPaymentPercent,
+        downPaymentPercent, downPaymentAmount: downPaymentAmount || undefined,
         annualRatePercent: settings.annualRatePercent,
         legalExpenses: settings.legalExpenses,
         termMonths, frequency, firstInstallmentDate,
@@ -294,7 +309,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
     } catch (error) {
       return { quote: null, error: error instanceof Error ? error.message : "No se pudo calcular la cotización." };
     }
-  }, [salePrice, downPaymentPercent, settings, termMonths, frequency, firstInstallmentDate, today]);
+  }, [salePrice, downPaymentPercent, downPaymentAmount, settings, termMonths, frequency, firstInstallmentDate, today]);
   const quote = quoteResult.quote;
   const serverFieldErrors = actionState?.fieldErrors ?? {};
 
@@ -678,7 +693,12 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
         <PanelHeading title="Condiciones financieras" description="Los valores predeterminados los controla administración." icon={CalendarDays} inset="form"/>
         <div className="grid gap-5 sm:grid-cols-2">
           {programTerms && effectiveMin && <LevelTermsCard terms={programTerms} effectiveMinPercent={effectiveMin} blocked={creditBlocked} loading={levelLoading}/>}
-          <DownPaymentSelector levelOptions={programTerms && !creditBlocked ? downOptions : undefined} value={downPaymentPercent} allowedOptions={downOptions} onChange={setDownPaymentPercent} error={serverFieldErrors.downPaymentPercent}/>
+          <DownPaymentSelector levelOptions={programTerms && !creditBlocked ? downOptions : undefined} value={downPaymentPercent} allowedOptions={downOptions} onChange={(value) => { setDownAmountInput(""); setDownPaymentPercent(value); }} error={serverFieldErrors.downPaymentPercent}/>
+          <Field label="O escribe el inicial en pesos (RD$)" hint="Opcional. Si el cliente quiere dar un monto exacto, escríbelo aquí; debe ser igual o mayor al mínimo. Las cuotas se recalculan con ese monto.">
+            <MoneyInput autoComplete="off" spellCheck={false} maxLength={18} value={downAmountInput} onChange={(event) => setDownAmountInput(formatInputElement(event.currentTarget, formatMoneyInput))} placeholder="Ej. 30,000.00" aria-label="Inicial en pesos"/>
+            {downAmountCheck.error && <p role="alert" className="mt-1 text-xs text-danger">{downAmountCheck.error}</p>}
+          </Field>
+          <input type="hidden" name="downPaymentAmount" value={downPaymentAmount}/>
           <FinancingPeriodSelector allowedTerms={termChoices} termMonths={termMonths} frequency={frequency} onTermChange={setTermMonths} onFrequencyChange={setFrequency} termError={serverFieldErrors.termMonths} frequencyError={serverFieldErrors.frequency} quote={quote} today={today} recoveryTargetPercent={settings.recoveryTargetPercent}/>
           <Field label="Tasa simple anual configurada"><input readOnly value={`${settings.annualRatePercent}%`} className="km-input mt-1.5 w-full rounded-lg border border-line bg-subtle px-3 py-2.5 text-sm font-normal"/></Field>
           <Field label="Interés aplicado al plazo" hint={`${Number(settings.annualRatePercent)}% anual × ${termMonths}/12 meses. Se calcula una sola vez sobre el capital financiado.`}><input readOnly value={`${new Intl.NumberFormat("es-DO", { maximumFractionDigits: 2 }).format(Number(settings.annualRatePercent) * termMonths / 12)}% en ${termMonths} meses`} className="km-input mt-1.5 w-full rounded-lg border border-line bg-subtle px-3 py-2.5 text-sm font-normal"/></Field>
