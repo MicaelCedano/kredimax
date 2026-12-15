@@ -25,7 +25,7 @@ module.exports = {
           name: "Ganancias",
           label: "Kredimax Ganancias",
           description: "Gráfica de ganancias de los últimos 7 días, hoy y total invertido.",
-          minWidth: "250dp", minHeight: "110dp", targetCellWidth: 4, targetCellHeight: 2,
+          minWidth: "250dp", minHeight: "150dp", targetCellWidth: 4, targetCellHeight: 3,
           resizeMode: "horizontal|vertical", updatePeriodMillis: 1800000,
         }],
       }],
