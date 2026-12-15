@@ -11,6 +11,17 @@ export const metadata = { title: "Contrato de financiamiento | KrediMax", robots
 const BLANK = "[__________]";
 const dmy = (iso?: string | null) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : "[____/____/________]"; };
 
+const UNITS = ["", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve", "treinta", "treinta y uno"];
+const TENS = ["", "", "veinte", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
+const lowNumberWords = (n: number) => n <= 31 ? UNITS[n] : `${TENS[Math.floor(n / 10)]}${n % 10 ? ` y ${UNITS[n % 10]}` : ""}`;
+const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+// Fecha de emisión del contrato (hoy, hora de República Dominicana).
+function issueDateText(now = new Date()) {
+  const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santo_Domingo" }).format(now).split("-").map(Number);
+  const yearWords = year >= 2000 && year < 2100 ? `dos mil${year > 2000 ? ` ${lowNumberWords(year - 2000)}` : ""}` : String(year);
+  return `a los ${day} (${lowNumberWords(day)}) días del mes de ${MONTHS[month - 1]} del año ${yearWords} (${year})`;
+}
+
 export default async function ContractPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const access = await getTenantAccess("financing.read");
@@ -62,8 +73,8 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       <h2 className="mt-6 text-center font-bold">CLÁUSULAS:</h2>
       <p className="mt-3">1. Objeto y entrega. 1.1. LA COMPAÑÍA vende y financia a EL CLIENTE el equipo descrito en la sección “DATOS DEL EQUIPO”, para su uso como destinatario final. 1.2. EL CLIENTE declara haber recibido el equipo y sus accesorios en condiciones satisfactorias. 1.3. La entrega no limita los derechos derivados de defectos, vicios y garantía limitada.</p>
       {clauses.map((clause, index) => <p className="mt-3" key={index}>{clause}</p>)}
-      <p className="mt-6">Hecho y firmado, libre, voluntariamente y de buena fe, en tres (3) originales de un mismo tenor y efecto, para cada una de las partes y para el registro correspondiente. En la ciudad, municipio y provincia de La Romana, República Dominicana, a los _____ (__) días del mes de _____________________ del año dos mil veintiséis (2026).</p>
-      <div className="mt-12 grid grid-cols-2 gap-8"><p>__________________________________<br/>POR LA COMPAÑÍA<br/>Nombre: {BLANK}<br/>Calidad: {BLANK}</p><p>__________________________________<br/>EL CLIENTE<br/>Nombre: {field(customer.full_name)}<br/>Cédula/Pasaporte: {field(customer.identity_number)}</p></div>
+      <p className="mt-6">Hecho y firmado, libre, voluntariamente y de buena fe, en tres (3) originales de un mismo tenor y efecto, para cada una de las partes y para el registro correspondiente. En la ciudad, municipio y provincia de La Romana, República Dominicana, {issueDateText()}.</p>
+      <div className="mt-12 grid grid-cols-2 gap-8"><p>__________________________________<br/>POR LA COMPAÑÍA<br/>Nombre: YASSER ZOROB JIMÉNEZ<br/>Calidad: {BLANK}</p><p>__________________________________<br/>EL CLIENTE<br/>Nombre: {field(customer.full_name)}<br/>Cédula/Pasaporte: {field(customer.identity_number)}</p></div>
       <p className="mt-8">Aceptación específica de la cláusula 21 (bloqueo remoto MDM): EL CLIENTE confirma que se le explicó y la acepta. MDM instalado y activo en el equipo: [__] sí. Iniciales de EL CLIENTE: ________</p>
       <p className="mt-6">Constancia de entrega de documentos: EL CLIENTE declara haber recibido: [__] contrato; [__] factura; [__] condiciones de garantía; [__] acta de entrega.</p>
     </article>
