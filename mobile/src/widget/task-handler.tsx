@@ -18,7 +18,8 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
       : error instanceof ApiError && error.status === 401 ? "Tu sesión venció. Abre Kredimax e inicia sesión."
       : "Sin conexión. Toca para abrir la app.";
   }
-  props.renderWidget(<EarningsWidget data={data} message={message} width={width} height={height} />);
+  try { props.renderWidget(<EarningsWidget data={data} message={message} width={width} height={height} />); }
+  catch { props.renderWidget(<EarningsWidget message="Toca para abrir Kredimax." width={width} height={height} />); }
 }
 
 /** Vuelve a dibujar el widget ya (p. ej. al cerrar sesión, para no dejar cifras visibles en la pantalla de inicio). */
