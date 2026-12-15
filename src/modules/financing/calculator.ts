@@ -108,6 +108,12 @@ function roundHalfUp(numerator: bigint, denominator: bigint) {
   return (numerator + denominator / 2n) / denominator;
 }
 
+/** Porcentaje con 3 decimales que representa un monto sobre el precio (para guardarlo junto al monto exacto). */
+export function percentFromCents(part: bigint, whole: bigint) {
+  const thousandths = roundHalfUp(part * 100000n, whole);
+  return `${thousandths / 1000n}.${(thousandths % 1000n).toString().padStart(3, "0")}`;
+}
+
 function ceilDiv(numerator: bigint, denominator: bigint) {
   return (numerator + denominator - 1n) / denominator;
 }
@@ -141,6 +147,8 @@ export function calculateFinancingQuote(input: {
   salePrice: string;
   deviceCost: string;
   downPaymentPercent: string;
+  /** Inicial escrito como monto en pesos. Si viene, manda sobre el porcentaje (que se recalcula con hasta 3 decimales). */
+  downPaymentAmount?: string;
   annualRatePercent: string;
   legalExpenses: string;
   termMonths: number;
@@ -157,7 +165,8 @@ export function calculateFinancingQuote(input: {
   const salePrice = parseMoneyToCents(input.salePrice);
   const deviceCost = parseMoneyToCents(input.deviceCost);
   const legalExpenses = parseMoneyToCents(input.legalExpenses);
-  const downPaymentBps = parseRateToBasisPoints(input.downPaymentPercent);
+  const customDownPayment = input.downPaymentAmount?.trim() ? parseMoneyToCents(input.downPaymentAmount) : null;
+  const downPaymentBps = customDownPayment === null ? parseRateToBasisPoints(input.downPaymentPercent) : 0n;
   const annualRateBps = parseRateToBasisPoints(input.annualRatePercent);
   const recoveryTargetBps = parseRateToBasisPoints(input.recoveryTargetPercent ?? "100");
   const recoveryEnabled = input.recoveryEnabled ?? DEFAULT_FINANCING_SETTINGS.recoveryEnabled;
@@ -167,7 +176,7 @@ export function calculateFinancingQuote(input: {
   const installmentRounding = input.installmentRounding ?? "up_50";
   const roundInstallment = (amount: bigint) => installmentRounding === "up_50" ? ceilDiv(amount, 5000n) * 5000n : amount;
   if (salePrice <= 0n || deviceCost <= 0n) throw new Error("El precio y el costo del equipo deben ser mayores que cero.");
-  if (downPaymentBps < 0n || downPaymentBps >= 10000n) throw new Error("El inicial debe estar entre 0% y 99.99%.");
+  if (customDownPayment !== null ? customDownPayment < 0n || customDownPayment >= salePrice : downPaymentBps < 0n || downPaymentBps >= 10000n) throw new Error("El inicial debe ser menor que el precio del equipo.");
   if (annualRateBps > 100000n || legalExpenses < 0n) throw new Error("Revisa la tasa anual y los gastos legales.");
   if (![3, 5, 6, 8, 12, 18, 24].includes(input.termMonths)) throw new Error("El plazo seleccionado no está permitido.");
   const firstDate = new Date(`${input.firstInstallmentDate}T00:00:00.000Z`);
@@ -178,7 +187,7 @@ export function calculateFinancingQuote(input: {
     throw new Error("La primera cuota debe tener una fecha válida y no vencida.");
   }
 
-  const downPayment = roundHalfUp(salePrice * downPaymentBps, 10000n);
+  const downPayment = customDownPayment ?? roundHalfUp(salePrice * downPaymentBps, 10000n);
   const principal = salePrice - downPayment;
   const baseInterest = roundHalfUp(principal * annualRateBps * BigInt(input.termMonths), 10000n * 12n);
   const installmentCount = input.termMonths * (input.frequency === "fortnightly" ? 2 : 1);
@@ -276,7 +285,7 @@ export function calculateFinancingQuote(input: {
     currency: "DOP",
     salePrice: centsToMoney(salePrice),
     deviceCost: centsToMoney(deviceCost),
-    downPaymentPercent: input.downPaymentPercent,
+    downPaymentPercent: customDownPayment === null ? input.downPaymentPercent : percentFromCents(downPayment, salePrice),
     downPayment: centsToMoney(downPayment),
     principal: centsToMoney(principal),
     annualRatePercent: input.annualRatePercent,
