@@ -84,16 +84,16 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
         <p className="mt-1">Fecha: {today} · Precio del equipo: <b>{formatDop(first.salePrice)}</b> · Inicial: <b>{formatDop(first.downPayment)}</b> ({Number(first.downPaymentPercent)}%) · Pagos {cadence}</p>
       </div>}
       <PanelHeading title="Lo que pagaría el cliente" description={first ? `Debe pagar de inicial ${formatDop(first.downPayment)} (${Number(first.downPaymentPercent)}%). Cuotas ${cadence}.` : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator}/>
-      {rows.items.length ? <div className="overflow-x-auto"><table className="km-table min-w-[420px]">
-        <thead><tr><th>Plazo</th><th>Cuota {frequency === "fortnightly" ? "quincenal" : "mensual"}</th><th>Total a pagar</th>{incomeCents > 0n && <th>¿Califica?</th>}</tr></thead>
+      {rows.items.length ? <div className="overflow-x-auto"><table className="km-table min-w-[640px]">
+        <thead><tr><th>Plazo</th><th>Cuota {frequency === "fortnightly" ? "quincenal" : "mensual"}</th><th>Capital financiado</th><th>Interés</th><th>Gastos legales</th><th>Total a pagar</th>{incomeCents > 0n && <th>¿Califica?</th>}</tr></thead>
         <tbody>{rows.items.map(({ months, quote, groups }) => <tr key={months}>
           <td className="font-semibold">{months} meses</td>
           <td>{groups.map((group) => <div key={group.first} className="tabular-nums"><b>{formatDop(group.amount)}</b>{groups.length > 1 && <span className="ml-2 text-xs text-muted">{group.first === group.last ? `cuota ${group.first}` : `cuotas ${group.first}–${group.last}`}</span>}</div>)}</td>
-          <td className="tabular-nums">{formatDop(quote.totalCustomerPays)}</td>
+          <td className="tabular-nums">{formatDop(quote.principal)}</td><td className="tabular-nums">{formatDop(quote.baseInterest)}</td><td className="tabular-nums">{formatDop(quote.legalExpenses)}</td><td className="tabular-nums font-semibold">{formatDop(quote.totalCustomerPays)}</td>
           {incomeCents > 0n && (() => { const ok = groups.every((group) => fits(group.amount)); return <td className={`font-semibold ${ok ? "text-positive" : "text-danger"}`}>{ok ? "Sí, la cuota cabe" : "No, supera el límite"}</td>; })()}
         </tr>)}</tbody>
       </table></div> : <p className="p-5 text-sm text-muted">Sin cotización todavía.</p>}
-      {first && <p className="hidden px-5 py-3 text-xs text-muted print:block">Cotización de referencia, sujeta a aprobación del crédito. Incluye interés y gastos legales según la configuración vigente.</p>}
+      {first && <p className="hidden px-5 py-3 text-xs text-muted print:block">Cotización de referencia, sujeta a aprobación del crédito. Total a pagar = inicial + capital financiado + interés + gastos legales + redondeo de cuotas a múltiplos de RD$50 (los mismos valores de la solicitud y del contrato).</p>}
       {rows.items.length ? <div className="border-t border-line p-4 print:hidden"><PrintButton label="Imprimir cotización"/></div> : null}
       {canCreate && <div className="border-t border-line p-4 print:hidden"><Link href="/solicitudes/nueva" className="text-sm font-semibold text-accent">Si le conviene, crear la solicitud →</Link></div>}
     </section>
