@@ -52,7 +52,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       <h2 className="mt-6 text-center font-bold">DATOS DEL CLIENTE:</h2>
       {lines([["Nombres y apellidos", field(customer.full_name)], ["Cédula/Pasaporte", field(customer.identity_number)], ["Teléfono", field(customer.phone)], ["Correo electrónico", BLANK], ["Dirección", field(customer.address)], ["Sector / Ciudad o municipio", BLANK], ["Referencia que le quede cerca", field(customer.home_location)]])}
       <h2 className="mt-6 text-center font-bold">DIRECCIÓN DE FACTURACIÓN:</h2>
-      {lines([["Dirección", "Calle Duarte, esquina Dr. Teófilo Ferry #54"], ["Sector / Ciudad", "La Romana"], ["Referencia que le quede cerca", BLANK]])}
+      {lines([["Dirección", "Calle Duarte, esquina Dr. Teófilo Ferry #54"], ["Sector / Ciudad", "La Romana"]])}
       <h2 className="mt-6 text-center font-bold">DATOS DEL EQUIPO:</h2>
       <p className="mt-1"><b>Marca:</b> {field(quote.device?.brand)} <b>Modelo:</b> {field(quote.device?.model)} <b>Color:</b> {BLANK}</p>
       <p className="mt-1"><b>IMEI/Serie:</b> {field(quote.device?.imei || quote.device?.serialNumber)} <b>Estado:</b> {quote.device?.condition === "new" ? "Nuevo" : quote.device?.condition === "used" ? "Usado certificado" : "[Nuevo / Usado certificado]"}</p>
