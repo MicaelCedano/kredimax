@@ -7,6 +7,7 @@ import { resetSeen, stopBackgroundChecks } from "./src/background";
 import { applicationIdFrom, enablePush } from "./src/push";
 import { refreshEarningsWidget } from "./src/widget/task-handler";
 import { clearHomeCache, HomeScreen } from "./src/screens/HomeScreen";
+import { UpdateBanner } from "./src/UpdateBanner";
 import { DetailScreen } from "./src/screens/DetailScreen";
 import { clearListCache, ListScreen } from "./src/screens/ListScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
@@ -63,6 +64,7 @@ export default function App() {
         : openId ? <DetailScreen key={openId} id={openId} onBack={() => setOpenId(null)} onDone={(message) => { setOpenId(null); Alert.alert("Listo", message); }} />
         : (
           <View style={{ flex: 1 }}>
+            <UpdateBanner />
             <View style={{ flex: 1 }}>
               {tab === "home" ? <HomeScreen name={session.name} onLogout={signOut} /> : <ListScreen name={session.name} pushState={pushState} onOpen={setOpenId} onLogout={signOut} />}
             </View>

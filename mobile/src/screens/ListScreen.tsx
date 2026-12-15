@@ -3,7 +3,6 @@ import { ActivityIndicator, AppState, FlatList, Pressable, RefreshControl, Style
 import { ApiError, fetchApplications, type ApplicationSummary } from "../api";
 import { dateTime, frequencyLabel, money } from "../format";
 import { markSeen } from "../background";
-import { checkForUpdate, downloadAndInstall, type AvailableUpdate } from "../update";
 import { colors } from "../theme";
 import { Notice, Pill } from "../ui";
 
@@ -15,19 +14,6 @@ export function ListScreen({ name, pushState, onOpen, onLogout }: { name: string
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const loading = useRef(false);
-  const [update, setUpdate] = useState<AvailableUpdate | null>(null);
-  const [updating, setUpdating] = useState(false);
-  const [updateError, setUpdateError] = useState<string | null>(null);
-
-  useEffect(() => { checkForUpdate().then(setUpdate); }, []);
-
-  async function installUpdate() {
-    if (!update) return;
-    setUpdating(true); setUpdateError(null);
-    try { await downloadAndInstall(update); }
-    catch { setUpdateError("No se pudo descargar la actualización. Revisa tu internet e inténtalo otra vez."); }
-    finally { setUpdating(false); }
-  }
 
   const load = useCallback(async (manual = false) => {
     if (loading.current) return;
@@ -56,15 +42,6 @@ export function ListScreen({ name, pushState, onOpen, onLogout }: { name: string
         </View>
         <Pressable onPress={onLogout} hitSlop={12}><Text style={s.logout}>Salir</Text></Pressable>
       </View>
-      {update ? (
-        <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
-          <Pressable onPress={installUpdate} disabled={updating} style={s.update}>
-            <Text style={s.updateTitle}>{updating ? "Descargando actualización…" : "Hay una versión nueva de la app"}</Text>
-            <Text style={s.updateText}>{updating ? "Cuando termine, Android te pedirá confirmar la instalación." : "Toca aquí para descargarla e instalarla."}</Text>
-          </Pressable>
-          {updateError ? <Notice tone="bad" text={updateError} /> : null}
-        </View>
-      ) : null}
       {pushState === "denied" ? <View style={{ paddingHorizontal: 16, paddingTop: 12 }}><Notice text="Las notificaciones están desactivadas. Actívalas en los ajustes del teléfono para enterarte de las solicitudes nuevas." /></View> : null}
       {error ? <View style={{ paddingHorizontal: 16, paddingTop: 12 }}><Notice tone="bad" text={error} /></View> : null}
       {items === null && !error ? <ActivityIndicator style={{ marginTop: 48 }} color={colors.accent} size="large" /> : (
