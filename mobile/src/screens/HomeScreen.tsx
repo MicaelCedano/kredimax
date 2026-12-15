@@ -6,7 +6,8 @@ import { colors } from "../theme";
 import { Card, Notice } from "../ui";
 
 let cache: Summary | null = null;
-export function clearHomeCache() { cache = null; }
+let generation = 0; // sube al cerrar sesión: una respuesta que llega tarde no debe volver a llenar el caché
+export function clearHomeCache() { cache = null; generation += 1; }
 
 const weekdays = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const dayLabel = (iso: string) => weekdays[new Date(`${iso}T12:00:00Z`).getUTCDay()];
@@ -43,7 +44,12 @@ export function HomeScreen({ name, onLogout, wide }: { name: string; onLogout: (
     if (loading.current) return;
     loading.current = true;
     if (manual) setRefreshing(true);
-    try { cache = await fetchSummary(); setData(cache); setError(null); }
+    const started = generation;
+    try {
+      const fresh = await fetchSummary();
+      if (started !== generation) return;
+      cache = fresh; setData(fresh); setError(null);
+    }
     catch (e) { setError(e instanceof ApiError ? (e.status === 403 ? "Tu rol no tiene acceso al resumen." : e.message) : "No se pudo cargar el resumen."); }
     finally { loading.current = false; setRefreshing(false); }
   }, []);
