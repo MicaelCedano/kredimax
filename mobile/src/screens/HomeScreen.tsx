@@ -4,34 +4,14 @@ import { ApiError, fetchSummary, type Summary } from "../api";
 import { dateOnly, dateTime, money } from "../format";
 import { colors } from "../theme";
 import { Card, Notice } from "../ui";
+import { EarningsCard } from "./EarningsCard";
 
 let cache: Summary | null = null;
 let generation = 0; // sube al cerrar sesión: una respuesta que llega tarde no debe volver a llenar el caché
 export function clearHomeCache() { cache = null; generation += 1; }
 
-const weekdays = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-const dayLabel = (iso: string) => weekdays[new Date(`${iso}T12:00:00Z`).getUTCDay()];
-
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "bad" }) {
   return <View style={s.stat}><Text style={s.statLabel}>{label}</Text><Text style={[s.statValue, tone === "bad" && { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text></View>;
-}
-
-function Chart({ days }: { days: Summary["days"] }) {
-  const max = Math.max(1, ...days.map((day) => day.profit));
-  return (
-    <View style={s.chart}>
-      {days.map((day, index) => {
-        const last = index === days.length - 1;
-        return (
-          <View key={day.d} style={s.barCol}>
-            <Text style={s.barValue} numberOfLines={1}>{day.profit ? Math.round(day.profit).toLocaleString("en-US") : ""}</Text>
-            <View style={s.barTrack}><View style={[s.bar, { height: `${Math.max(day.profit > 0 ? 4 : 0, (day.profit / max) * 100)}%`, backgroundColor: last ? colors.accent : "#9EC5F5" }]} /></View>
-            <Text style={[s.barDay, last && { color: colors.ink, fontWeight: "800" }]}>{last ? "hoy" : dayLabel(day.d)}</Text>
-          </View>
-        );
-      })}
-    </View>
-  );
 }
 
 export function HomeScreen({ name, onLogout, wide }: { name: string; onLogout: () => void; wide?: boolean }) {
@@ -74,13 +54,8 @@ export function HomeScreen({ name, onLogout, wide }: { name: string; onLogout: (
           {data ? (
             <View style={wide ? { flexDirection: "row", gap: 12, alignItems: "flex-start" } : undefined}>
               <View style={wide ? { flex: 1 } : undefined}>
-              <Card title="Ganancias · últimos 7 días">
-                <View style={s.statsRow}>
-                  <Stat label="Hoy" value={money(data.todayProfit)} />
-                  <Stat label="7 días" value={money(data.periodProfit)} />
-                  <Stat label="Invertido" value={money(data.invested)} />
-                </View>
-                <Chart days={data.days} />
+              <Card title="Ganancias">
+                <EarningsCard invested={data.invested} earnings={data.earnings} />
               </Card>
               <Card title="Cartera">
                 <View style={s.statsRow}>
@@ -141,12 +116,6 @@ const s = StyleSheet.create({
   stat: { flex: 1 },
   statLabel: { fontSize: 12, color: colors.muted },
   statValue: { fontSize: 17, fontWeight: "800", color: colors.ink, marginTop: 2 },
-  chart: { flexDirection: "row", alignItems: "flex-end", height: 150, marginTop: 18, gap: 6 },
-  barCol: { flex: 1, height: "100%", alignItems: "center" },
-  barValue: { fontSize: 10, color: colors.muted, height: 14 },
-  barTrack: { flex: 1, width: "100%", justifyContent: "flex-end", alignItems: "center" },
-  bar: { width: "70%", borderTopLeftRadius: 6, borderTopRightRadius: 6 },
-  barDay: { fontSize: 11, color: colors.muted, marginTop: 4 },
   item: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10 },
   itemBorder: { borderTopWidth: 1, borderTopColor: colors.line },
   itemTitle: { fontSize: 15, fontWeight: "700", color: colors.ink },

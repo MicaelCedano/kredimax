@@ -10,6 +10,7 @@ type Summary = Record<string, unknown> & {
 type Extras = {
   invested?: string;
   earnings?: { d: string; profit: string }[];
+  hours?: { h: number; profit: string }[];
   overdueCustomers?: number; overdueOne?: number; overdueTwo?: number; overdueThreePlus?: number;
 };
 const DAYS = 7;
@@ -41,7 +42,16 @@ export async function GET(request: Request) {
     const d = addDays(today, index - (DAYS - 1));
     return { d, profit: byDay.get(d) ?? 0 };
   });
+  // Misma serie que la gráfica web (EarningsChart): días de toda la historia y horas de hoy.
+  const hourNow = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Santo_Domingo", hour: "2-digit", hourCycle: "h23" }).format(new Date())) || 0;
+  const earnings = {
+    today,
+    hourNow,
+    hours: (extras.hours ?? []).filter((row) => row && typeof row.h === "number").map((row) => ({ h: row.h, profit: num(row.profit) })),
+    days: (extras.earnings ?? []).filter((row) => row && typeof row.d === "string").map((row) => ({ d: row.d, profit: num(row.profit) })),
+  };
   return mobileJson({
+    earnings,
     invested: num(extras.invested),
     todayProfit: days[days.length - 1].profit,
     periodProfit: Math.round(days.reduce((sum, day) => sum + day.profit, 0) * 100) / 100,
