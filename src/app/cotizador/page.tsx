@@ -24,7 +24,7 @@ export default async function QuickQuotePage() {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santo_Domingo" }).format(new Date());
   const canCreate = (await getTenantAccess("financing.write")).ok;
   return shell(<>
-    <div className="mb-6"><p className="text-xs font-semibold uppercase tracking-[.14em] text-accent">Financiamiento</p><h1 className="mt-1 text-[26px] font-bold tracking-[-.6px] text-ink">Cotizador rápido</h1><p className="mt-1 text-sm text-muted">Escribe el precio y mira cuánto pagaría el cliente, sin llenar la solicitud.</p></div>
+    <div className="mb-6 print:hidden"><p className="text-xs font-semibold uppercase tracking-[.14em] text-accent">Financiamiento</p><h1 className="mt-1 text-[26px] font-bold tracking-[-.6px] text-ink">Cotizador rápido</h1><p className="mt-1 text-sm text-muted">Escribe el precio y mira cuánto pagaría el cliente, sin llenar la solicitud.</p></div>
     <QuickQuote settings={settings} today={today} canCreate={canCreate}/>
   </>);
 }

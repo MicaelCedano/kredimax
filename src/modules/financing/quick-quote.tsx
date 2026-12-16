@@ -51,6 +51,9 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
       return { items: [], error: error instanceof Error ? error.message : "No se pudo calcular la cotización." };
     }
   }, [price, down, amountInput, frequency, settings, today]);
+  const [chosenTerm, setChosenTerm] = useState<number | null>(null);
+  // Plazo a imprimir: el elegido, o 6 meses si existe, o el primero disponible.
+  const printTerm = rows.items.find((item) => item.months === chosenTerm) ?? rows.items.find((item) => item.months === 6) ?? rows.items[0];
   const first = rows.items[0]?.quote;
   const cadence = frequency === "fortnightly" ? "quincenales" : "mensuales";
   const label = "text-xs font-semibold text-secondary";
@@ -80,21 +83,28 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
     </section>
     <section className="km-panel overflow-hidden">
       {first && <div className="hidden px-5 pb-2 pt-4 text-sm print:block">
-        <p className="text-lg font-bold">Kredimax · Cotización de financiamiento</p>
+        {/* eslint-disable-next-line @next/next/no-img-element -- solo para impresión */}
+        <img src="/kredimax-logo.png" alt="Kredimax" className="h-14 w-auto"/>
+        <p className="mt-3 text-lg font-bold">Cotización de financiamiento</p>
         <p className="mt-1">Fecha: {today} · Precio del equipo: <b>{formatDop(first.salePrice)}</b> · Inicial: <b>{formatDop(first.downPayment)}</b> ({Number(first.downPaymentPercent)}%) · Pagos {cadence}</p>
       </div>}
-      <PanelHeading title="Lo que pagaría el cliente" description={first ? `Debe pagar de inicial ${formatDop(first.downPayment)} (${Number(first.downPaymentPercent)}%). Cuotas ${cadence}.` : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator}/>
+      <div className="print:hidden"><PanelHeading title="Lo que pagaría el cliente" description={first ? `Debe pagar de inicial ${formatDop(first.downPayment)} (${Number(first.downPaymentPercent)}%). Cuotas ${cadence}.` : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator}/></div>
       {rows.items.length ? <div className="overflow-x-auto"><table className="km-table min-w-[420px]">
-        <thead><tr><th>Plazo</th><th>Cuota {frequency === "fortnightly" ? "quincenal" : "mensual"}</th><th>Total a pagar</th>{incomeCents > 0n && <th>¿Califica?</th>}</tr></thead>
-        <tbody>{rows.items.map(({ months, quote, groups }) => <tr key={months}>
-          <td className="font-semibold">{months} meses</td>
+        <thead><tr><th>Plazo</th><th>Cuota {frequency === "fortnightly" ? "quincenal" : "mensual"}</th><th>Total a pagar</th>{incomeCents > 0n && <th className="print:hidden">¿Califica?</th>}</tr></thead>
+        <tbody>{rows.items.map(({ months, quote, groups }) => <tr key={months} onClick={() => setChosenTerm(months)} className={`cursor-pointer ${printTerm?.months === months ? "bg-accent-soft" : "print:hidden"}`}>
+          <td className="font-semibold">{months} meses{printTerm?.months === months && <span className="ml-2 text-[11px] font-normal text-accent print:hidden">se imprime</span>}</td>
           <td>{groups.map((group) => <div key={group.first} className="tabular-nums"><b>{formatDop(group.amount)}</b>{groups.length > 1 && <span className="ml-2 text-xs text-muted">{group.first === group.last ? `cuota ${group.first}` : `cuotas ${group.first}–${group.last}`}</span>}</div>)}</td>
           <td className="tabular-nums">{formatDop(quote.totalCustomerPays)}</td>
-          {incomeCents > 0n && (() => { const ok = groups.every((group) => fits(group.amount)); return <td className={`font-semibold ${ok ? "text-positive" : "text-danger"}`}>{ok ? "Sí, la cuota cabe" : "No, supera el límite"}</td>; })()}
+          {incomeCents > 0n && (() => { const ok = groups.every((group) => fits(group.amount)); return <td className={`print:hidden font-semibold ${ok ? "text-positive" : "text-danger"}`}>{ok ? "Sí, la cuota cabe" : "No, supera el límite"}</td>; })()}
         </tr>)}</tbody>
       </table></div> : <p className="p-5 text-sm text-muted">Sin cotización todavía.</p>}
+      {printTerm && <div className="hidden px-5 pb-4 print:block">
+        <p className="mt-2 text-sm font-bold">Cronograma de pagos · {printTerm.months} meses</p>
+        <table className="km-table mt-2 w-full text-xs"><thead><tr><th>Cuota</th><th>Fecha de pago</th><th className="text-right">Monto</th></tr></thead>
+          <tbody>{printTerm.quote.schedule.map((row) => <tr key={row.sequence}><td>{row.sequence}</td><td>{new Intl.DateTimeFormat("es-DO", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${row.dueDate}T12:00:00Z`))}</td><td className="text-right tabular-nums">{formatDop(row.amount)}</td></tr>)}</tbody></table>
+      </div>}
       {first && <p className="hidden px-5 py-3 text-xs text-muted print:block">Cotización de referencia, sujeta a aprobación del crédito. El total incluye el inicial, el interés, los gastos legales y el redondeo de cuotas.</p>}
-      {rows.items.length ? <div className="border-t border-line p-4 print:hidden"><PrintButton label="Imprimir cotización"/></div> : null}
+      {rows.items.length ? <div className="border-t border-line p-4 print:hidden"><p className="mb-3 text-xs text-muted">Toca un plazo para elegir cuál se imprime (hoy: {printTerm?.months} meses).</p><PrintButton label="Imprimir cotización"/></div> : null}
       {canCreate && <div className="border-t border-line p-4 print:hidden"><Link href="/solicitudes/nueva" className="text-sm font-semibold text-accent">Si le conviene, crear la solicitud →</Link></div>}
     </section>
   </div>;
