@@ -84,12 +84,12 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
     <section className="km-panel overflow-hidden">
       {first && <div className="hidden px-5 pb-2 pt-4 text-sm print:block">
         {/* eslint-disable-next-line @next/next/no-img-element -- solo para impresión */}
-        <img src="/kredimax-logo.png" alt="Kredimax" className="h-14 w-auto"/>
-        <p className="mt-3 text-lg font-bold">Cotización de financiamiento</p>
+        <img src="/kredimax-logo.png" alt="Kredimax" className="h-12 w-auto"/>
+        <p className="mt-2 text-base font-bold">Cotización de financiamiento</p>
         <p className="mt-1">Fecha: {today} · Precio del equipo: <b>{formatDop(first.salePrice)}</b> · Inicial: <b>{formatDop(first.downPayment)}</b> ({Number(first.downPaymentPercent)}%) · Pagos {cadence}</p>
       </div>}
       <div className="print:hidden"><PanelHeading title="Lo que pagaría el cliente" description={first ? `Debe pagar de inicial ${formatDop(first.downPayment)} (${Number(first.downPaymentPercent)}%). Cuotas ${cadence}.` : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator}/></div>
-      {rows.items.length ? <div className="overflow-x-auto"><table className="km-table min-w-[420px]">
+      {rows.items.length ? <div className="overflow-x-auto"><table className="km-table min-w-[420px] print:[&_td]:!py-1.5 print:[&_th]:!py-1.5">
         <thead><tr><th>Plazo</th><th>Cuota {frequency === "fortnightly" ? "quincenal" : "mensual"}</th><th>Total a pagar</th>{incomeCents > 0n && <th className="print:hidden">¿Califica?</th>}</tr></thead>
         <tbody>{rows.items.map(({ months, quote, groups }) => <tr key={months} onClick={() => setChosenTerm(months)} className={`cursor-pointer ${printTerm?.months === months ? "bg-accent-soft" : "print:hidden"}`}>
           <td className="font-semibold">{months} meses{printTerm?.months === months && <span className="ml-2 text-[11px] font-normal text-accent print:hidden">se imprime</span>}</td>
@@ -98,12 +98,17 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
           {incomeCents > 0n && (() => { const ok = groups.every((group) => fits(group.amount)); return <td className={`print:hidden font-semibold ${ok ? "text-positive" : "text-danger"}`}>{ok ? "Sí, la cuota cabe" : "No, supera el límite"}</td>; })()}
         </tr>)}</tbody>
       </table></div> : <p className="p-5 text-sm text-muted">Sin cotización todavía.</p>}
-      {printTerm && <div className="hidden px-5 pb-4 print:block">
-        <p className="mt-2 text-sm font-bold">Cronograma de pagos · {printTerm.months} meses</p>
-        <table className="km-table mt-2 w-full text-xs"><thead><tr><th>Cuota</th><th>Fecha de pago</th><th className="text-right">Monto</th></tr></thead>
-          <tbody>{printTerm.quote.schedule.map((row) => <tr key={row.sequence}><td>{row.sequence}</td><td>{new Intl.DateTimeFormat("es-DO", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${row.dueDate}T12:00:00Z`))}</td><td className="text-right tabular-nums">{formatDop(row.amount)}</td></tr>)}</tbody></table>
-      </div>}
-      {first && <p className="hidden px-5 py-3 text-xs text-muted print:block">Cotización de referencia, sujeta a aprobación del crédito. El total incluye el inicial, el interés, los gastos legales y el redondeo de cuotas.</p>}
+      {printTerm && (() => {
+        const schedule = printTerm.quote.schedule; const half = Math.ceil(schedule.length / 2);
+        const fmt = new Intl.DateTimeFormat("es-DO", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+        const block = (rowsPart: typeof schedule) => <table className="km-table w-full text-[11px] [&_td]:!px-2 [&_td]:!py-[3px] [&_th]:!px-2 [&_th]:!py-1"><thead><tr><th>Cuota</th><th>Fecha de pago</th><th className="text-right">Monto</th></tr></thead>
+          <tbody>{rowsPart.map((row) => <tr key={row.sequence}><td>{row.sequence}</td><td>{fmt.format(new Date(`${row.dueDate}T12:00:00Z`))}</td><td className="text-right tabular-nums">{formatDop(row.amount)}</td></tr>)}</tbody></table>;
+        return <div className="hidden px-5 pb-2 print:block">
+          <p className="mt-1 text-sm font-bold">Cronograma de pagos · {printTerm.months} meses</p>
+          <div className="mt-1 grid grid-cols-2 gap-6">{block(schedule.slice(0, half))}{block(schedule.slice(half))}</div>
+        </div>;
+      })()}
+      {first && <p className="hidden px-5 py-1 text-[10px] text-muted print:block">Cotización de referencia, sujeta a aprobación del crédito. El total incluye el inicial, el interés, los gastos legales y el redondeo de cuotas.</p>}
       {rows.items.length ? <div className="border-t border-line p-4 print:hidden"><p className="mb-3 text-xs text-muted">Toca un plazo para elegir cuál se imprime (hoy: {printTerm?.months} meses).</p><PrintButton label="Imprimir cotización"/></div> : null}
       {canCreate && <div className="border-t border-line p-4 print:hidden"><Link href="/solicitudes/nueva" className="text-sm font-semibold text-accent">Si le conviene, crear la solicitud →</Link></div>}
     </section>
