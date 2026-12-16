@@ -75,7 +75,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       {clauses.map((clause, index) => <p className="mt-3" key={index}>{clause}</p>)}
       <p className="mt-6">Hecho y firmado, libre, voluntariamente y de buena fe, en tres (3) originales de un mismo tenor y efecto, para cada una de las partes y para el registro correspondiente. En la ciudad, municipio y provincia de La Romana, República Dominicana, {issueDateText()}.</p>
       <div className="mt-12 grid grid-cols-2 gap-8"><p>__________________________________<br/>POR LA COMPAÑÍA<br/>Nombre: YASSER ZOROB JIMÉNEZ</p><p>__________________________________<br/>EL CLIENTE<br/>Nombre: {field(customer.full_name)}<br/>Cédula/Pasaporte: {field(customer.identity_number)}</p></div>
-      <p className="mt-8">Aceptación específica de la cláusula 21 (bloqueo remoto MDM): EL CLIENTE confirma que se le explicó y la acepta. MDM instalado y activo en el equipo: [__] sí. Iniciales de EL CLIENTE: ________</p>
+      <p className="mt-8">Aceptación específica de las cláusulas 21 (bloqueo remoto MDM) y 22 (prohibición de manipulación del equipo): EL CLIENTE confirma que se le explicaron y las acepta. MDM instalado y activo en el equipo: [__] sí. Iniciales de EL CLIENTE: ________</p>
       <p className="mt-6">Constancia de entrega de documentos: EL CLIENTE declara haber recibido: [__] contrato; [__] factura; [__] condiciones de garantía; [__] acta de entrega.</p>
     </article>
   </main>;
