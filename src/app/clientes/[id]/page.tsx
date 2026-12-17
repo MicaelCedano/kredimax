@@ -95,7 +95,7 @@ export default async function CustomerDetailPage({
     access.supabase
       .from("customers")
       .select(
-        "id, branch_id, full_name, identity_number, phone, address, social_media, home_location, work_address, employer, monthly_income, reference_name, reference_phone, reference_identity_number, occupation, employment_type, employment_tenure_months, verified_monthly_income, other_verifiable_income, essential_monthly_expenses, existing_monthly_debts, verified_monthly_debts, dependents_count, housing_type, monthly_rent_expense, work_reference_name, work_reference_phone, income_verification_status, identity_verification_status, employment_verification_status, financial_data_consent, created_at, created_by, created_by_name",
+        "id, branch_id, full_name, identity_number, phone, address, social_media, home_location, sector, home_reference, work_address, employer, monthly_income, reference_name, reference_phone, reference_identity_number, occupation, employment_type, employment_tenure_months, verified_monthly_income, other_verifiable_income, essential_monthly_expenses, existing_monthly_debts, verified_monthly_debts, dependents_count, housing_type, monthly_rent_expense, work_reference_name, work_reference_phone, income_verification_status, identity_verification_status, employment_verification_status, financial_data_consent, created_at, created_by, created_by_name",
       )
       .eq("id", id)
       .eq("tenant_id", access.membership.tenant_id)
@@ -479,6 +479,16 @@ export default async function CustomerDetailPage({
                     className={`km-input ${inputClass}`}
                   />
                 </label>
+                <div className="grid gap-3 sm:grid-cols-2 sm:col-span-2">
+                  <label className="block text-sm font-semibold text-secondary">
+                    Sector / Ciudad o municipio
+                    <input readOnly={!canWrite} name="sector" maxLength={200} defaultValue={customer.sector ?? ""} placeholder="Ej. Los Mina, Santo Domingo Este" className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2 text-sm font-normal"/>
+                  </label>
+                  <label className="block text-sm font-semibold text-secondary">
+                    Referencia que le quede cerca
+                    <input readOnly={!canWrite} name="homeReference" maxLength={500} defaultValue={customer.home_reference ?? ""} placeholder="Ej. Frente al colmado Lucas, cerca de la iglesia" className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2 text-sm font-normal"/>
+                  </label>
+                </div>
                 <div className="sm:col-span-2">
                   <HomeLocationInput
                     defaultValue={customer.home_location ?? ""}

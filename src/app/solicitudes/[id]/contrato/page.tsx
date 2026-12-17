@@ -61,7 +61,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       <h1 className="text-center text-lg font-bold">CONTRATO DE FINANCIAMIENTO DE EQUIPO MÓVIL</h1>
       <p className="mt-5">Entre: YACELL TECH SRL, sociedad comercial organizada conforme a las leyes de la República Dominicana, con domicilio social en Calle Duarte, esquina Dr. Teófilo Ferry #54, La Romana, República Dominicana, disponible en el teléfono (829) 266-0404 y correo electrónico yacelltech@gmail.com, debidamente representada por su gerente general, YASSER ZOROB JIMÉNEZ, en lo adelante, “LA COMPAÑÍA”; y la persona identificada a continuación, en lo adelante, “EL CLIENTE”. Ambas serán denominadas conjuntamente “LAS PARTES”.</p>
       <h2 className="mt-6 text-center font-bold">DATOS DEL CLIENTE:</h2>
-      {lines([["Nombres y apellidos", field(customer.full_name)], ["Cédula/Pasaporte", field(customer.identity_number)], ["Teléfono", field(customer.phone)], ["Dirección", field(customer.address)], ["Sector / Ciudad o municipio", BLANK], ["Referencia que le quede cerca", field(customer.home_location)]])}
+      {lines([["Nombres y apellidos", field(customer.full_name)], ["Cédula/Pasaporte", field(customer.identity_number)], ["Teléfono", field(customer.phone)], ["Dirección", field(customer.address)], ["Sector / Ciudad o municipio", field(customer.sector)], ["Referencia que le quede cerca", field(customer.home_reference)]])}
       <h2 className="mt-6 text-center font-bold">DIRECCIÓN DE FACTURACIÓN:</h2>
       {lines([["Dirección", "Calle Duarte, esquina Dr. Teófilo Ferry #54"], ["Sector / Ciudad", "La Romana"]])}
       <h2 className="mt-6 text-center font-bold">DATOS DEL EQUIPO:</h2>
