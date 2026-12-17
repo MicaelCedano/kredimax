@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { useActionState, useState } from "react";
-import { Check, MapPin, Pencil, Plus, Save, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { Check, MapPin, Pencil, Trash2, Plus, Save, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { usePreservedFormValues } from "@/components/forms/preserved-action-form";
 import { CreateUserForm } from "@/modules/account/forms";
 import { accountRoles } from "@/modules/account/roles";
 import { UserDrawer } from "@/modules/account/user-drawer";
 import { updateMembership } from "@/modules/tenant/actions";
+import { deleteTenantUser } from "@/modules/account/actions";
 
 export type DirectoryMember = { id: string; user_id: string; full_name: string; email: string | null; branch_id: string | null; role: string; status: string };
 type Branch = { id: string; name: string; active: boolean };
@@ -46,6 +47,23 @@ function MembershipEditForm({ member, branches, onCancel }: { member: DirectoryM
       {state && <p role="alert" className="rounded-xl border border-danger-line bg-danger-soft p-3 text-sm leading-6 text-danger">{editMessages[state.state] ?? "No se pudieron actualizar los permisos. Intenta de nuevo."}</p>}
     </div>
     <footer className="flex shrink-0 justify-end gap-3 border-t border-line bg-surface px-5 py-4 sm:px-7"><button type="button" onClick={onCancel} disabled={pending} className="km-secondary disabled:opacity-50">Cancelar</button><SubmitButton type="submit" disabled={pending} className="km-primary"><Save size={16} aria-hidden/>{pending ? "Guardando…" : "Guardar permisos"}</SubmitButton></footer>
+  </form>;
+}
+
+const deleteMessages: Record<string, string> = {
+  forbidden: "No tienes permiso para eliminar usuarios.",
+  self: "No puedes eliminar tu propia cuenta.",
+  "last-admin": "No puedes eliminar al último administrador activo.",
+  "has-history": "Este usuario tiene operaciones registradas (pagos, solicitudes o auditoría) y no se puede eliminar. Suspéndelo desde Editar.",
+  "not-found": "El usuario ya no existe.",
+};
+
+function DeleteUserForm({ member }: { member: DirectoryMember }) {
+  const [state, action, pending] = useActionState(deleteTenantUser, null);
+  return <form action={action} onSubmit={event => { if (!window.confirm(`¿Eliminar a ${member.full_name}? Perderá el acceso y esta acción no se puede deshacer.`)) event.preventDefault(); }} className="border-t border-line px-5 py-4 sm:px-7">
+    <input type="hidden" name="membershipId" value={member.id}/>
+    {state && <p role="alert" className="mb-3 rounded-xl border border-danger-line bg-danger-soft p-3 text-sm leading-6 text-danger">{deleteMessages[state.state] ?? "No se pudo eliminar el usuario. Intenta de nuevo."}</p>}
+    <button type="submit" disabled={pending} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-danger hover:bg-danger-soft disabled:opacity-50"><Trash2 size={16} aria-hidden/>{pending ? "Eliminando…" : "Eliminar usuario"}</button>
   </form>;
 }
 
@@ -91,12 +109,12 @@ export function UsersWorkspace({ members, branches, count, page, pages, currentU
     </section>
 
     {drawer && <UserDrawer title={drawer === "new" ? "Nuevo usuario" : "Editar permisos"} description={drawer === "new" ? "Un acceso propio para cada persona." : "Define el acceso de esta persona a tu empresa."} icon={drawer === "new" ? UserPlus : ShieldCheck} onDismiss={dismiss}>
-      {drawer === "new" ? <CreateUserForm branches={activeBranches} defaultBranchId={defaultBranchId} onCancel={dismiss}/> : <MembershipEditForm member={drawer} branches={branches} onCancel={dismiss}/>}
+      {drawer === "new" ? <CreateUserForm branches={activeBranches} defaultBranchId={defaultBranchId} onCancel={dismiss}/> : <><MembershipEditForm member={drawer} branches={branches} onCancel={dismiss}/>{drawer.user_id !== currentUserId && <DeleteUserForm member={drawer}/>}</>}
     </UserDrawer>}
   </>;
 }
 
 export function UsersSuccessNotice({ state }: { state?: string }) {
-  if (!state || !["creado", "actualizado"].includes(state)) return null;
-  return <p role="status" className="mb-6 flex items-start gap-2.5 rounded-xl border border-positive-line bg-positive-soft px-4 py-3 text-sm leading-6 text-positive"><Check size={18} className="mt-0.5 shrink-0" aria-hidden/>{state === "creado" ? "Usuario creado. Ya puede iniciar sesión con su correo y contraseña inicial." : "Los permisos del usuario se actualizaron correctamente."}</p>;
+  if (!state || !["creado", "actualizado", "eliminado"].includes(state)) return null;
+  return <p role="status" className="mb-6 flex items-start gap-2.5 rounded-xl border border-positive-line bg-positive-soft px-4 py-3 text-sm leading-6 text-positive"><Check size={18} className="mt-0.5 shrink-0" aria-hidden/>{state === "creado" ? "Usuario creado. Ya puede iniciar sesión con su correo y contraseña inicial." : state === "eliminado" ? "Usuario eliminado." : "Los permisos del usuario se actualizaron correctamente."}</p>;
 }

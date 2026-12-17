@@ -95,3 +95,26 @@ export async function createTenantUser(_previous: AccountActionState, form: Form
   revalidatePath("/usuarios");
   redirect("/usuarios?estado=creado");
 }
+
+export async function deleteTenantUser(_previous: AccountActionState, form: FormData): Promise<AccountActionState> {
+  const access=await getTenantAccess("tenant.manage");
+  if (!access.ok || access.membership.role!=="tenant_admin") return {state:"forbidden"};
+  const membershipId=z.string().uuid().safeParse(value(form,"membershipId"));
+  if (!membershipId.success) return {state:"invalid"};
+  if (!isUserProvisioningConfigured()) return {state:"not-configured"};
+  const admin=createSupabaseAdminClient();
+  const target=await admin.from("tenant_memberships").select("id,user_id,role,status").eq("id",membershipId.data).eq("tenant_id",access.membership.tenant_id).maybeSingle();
+  if (target.error) return {state:"unavailable"};
+  if (!target.data) return {state:"not-found"};
+  if (target.data.user_id===access.userId) return {state:"self"};
+  if (target.data.role==="tenant_admin" && target.data.status==="active") {
+    const admins=await admin.from("tenant_memberships").select("id",{count:"exact",head:true}).eq("tenant_id",access.membership.tenant_id).eq("role","tenant_admin").eq("status","active");
+    if (admins.error) return {state:"unavailable"};
+    if ((admins.count ?? 0)<=1) return {state:"last-admin"};
+  }
+  // Accounts that own financial history are protected by foreign keys: the delete fails and nothing is lost.
+  const removed=await admin.auth.admin.deleteUser(target.data.user_id);
+  if (removed.error) return {state:"has-history"};
+  revalidatePath("/usuarios");
+  redirect("/usuarios?estado=eliminado");
+}
