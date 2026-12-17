@@ -282,6 +282,18 @@ export const paymentAllocations = pgTable("payment_allocations", {
   foreignKey({ name: "allocations_installment_tenant_fk", columns: [t.tenantId, t.installmentId], foreignColumns: [installments.tenantId, installments.id] }),
 ]);
 
+export const loanCapitalReductions = pgTable("loan_capital_reductions", {
+  id: uuid("id").defaultRandom().primaryKey(), tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  loanId: uuid("loan_id").notNull(), paymentId: uuid("payment_id").notNull(),
+  extraAmount: numeric("extra_amount", { precision: 14, scale: 2 }).notNull(), savedInterest: numeric("saved_interest", { precision: 14, scale: 2 }).notNull(),
+  remainingBefore: numeric("remaining_before", { precision: 14, scale: 2 }).notNull(), remainingAfter: numeric("remaining_after", { precision: 14, scale: 2 }).notNull(),
+  adjusted: jsonb("adjusted").notNull(), createdBy: uuid("created_by").notNull(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("loan_capital_reductions_payment_uidx").on(t.paymentId), index("loan_capital_reductions_loan_idx").on(t.tenantId, t.loanId),
+  foreignKey({ columns: [t.tenantId, t.loanId], foreignColumns: [loans.tenantId, loans.id] }),
+  foreignKey({ columns: [t.tenantId, t.paymentId], foreignColumns: [payments.tenantId, payments.id] }),
+]);
+
 export const ledgerAccounts = pgTable("ledger_accounts", {
   id: uuid("id").defaultRandom().primaryKey(), tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
   code: varchar("code", { length: 32 }).notNull(), name: varchar("name", { length: 120 }).notNull(), currency: varchar("currency", { length: 3 }).notNull().default("DOP"),

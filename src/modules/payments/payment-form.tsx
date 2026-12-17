@@ -10,6 +10,8 @@ import { recordLoanPayment } from "@/modules/payments/actions";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { formatDop } from "@/lib/format-money";
 import { ArrowRight, ShieldCheck } from "lucide-react";
+import { BUSINESS_TIME_ZONE, isoDateInTimeZone } from "@/lib/business-date";
+import { isCapitalPaymentDay } from "@/modules/payments/capital-reduction";
 
 const messages: Record<string, string> = {
   "evidence-required": "Adjunta el voucher de transferencia o la foto del recibo firmado para efectivo.",
@@ -20,6 +22,11 @@ const messages: Record<string, string> = {
   invalid: "Revisa el monto, método y referencia del pago.",
   "exceeds-balance": "El monto supera el saldo pendiente del financiamiento.",
   "save-error": "No se pudo guardar el pago. Corrige el dato indicado y vuelve a intentar.",
+  "capital-day": "El abono a capital solo se acepta el 15 o el 30. No se guardó nada.",
+  "capital-current": "Para abonar a capital primero deben estar pagadas las cuotas vencidas. No se guardó nada.",
+  "capital-large": "El abono es demasiado grande para recalcular las cuotas que quedan. Cobra la deuda con un pago normal.",
+  "capital-small": "El abono es muy pequeño para bajar la cuota (las cuotas se redondean a RD$50). Aumenta el monto.",
+  "capital-none": "No quedan cuotas futuras sin pagos para recalcular.",
   "cash-closed": "Tu caja de cuotas ya está cerrada para hoy. No se guardó este pago.",
 };
 
@@ -52,11 +59,13 @@ export function PaymentForm({ loanId, balance, paymentLimit, idempotencyKey, amo
   const inputClass = expanded ? "km-input mt-2 w-full" : "w-full min-w-0 rounded border border-field-border px-2 py-2 md:w-24 md:py-1.5";
   const amountInput = <MoneyInput name="amount" aria-label="Monto del pago" type="number" min="0.01" max={paymentLimit} step="0.01" defaultValue={amount ?? balance} required autoFocus={expanded} className={`km-input ${inputClass}`}/>;
   const methodInput = <select name="paymentMethod" aria-label="Método de pago" value={method} onChange={(event) => setMethod(event.target.value)} className={`km-input ${expanded ? inputClass : "w-full min-w-0 rounded border border-field-border px-2 py-2 md:w-auto md:py-1.5"}`}><option value="cash">Efectivo</option><option value="bank_transfer">Transferencia</option><option value="card">Tarjeta</option><option value="other">Otro</option></select>;
+  const capitalDay = isCapitalPaymentDay(isoDateInTimeZone(new Date(), BUSINESS_TIME_ZONE));
+  const capitalInput = <MoneyInput name="capitalAmount" aria-label="Abono extra a capital" type="number" min="0" step="0.01" placeholder="0.00" className={`km-input ${inputClass}`}/>;
   const referenceInput = <input name="reference" aria-label="Referencia del pago" maxLength={120} placeholder={expanded ? "Número de recibo o referencia bancaria" : "Referencia"} defaultValue={reference ?? ""} className={`km-input ${expanded ? inputClass : "w-full min-w-0 rounded border border-field-border px-2 py-2 md:w-24 md:py-1.5"}`}/>;
   return <form ref={formRef} action={action} onSubmit={preserve} className={expanded ? "space-y-4" : "grid w-full min-w-0 gap-2 md:flex md:flex-wrap md:items-center"}>
     <input type="hidden" name="loanId" value={loanId}/>
     <input type="hidden" name="idempotencyKey" value={idempotencyKey}/>
-    {expanded ? <><label className="block text-xs font-semibold text-secondary">Monto a recibir (RD$){amountInput}</label><label className="block text-xs font-semibold text-secondary">Método de pago{methodInput}</label><label className="block text-xs font-semibold text-secondary">Referencia <span className="font-normal text-muted">· opcional</span>{referenceInput}</label><p className="flex gap-2 rounded-lg bg-accent-soft p-3 text-xs leading-5 text-accent"><ShieldCheck size={16} className="mt-0.5 shrink-0"/>El pago se aplicará primero a las cuotas más antiguas. Puedes abonar o cubrir varias cuotas, hasta el saldo del financiamiento.</p></> : <>{amountInput}{methodInput}{referenceInput}</>}
+    {expanded ? <><label className="block text-xs font-semibold text-secondary">Monto a recibir (RD$){amountInput}</label><label className="block text-xs font-semibold text-secondary">Método de pago{methodInput}</label><label className="block text-xs font-semibold text-secondary">Referencia <span className="font-normal text-muted">· opcional</span>{referenceInput}</label>{capitalDay && <label className="block text-xs font-semibold text-secondary">Abono extra a capital (RD$) <span className="font-normal text-muted">· opcional, solo hoy 15/30</span>{capitalInput}<span className="mt-1 block text-[11px] font-normal text-muted">Se suma a lo que recibes. Baja el capital, quita el interés del tiempo que falta y recalcula las cuotas que quedan con la misma fecha final.</span></label>}<p className="flex gap-2 rounded-lg bg-accent-soft p-3 text-xs leading-5 text-accent"><ShieldCheck size={16} className="mt-0.5 shrink-0"/>El pago se aplicará primero a las cuotas más antiguas. Puedes abonar o cubrir varias cuotas, hasta el saldo del financiamiento.</p></> : <>{amountInput}{methodInput}{referenceInput}</>}
     <PrintBeforePayment loanId={loanId} type="installment" idempotencyKey={idempotencyKey}/>
     <PaymentEvidenceInput key={method} method={method} disabled={pending}/>
     <SubmitButton disabled={pending} className={expanded ? "km-primary w-full" : "w-full rounded bg-brand px-2.5 py-2 font-semibold text-white disabled:cursor-wait disabled:opacity-60 md:w-auto md:py-1.5"}>{pending ? "Guardando…" : expanded ? "Confirmar pago" : "Registrar"}{expanded && <ArrowRight size={16}/>}</SubmitButton>

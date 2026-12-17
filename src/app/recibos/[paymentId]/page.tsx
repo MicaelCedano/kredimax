@@ -21,12 +21,15 @@ export default async function PaymentReceiptPage({ params }: { params: Promise<{
     .eq("tenant_id", tenantId).eq("id", paymentId).maybeSingle();
   if (paymentError || !payment) notFound();
 
-  const [loanResult, allocationResult, evidenceResult, lateFeeAllocResult] = await Promise.all([
+  const [loanResult, allocationResult, evidenceResult, lateFeeAllocResult, capitalResult] = await Promise.all([
     access.supabase.from("loans").select("id,customer_id,contract_id,status").eq("tenant_id", tenantId).eq("id", payment.loan_id).maybeSingle(),
     access.supabase.from("payment_allocations").select("installment_id,amount").eq("tenant_id", tenantId).eq("payment_id", payment.id),
     access.supabase.from("payment_evidence").select("evidence_kind,created_at").eq("tenant_id", tenantId).eq("payment_id", payment.id).maybeSingle(),
     access.supabase.from("payment_late_fee_allocations").select("late_fee_id,amount").eq("tenant_id", tenantId).eq("payment_id", payment.id),
+    access.supabase.from("loan_capital_reductions").select("extra_amount,saved_interest,remaining_before,remaining_after,adjusted").eq("tenant_id", tenantId).eq("payment_id", payment.id).maybeSingle(),
   ]);
+  const capital = capitalResult.data;
+  const capitalAdjusted = Array.isArray(capital?.adjusted) ? capital.adjusted as { before: string; after: string }[] : [];
   if (loanResult.error || allocationResult.error || !loanResult.data) {
     return <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl p-5 sm:p-8"><p role="alert" className="rounded-lg border border-warning-line bg-warning-soft p-4 text-sm text-warning">No se pudo consultar el comprobante. Verifica el alcance de tu sucursal.</p></main>;
   }
@@ -66,6 +69,7 @@ export default async function PaymentReceiptPage({ params }: { params: Promise<{
       </dl>
       <section className="py-5"><h2 className="text-sm font-bold text-ink">{isReversed ? "Distribución original del pago" : "Aplicación del pago"}</h2>
         {lateFeeTotal > 0n && <p className="mt-3 flex items-center justify-between rounded-lg border border-warning-line bg-warning-soft px-3 py-2.5 text-xs font-semibold text-warning"><span>Mora aplicada (se cobra primero)</span><span className="tabular-nums">{formatDopCents(lateFeeTotal)}</span></p>}
+        {capital && <div className="mt-3 rounded-lg border border-accent-line bg-accent-soft/60 p-4 text-xs sm:text-sm"><p className="font-semibold text-ink">Abono a capital: {formatDop(capital.extra_amount)}</p><p className="mt-1 text-secondary">Interés que se deja de cobrar: {formatDop(capital.saved_interest)}. Deuda restante de cuotas: de {formatDop(capital.remaining_before)} a {formatDop(capital.remaining_after)}.{capitalAdjusted[0] ? ` La cuota baja de ${formatDop(capitalAdjusted[0].before)} a ${formatDop(capitalAdjusted[0].after)}.` : ""}</p></div>}
         {allocations.length ? <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs sm:text-sm"><thead className="bg-subtle text-muted"><tr><th className="px-3 py-2.5">Cuota</th><th className="px-3 py-2.5">Vencimiento</th><th className="px-3 py-2.5 text-right">Aplicado</th></tr></thead><tbody>{allocations.map((row) => { const installment = installments.get(row.installment_id); return <tr key={row.installment_id} className="border-t border-line"><td className="px-3 py-3">{installment?.sequence ?? "—"}</td><td className="px-3 py-3">{installment?.due_date ?? "—"}</td><td className="px-3 py-3 text-right font-semibold">{formatDop(row.amount)}</td></tr>; })}</tbody></table></div> : lateFeeTotal > 0n ? null : <p className="mt-2 rounded-lg bg-subtle p-3 text-xs text-secondary">Pago inicial registrado fuera del cronograma de cuotas.</p>}
       </section>
       
