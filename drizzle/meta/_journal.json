@@ -743,6 +743,13 @@
       "when": 1797288000000,
       "tag": "0109_customer_sector_reference",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1797290000000,
+      "tag": "0110_term_12_rate_96",
+      "breakpoints": true
     }
   ]
 }
