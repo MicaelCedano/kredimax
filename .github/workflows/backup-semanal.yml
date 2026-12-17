@@ -1,0 +1,91 @@
+name: Backup semanal a Google Drive
+
+# Cada domingo saca una copia completa de la base de datos (pagos, clientes, contratos...)
+# y de los archivos de Storage (cédulas, evidencias), la cifra y la sube a Google Drive.
+# Gratis: corre en GitHub Actions. También se puede lanzar a mano: Actions > "Backup semanal a Google Drive" > Run workflow.
+# Guía de configuración de los secretos: docs/backup-semanal.md
+on:
+  schedule:
+    - cron: "0 7 * * 0" # domingos 07:00 UTC (3:00 a. m. en República Dominicana)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-semanal
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      RCLONE_CONFIG_GDRIVE_TYPE: drive
+      RCLONE_CONFIG_GDRIVE_SCOPE: drive
+      RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.GDRIVE_RCLONE_TOKEN }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      DRIVE_FOLDER: Kredimax-backups
+      RETENTION_DAYS: "120"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Comprobar secretos
+        run: |
+          for v in BACKUP_DB_URL BACKUP_PASSPHRASE RCLONE_CONFIG_GDRIVE_TOKEN SUPABASE_URL SUPABASE_SECRET_KEY; do
+            if [ -z "${!v}" ]; then echo "::error::Falta el secreto para $v (ver docs/backup-semanal.md)"; exit 1; fi
+          done
+
+      - name: Instalar pg_dump 17 y rclone
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 rclone
+
+      - name: Copia de la base de datos
+        run: |
+          STAMP=$(date -u +%Y-%m-%d)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          mkdir -p out
+          /usr/lib/postgresql/17/bin/pg_dump "$BACKUP_DB_URL" \
+            --format=custom --no-owner --no-privileges \
+            --schema=public --schema=auth --schema=storage \
+            --file="out/kredimax-db-$STAMP.dump"
+          # Comprobar que el archivo se puede leer y trae las tablas clave
+          /usr/lib/postgresql/17/bin/pg_restore --list "out/kredimax-db-$STAMP.dump" > out/lista.txt
+          test "$(wc -l < out/lista.txt)" -gt 50
+          grep -q "TABLE DATA public" out/lista.txt
+          rm out/lista.txt
+
+      - name: Copia de archivos de Storage
+        run: node scripts/backup-storage.mjs storage-files
+
+      - name: Empaquetar y cifrar
+        run: |
+          tar -C storage-files -czf "out/kredimax-storage-$STAMP.tar.gz" .
+          for f in "out/kredimax-db-$STAMP.dump" "out/kredimax-storage-$STAMP.tar.gz"; do
+            printf %s "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              --symmetric --cipher-algo AES256 --output "$f.gpg" "$f"
+            rm "$f"
+          done
+          # Probar que se descifra con la clave guardada
+          printf %s "$BACKUP_PASSPHRASE" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
+            --decrypt "out/kredimax-db-$STAMP.dump.gpg" | head -c 5 | grep -q PGDMP
+          ls -lh out
+
+      - name: Subir a Google Drive
+        run: |
+          rclone copy out "gdrive:$DRIVE_FOLDER" --drive-chunk-size 64M
+          rclone ls "gdrive:$DRIVE_FOLDER" | grep "$STAMP"
+
+      - name: Borrar copias viejas (más de 120 días)
+        run: rclone delete "gdrive:$DRIVE_FOLDER" --min-age "${RETENTION_DAYS}d"
