@@ -6,7 +6,7 @@ import { MoneyInput } from "@/components/forms/money-input";
 import { PanelHeading } from "@/components/ui/panel-heading";
 import { Calculator } from "lucide-react";
 import { PrintButton } from "@/components/print-button";
-import { calculateFinancingQuote, downPaymentOptions, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
+import { calculateFinancingQuote, downPaymentOptions, effectiveAnnualRatePercent, TERM_ANNUAL_RATE_OVERRIDES, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
 import { groupInstallments } from "@/modules/financing/installment-groups";
 import { firstPaymentDate } from "@/modules/financing/schedule-dates";
 import { formatInputElement, formatMoneyInput, normalizeMoneyInput } from "@/modules/financing/input-format";
@@ -78,7 +78,7 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
         <button type="button" aria-pressed={frequency === "fortnightly"} onClick={() => setFrequency("fortnightly")} className={chip(frequency === "fortnightly")}>Quincenal</button>
         <button type="button" aria-pressed={frequency === "monthly"} onClick={() => setFrequency("monthly")} className={chip(frequency === "monthly")}>Mensual</button>
       </div>
-      <p className="mt-4 text-xs leading-5 text-muted">Interés simple de {Number(settings.annualRatePercent)}% anual y gastos legales de {formatDop(settings.legalExpenses)}, según la configuración. Es una cotización de referencia: no guarda nada ni reemplaza la solicitud.</p>
+      <p className="mt-4 text-xs leading-5 text-muted">Interés simple de {Number(settings.annualRatePercent)}% anual{settings.allowedTerms.filter((t) => TERM_ANNUAL_RATE_OVERRIDES[t]).map((t) => ` (${t} meses: ${Number(effectiveAnnualRatePercent(t, settings.annualRatePercent)) / 12}% mensual)`).join("")} y gastos legales de {formatDop(settings.legalExpenses)}, según la configuración. Es una cotización de referencia: no guarda nada ni reemplaza la solicitud.</p>
       <p id="quick-error" role="alert" className="mt-3 text-sm text-danger">{rows.error}</p>
     </section>
     <section className="km-panel overflow-hidden">

@@ -8,7 +8,7 @@ import { Fragment, useActionState, useCallback, useEffect, useMemo, useRef, useS
 import { useFormStatus } from "react-dom";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ClipboardList, FileClock, Gauge, ShieldAlert, Smartphone, Trash2, UserRound } from "lucide-react";
 import { clearDraft, DRAFT_FIELD_NAMES, DRAFT_VERSION, draftHasContent, saveDraft, type ApplicationDraft } from "@/modules/financing/application-draft";
-import { calculateFinancingQuote, downPaymentOptions, hasAdvisoryRecovery, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
+import { calculateFinancingQuote, downPaymentOptions, effectiveAnnualRatePercent, hasAdvisoryRecovery, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
 import {
   createCreditApplication,
   lookupCustomerByIdentityNumber,
@@ -723,7 +723,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
           <input type="hidden" name="downPaymentAmount" value={downPaymentAmount}/>
           <FinancingPeriodSelector allowedTerms={termChoices} termMonths={termMonths} frequency={frequency} onTermChange={setTermMonths} onFrequencyChange={setFrequency} termError={serverFieldErrors.termMonths} frequencyError={serverFieldErrors.frequency} quote={quote} today={today} recoveryTargetPercent={settings.recoveryTargetPercent}/>
           <Field label="Tasa simple anual configurada"><input readOnly value={`${settings.annualRatePercent}%`} className="km-input mt-1.5 w-full rounded-lg border border-line bg-subtle px-3 py-2.5 text-sm font-normal"/></Field>
-          <Field label="Interés aplicado al plazo" hint={`${Number(settings.annualRatePercent)}% anual × ${termMonths}/12 meses. Se calcula una sola vez sobre el capital financiado.`}><input readOnly value={`${new Intl.NumberFormat("es-DO", { maximumFractionDigits: 2 }).format(Number(settings.annualRatePercent) * termMonths / 12)}% en ${termMonths} meses`} className="km-input mt-1.5 w-full rounded-lg border border-line bg-subtle px-3 py-2.5 text-sm font-normal"/></Field>
+          <Field label="Interés aplicado al plazo" hint={`${Number(effectiveAnnualRatePercent(termMonths, settings.annualRatePercent))}% anual × ${termMonths}/12 meses. Se calcula una sola vez sobre el capital financiado.`}><input readOnly value={`${new Intl.NumberFormat("es-DO", { maximumFractionDigits: 2 }).format(Number(effectiveAnnualRatePercent(termMonths, settings.annualRatePercent)) * termMonths / 12)}% en ${termMonths} meses`} className="km-input mt-1.5 w-full rounded-lg border border-line bg-subtle px-3 py-2.5 text-sm font-normal"/></Field>
           <Field label="Gastos legales configurados"><input readOnly value={currency(settings.legalExpenses)} className="km-input mt-1.5 w-full rounded-lg border border-line bg-subtle px-3 py-2.5 text-sm font-normal"/></Field>
           <Field label="Primera cuota estimada" hint={`Si se aprueba hoy: ${frequency === "fortnightly" ? "15" : "30"} días después. Las fechas definitivas se calculan al aprobar la solicitud.`}><input readOnly type="date" name="firstInstallmentDate" value={firstInstallmentDate} className="km-input mt-1.5 w-full rounded-lg border border-line bg-subtle px-3 py-2.5 text-sm font-normal"/></Field>
           <Field label="Fecha de última cuota" hint="Se actualiza según la primera cuota, el plazo y la frecuencia elegidos."><input readOnly type="date" value={quote?.finalDueDate ?? ""} className="km-input mt-1.5 w-full rounded-lg border border-line bg-subtle px-3 py-2.5 text-sm font-normal"/></Field>
@@ -773,7 +773,7 @@ export function CreditApplicationForm({ productModels = [], branches, defaultBra
           <div className="flex justify-between gap-3"><span className="text-muted">Última cuota</span><b>{quote.finalDueDate.split("-").reverse().join("/")}</b></div>
           {quote.installmentRounding === "up_50" && <div className="flex justify-between gap-3"><span className="text-muted">Ajuste por redondeo de cuotas</span><b>{currency(quote.proposedAdjustment)}</b></div>}
           {step !== 2 && <InstallmentSummary schedule={quote.schedule} frequency={quote.frequency} paymentDistribution={quote.paymentDistribution}/>}
-          <div className="flex justify-between gap-3"><span className="text-muted">Interés del plazo ({new Intl.NumberFormat("es-DO", { maximumFractionDigits: 2 }).format(Number(settings.annualRatePercent) * termMonths / 12)}%)</span><b>{currency(quote.baseInterest)}</b></div>
+          <div className="flex justify-between gap-3"><span className="text-muted">Interés del plazo ({new Intl.NumberFormat("es-DO", { maximumFractionDigits: 2 }).format(Number(effectiveAnnualRatePercent(termMonths, settings.annualRatePercent)) * termMonths / 12)}%)</span><b>{currency(quote.baseInterest)}</b></div>
           <div className="flex justify-between gap-3"><span className="text-muted">Gastos legales</span><b>{currency(quote.legalExpenses)}</b></div>
           <div className="flex justify-between gap-3 border-t border-line pt-3"><span className="font-semibold text-secondary">Total estimado al cliente</span><b className="text-sm text-ink">{currency(quote.totalCustomerPays)}</b></div>
           {capacityComparison && (

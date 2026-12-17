@@ -5,14 +5,14 @@ import { semesterInstallments } from "../src/modules/financing/installment-group
 const base = { paymentDistribution: "level_v1" as const, salePrice: "35000.00", deviceCost: "35000.00", downPaymentPercent: "30.00", annualRatePercent: "48.00", legalExpenses: "1000.00", firstInstallmentDate: "2026-11-23", today: "2026-10-24" };
 
 describe("level payments and advisory six-month recovery", () => {
-  it.each([[3,"fortnightly","4750.00",6],[6,"monthly","5250.00",6],[12,"monthly","3150.00",12]] as const)("uses %s-month %s payments of %s", (termMonths,frequency,amount,count) => {
+  it.each([[3,"fortnightly","4750.00",6],[6,"monthly","5250.00",6],[12,"monthly","4100.00",12]] as const)("uses %s-month %s payments of %s", (termMonths,frequency,amount,count) => {
     const quote = calculateFinancingQuote({ ...base, termMonths, frequency, recoveryEnabled: true });
     expect(quote.paymentDistribution).toBe("level_v1");
     expect(quote.schedule.map((row) => row.amount)).toEqual(Array(count).fill(amount));
     if (termMonths === 12) {
-      expect(quote.recoveryAtSixMonths).toBe("29400.00");
-      expect(quote.recoveryAtHalf).toBe("29400.00");
-      expect(quote.recoveryMet).toBe(false);
+      expect(quote.recoveryAtSixMonths).toBe("35100.00");
+      expect(quote.recoveryAtHalf).toBe("35100.00");
+      expect(quote.recoveryMet).toBe(true);
     }
   });
 

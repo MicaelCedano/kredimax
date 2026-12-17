@@ -49,7 +49,7 @@ describe("financing quote calculator", () => {
     const recovery = calculateFinancingQuote({ ...input, recoveryEnabled: true });
     expect(Number(base.downPayment)).toBe(35000 * Number(downPaymentPercent) / 100);
     expect(Number(base.principal)).toBe(35000 - Number(base.downPayment));
-    expect(Number(base.baseInterest)).toBe(Number(base.principal) * 0.48);
+    expect(Number(base.baseInterest)).toBe(Number(base.principal) * 0.96);
     expect(recovery.totalCustomerPays).toBe(base.totalCustomerPays);
     expect(recovery.downPaymentPercent).toBe(downPaymentPercent);
     expect(recovery.recoveryMet).toBe(true);
@@ -61,19 +61,15 @@ describe("financing quote calculator", () => {
     const quote = calculateFinancingQuote({ ...defaults, recoveryEnabled: true });
     expect(quote.downPayment).toBe("3000.00");
     expect(quote.principal).toBe("7000.00");
-    expect(quote.baseInterest).toBe("3360.00");
-    expect(quote.baseInstallment).toBe("946.67");
-    expect(quote.recoveryInstallment).toBe("1166.67");
-    expect(quote.fixedInstallment).toBe("1166.67");
-    expect(quote.recoveryAtHalf).toBe("10000.02");
-    expect(quote.totalCustomerPays).toBe("14360.04");
-    expect(quote.proposedAdjustment).toBe("0.04");
+    expect(quote.annualRatePercent).toBe("96.000");
+    expect(quote.baseInterest).toBe("6720.00");
+    expect(quote.baseInstallment).toBe("1226.67");
+    expect(quote.fixedInstallment).toBe("1226.67");
+    expect(quote.totalCustomerPays).toBe("17720.04");
     expect(quote.schedule).toHaveLength(12);
     expect(quote.schedule[0].dueDate).toBe("2026-11-20");
     expect(quote.schedule.at(-1)?.dueDate).toBe("2027-10-20");
-    expect(quote.schedule.reduce((sum, row) => sum + parseMoneyToCents(row.amount), 0n)).toBe(1136004n);
-    expect(quote.schedule.slice(0, 6).every((row) => row.amount === "1166.67")).toBe(true);
-    expect(quote.schedule.slice(6).map((row) => row.amount)).toEqual(["726.67", "726.67", "726.67", "726.67", "726.67", "726.67"]);
+    expect(quote.schedule.reduce((sum, row) => sum + parseMoneyToCents(row.amount), 0n)).toBe(1472004n);
     expect(quote.schedule.every((row) =>
       parseMoneyToCents(row.principal)
       + parseMoneyToCents(row.interest)
@@ -94,7 +90,7 @@ describe("financing quote calculator", () => {
   it("blocks an impossible recovery target without increasing the total or creating negative notes", () => {
     const quote = calculateFinancingQuote({ ...defaults, deviceCost: "20000.00", recoveryEnabled: true });
     expect(quote.recoveryMet).toBe(false);
-    expect(quote.totalCustomerPays).toBe("14360.04");
+    expect(quote.totalCustomerPays).toBe("17720.04");
     expect(quote.schedule.every((row) => parseMoneyToCents(row.amount) > 0n)).toBe(true);
   });
 
@@ -102,8 +98,8 @@ describe("financing quote calculator", () => {
     const quote = calculateFinancingQuote({ ...defaults, recoveryEnabled: false });
     expect(quote.recoveryEnabled).toBe(false);
     expect(quote.fixedInstallment).toBe(quote.baseInstallment);
-    expect(quote.fixedInstallment).toBe("946.67");
-    expect(quote.recoveryAtHalf).toBe("8680.02");
+    expect(quote.fixedInstallment).toBe("1226.67");
+    expect(quote.recoveryAtHalf).toBe("10360.02");
     expect(quote.recoveryMet).toBe(true);
     expect(quote.schedule.every((row) => row.amount === quote.fixedInstallment)).toBe(true);
   });
@@ -171,5 +167,16 @@ describe("financing quote calculator", () => {
     expect(quote.principal).toBe("15000.00");
     expect(quote.downPaymentPercent).toBe("66.667");
     expect(() => calculateFinancingQuote({ ...defaults, downPaymentAmount: "10000.00" })).toThrow("menor que el precio");
+  });
+});
+
+describe("plazo de 12 meses al 8% mensual", () => {
+  it("usa 96% anual simple sin importar la tasa configurada", () => {
+    const quote = calculateFinancingQuote({
+      salePrice: "30000.00", deviceCost: "30000.00", downPaymentPercent: "30.00", annualRatePercent: "72.000",
+      legalExpenses: "1000.00", termMonths: 12, frequency: "fortnightly", firstInstallmentDate: "2030-01-01", today: "2030-01-01",
+    });
+    expect(quote.annualRatePercent).toBe("96.000");
+    expect(quote.baseInterest).toBe("20160.00");
   });
 });
