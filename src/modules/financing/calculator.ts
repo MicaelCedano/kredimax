@@ -9,6 +9,13 @@ export const DEFAULT_FINANCING_SETTINGS = {
   recoveryEnabled: false,
 } as const;
 
+/** Tasa anual simple por plazo que reemplaza la configurada: 12 meses = 8% mensual (96% anual). */
+export const TERM_ANNUAL_RATE_OVERRIDES: Readonly<Record<number, string>> = { 12: "96.000" };
+
+export function effectiveAnnualRatePercent(termMonths: number, configuredPercent: string) {
+  return TERM_ANNUAL_RATE_OVERRIDES[termMonths] ?? configuredPercent;
+}
+
 export const DOWN_PAYMENT_PERCENT_OPTIONS = ["30.00", "35.00", "40.00", "45.00", "50.00", "55.00", "60.00", "65.00", "70.00", "75.00", "80.00"] as const;
 
 export function downPaymentOptions(configuredPercent: string) {
@@ -66,6 +73,8 @@ export type FinancingQuote = {
   downPayment: string;
   principal: string;
   annualRatePercent: string;
+  /** Tasa configurada, antes de la tasa propia del plazo. */
+  configuredAnnualRatePercent?: string;
   baseInterest: string;
   legalExpenses: string;
   termMonths: number;
@@ -167,7 +176,8 @@ export function calculateFinancingQuote(input: {
   const legalExpenses = parseMoneyToCents(input.legalExpenses);
   const customDownPayment = input.downPaymentAmount?.trim() ? parseMoneyToCents(input.downPaymentAmount) : null;
   const downPaymentBps = customDownPayment === null ? parseRateToBasisPoints(input.downPaymentPercent) : 0n;
-  const annualRateBps = parseRateToBasisPoints(input.annualRatePercent);
+  const annualRatePercent = effectiveAnnualRatePercent(input.termMonths, input.annualRatePercent);
+  const annualRateBps = parseRateToBasisPoints(annualRatePercent);
   const recoveryTargetBps = parseRateToBasisPoints(input.recoveryTargetPercent ?? "100");
   const recoveryEnabled = input.recoveryEnabled ?? DEFAULT_FINANCING_SETTINGS.recoveryEnabled;
   const paymentDistribution = input.paymentDistribution ?? "balanced_20_v1";
@@ -288,7 +298,8 @@ export function calculateFinancingQuote(input: {
     downPaymentPercent: customDownPayment === null ? input.downPaymentPercent : percentFromCents(downPayment, salePrice),
     downPayment: centsToMoney(downPayment),
     principal: centsToMoney(principal),
-    annualRatePercent: input.annualRatePercent,
+    annualRatePercent,
+    configuredAnnualRatePercent: input.annualRatePercent,
     baseInterest: centsToMoney(baseInterest),
     legalExpenses: centsToMoney(legalExpenses),
     termMonths: input.termMonths,

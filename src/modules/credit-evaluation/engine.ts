@@ -1,6 +1,7 @@
 import {
   calculateFinancingQuote,
   DEFAULT_FINANCING_SETTINGS,
+  effectiveAnnualRatePercent,
   parseMoneyToCents,
   type FinancingSettings,
 } from "@/modules/financing/calculator";
@@ -708,7 +709,8 @@ export function evaluateCustomerCredit(
   //    Start from the level-plan budget, then verify the highest payment with balanced recovery.
   const termMonths = policy.defaultEvaluationTermMonths;
   const termBig = BigInt(termMonths);
-  const annualRateBps = parsePercentToBps(policy.annualRatePercent, 4800n);
+  const effectiveRatePercent = effectiveAnnualRatePercent(termMonths, policy.annualRatePercent);
+  const annualRateBps = parsePercentToBps(effectiveRatePercent, 4800n);
   const downPaymentBps = parsePercentToBps(policy.downPaymentPercent, 3000n);
   const legalExpensesCents = safeMoneyToCents(policy.legalExpenses);
 
@@ -778,7 +780,7 @@ export function evaluateCustomerCredit(
     ...(useIncomeRule ? [`3. Regla del ${INCOME_CAPACITY_PERCENT}%: cuota mensual máxima = ${INCOME_CAPACITY_PERCENT}% de RD$${centsToDecimal(capacityBasisCents)} (sueldo mensual o balance promedio del estado de cuenta de 6 meses) = RD$${centsToDecimal(incomeRuleCapacityCents)}/mes · cuota quincenal máxima: RD$${centsToDecimal(incomeRuleCapacityCents / 2n)}`] : []),
     `3. Tope por endeudamiento (${policy.maxDebtToIncomePercent}% de Y − D): RD$${centsToDecimal(dtiLimitedCapacityCents)} · Tope por flujo neto (85% de [Y − G − D]): RD$${centsToDecimal(cashflowLimitedCapacityCents)}`,
     `4. Cuota máxima orientativa (C_máx = ${useIncomeRule ? `${INCOME_CAPACITY_PERCENT}% de la base de ingresos` : "mín(tope DTI, tope flujo)"} × ${riskMultiplierPercent}% ajuste de riesgo): RD$${centsToDecimal(prudentMonthlyCapacityCents)}/mes`,
-    `5. Capital máximo financiable en interés simple (P_máx = [C_máx × ${termMonths} − RD$${centsToDecimal(legalExpensesCents)}] ÷ [1 + ${Number(policy.annualRatePercent).toFixed(2)}% × ${termMonths}/12]): RD$${centsToDecimal(recommendedMaxPrincipalCents)}`,
+    `5. Capital máximo financiable en interés simple (P_máx = [C_máx × ${termMonths} − RD$${centsToDecimal(legalExpensesCents)}] ÷ [1 + ${Number(effectiveRatePercent).toFixed(2)}% × ${termMonths}/12]): RD$${centsToDecimal(recommendedMaxPrincipalCents)}`,
     `6. Precio máximo sugerido del equipo (S_máx = P_máx ÷ [1 − ${policy.downPaymentPercent}% inicial]): RD$${centsToDecimal(recommendedMaxSalePriceCents)} (Inicial requerida: RD$${centsToDecimal(recommendedDownPaymentCents)})`,
   ];
 
