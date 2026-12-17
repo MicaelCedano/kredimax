@@ -736,6 +736,13 @@
       "when": 1797201600000,
       "tag": "0108_free_down_payment_amount",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1797288000000,
+      "tag": "0109_customer_sector_reference",
+      "breakpoints": true
     }
   ]
 }

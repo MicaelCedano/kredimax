@@ -171,6 +171,17 @@ export function NewCustomerFormWithPreview({
         />
       </label>
 
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm font-semibold text-secondary">
+          Sector / Ciudad o municipio
+          <input name="sector" maxLength={200} placeholder="Ej. Los Mina, Santo Domingo Este" className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2 text-sm font-normal"/>
+        </label>
+        <label className="block text-sm font-semibold text-secondary">
+          Referencia que le quede cerca
+          <input name="homeReference" maxLength={500} placeholder="Ej. Frente al colmado Lucas, cerca de la iglesia" className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2 text-sm font-normal"/>
+        </label>
+      </div>
+
       <HomeLocationInput inputClass={inputClass} />
 
       <div className="border-t border-line pt-3">
