@@ -95,3 +95,36 @@ export async function createTenantUser(_previous: AccountActionState, form: Form
   revalidatePath("/usuarios");
   redirect("/usuarios?estado=creado");
 }
+
+export async function deleteTenantUser(_previous: AccountActionState, form: FormData): Promise<AccountActionState> {
+  const access=await getTenantAccess("tenant.manage");
+  if (!access.ok || access.membership.role!=="tenant_admin") return {state:"forbidden"};
+  const membershipId=z.string().uuid().safeParse(value(form,"membershipId"));
+  if (!membershipId.success) return {state:"invalid"};
+  if (!isUserProvisioningConfigured()) return {state:"not-configured"};
+  const admin=createSupabaseAdminClient();
+  const target=await admin.from("tenant_memberships").select("id,user_id,role,status,branch_id").eq("id",membershipId.data).eq("tenant_id",access.membership.tenant_id).maybeSingle();
+  if (target.error) return {state:"unavailable"};
+  if (!target.data) return {state:"not-found"};
+  if (target.data.user_id===access.userId) return {state:"self"};
+  const others=await admin.from("tenant_memberships").select("id",{count:"exact",head:true}).eq("user_id",target.data.user_id).neq("id",target.data.id);
+  if (others.error) return {state:"unavailable"};
+  // Suspending goes through the locked RPC, which atomically refuses to remove the last active administrator.
+  const setStatus=(status:string)=>access.supabase.rpc("manage_tenant_membership",{p_membership_id:target.data!.id,p_role:target.data!.role,p_branch_id:target.data!.branch_id,p_status:status});
+  const wasActive=target.data.status==="active";
+  if (wasActive) {
+    const suspended=await setStatus("suspended");
+    if (suspended.error) return {state:suspended.error.message.includes("FORBIDDEN") ? "forbidden" : "last-admin"};
+  }
+  if ((others.count ?? 0)>0) {
+    // The account also works for other companies: only remove access to this one.
+    const removed=await admin.from("tenant_memberships").delete().eq("id",target.data.id);
+    if (removed.error) { if (wasActive) await setStatus("active"); return {state:"unavailable"}; }
+  } else {
+    // Accounts that own financial history are protected by foreign keys: the delete fails and nothing is lost.
+    const removed=await admin.auth.admin.deleteUser(target.data.user_id);
+    if (removed.error) { if (wasActive) await setStatus("active"); return {state:"has-history"}; }
+  }
+  revalidatePath("/usuarios");
+  redirect("/usuarios?estado=eliminado");
+}
