@@ -58,7 +58,7 @@ jobs:
           mkdir -p out
           /usr/lib/postgresql/17/bin/pg_dump "$BACKUP_DB_URL" \
             --format=custom --no-owner --no-privileges \
-            --schema=public --schema=auth --schema=storage \
+            --schema=public --schema=app_private --schema=auth --schema=storage \
             --file="out/kredimax-db-$STAMP.dump"
           # Comprobar que el archivo se puede leer y trae las tablas clave
           /usr/lib/postgresql/17/bin/pg_restore --list "out/kredimax-db-$STAMP.dump" > out/lista.txt

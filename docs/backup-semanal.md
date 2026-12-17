@@ -40,6 +40,8 @@ pg_restore --no-owner -d "<cadena de conexión destino>" db.dump
 gpg --decrypt kredimax-storage-AAAA-MM-DD.tar.gz.gpg | tar -xz
 ```
 
+El `.dump` restaura las tablas (incluida la lista de archivos de Storage), pero **no los archivos en sí**. Tras extraer el `.tar.gz`, cada carpeta de primer nivel es un bucket y la ruta dentro es el nombre del objeto. Hay que volver a subirlos al proyecto destino conservando bucket y ruta (por ejemplo `supabase storage cp -r ./customer-documents ss:///customer-documents --experimental`, o desde el panel de Supabase > Storage).
+
 ## Más adelante (VPS en Proxmox)
 
 El mismo patrón sirve: cambia solo `BACKUP_DB_URL` (o corre `pg_dump` desde el VPS con un cron) y se mantiene la carpeta de Drive y el cifrado.
