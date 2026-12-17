@@ -61,13 +61,12 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       <h1 className="text-center text-lg font-bold">CONTRATO DE FINANCIAMIENTO DE EQUIPO MÓVIL</h1>
       <p className="mt-5">Entre: YACELL TECH SRL, sociedad comercial organizada conforme a las leyes de la República Dominicana, con domicilio social en Calle Duarte, esquina Dr. Teófilo Ferry #54, La Romana, República Dominicana, disponible en el teléfono (829) 266-0404 y correo electrónico yacelltech@gmail.com, debidamente representada por su gerente general, YASSER ZOROB JIMÉNEZ, en lo adelante, “LA COMPAÑÍA”; y la persona identificada a continuación, en lo adelante, “EL CLIENTE”. Ambas serán denominadas conjuntamente “LAS PARTES”.</p>
       <h2 className="mt-6 text-center font-bold">DATOS DEL CLIENTE:</h2>
-      {lines([["Nombres y apellidos", field(customer.full_name)], ["Cédula/Pasaporte", field(customer.identity_number)], ["Teléfono", field(customer.phone)], ["Correo electrónico", BLANK], ["Dirección", field(customer.address)], ["Sector / Ciudad o municipio", field(customer.sector)], ["Referencia que le quede cerca", field(customer.home_reference)]])}
+      {lines([["Nombres y apellidos", field(customer.full_name)], ["Cédula/Pasaporte", field(customer.identity_number)], ["Teléfono", field(customer.phone)], ["Dirección", field(customer.address)], ["Sector / Ciudad o municipio", field(customer.sector)], ["Referencia que le quede cerca", field(customer.home_reference)]])}
       <h2 className="mt-6 text-center font-bold">DIRECCIÓN DE FACTURACIÓN:</h2>
       {lines([["Dirección", "Calle Duarte, esquina Dr. Teófilo Ferry #54"], ["Sector / Ciudad", "La Romana"]])}
       <h2 className="mt-6 text-center font-bold">DATOS DEL EQUIPO:</h2>
-      <p className="mt-1"><b>Marca:</b> {field(quote.device?.brand)} <b>Modelo:</b> {field(quote.device?.model)} <b>Color:</b> {BLANK}</p>
+      <p className="mt-1"><b>Marca:</b> {field(quote.device?.brand)} <b>Modelo:</b> {field(quote.device?.model)}</p>
       <p className="mt-1"><b>IMEI/Serie:</b> {field(quote.device?.imei || quote.device?.serialNumber)} <b>Estado:</b> {quote.device?.condition === "new" ? "Nuevo" : quote.device?.condition === "used" ? "Usado certificado" : "[Nuevo / Usado certificado]"}</p>
-      <p className="mt-1"><b>Accesorios incluidos:</b> {BLANK}</p>
       <h2 className="mt-6 text-center font-bold">DATOS DEL FINANCIAMIENTO:</h2>
       <table className="mt-2 w-full border-collapse text-left"><thead><tr><th className="border border-line p-1">Concepto</th><th className="border border-line p-1">Valor</th></tr></thead><tbody>{rows.map(([label, value]) => <tr key={label}><td className="border border-line p-1 font-medium">{label}</td><td className="border border-line p-1">{value}</td></tr>)}</tbody></table>
       <h2 className="mt-6 text-center font-bold">CLÁUSULAS:</h2>
