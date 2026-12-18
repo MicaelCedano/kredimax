@@ -14,6 +14,7 @@ const schema = z.object({
   idempotencyKey: z.string().uuid(),
   paymentMethod: z.enum(["cash", "bank_transfer", "card", "other"]),
   reference: z.string().trim().max(120),
+  capitalAmount: z.string().trim().regex(/^(?:0|[1-9]\d{0,8})(?:\.\d{1,2})?$/).optional().or(z.literal("")),
 });
 
 export type PaymentActionState = { state: string } | null;
@@ -30,6 +31,7 @@ export async function recordLoanPayment(_previousState: PaymentActionState, form
     idempotencyKey: String(formData.get("idempotencyKey") ?? ""),
     paymentMethod: String(formData.get("paymentMethod") ?? ""),
     reference: String(formData.get("reference") ?? ""),
+    capitalAmount: String(formData.get("capitalAmount") ?? ""),
   });
   if (!parsed.success) return { state: "invalid" };
   let validAmount = false;
@@ -41,7 +43,9 @@ export async function recordLoanPayment(_previousState: PaymentActionState, form
   let evidence;
   try { evidence = await readPaymentEvidence(formData, parsed.data.paymentMethod); }
   catch (error) { return { state: error instanceof PaymentEvidenceError ? error.code : "evidence-invalid" }; }
-  const { data: paymentId, error } = await access.supabase.rpc("record_loan_payment_with_evidence", {
+  const capitalCents = parsed.data.capitalAmount ? parseMoneyToCents(parsed.data.capitalAmount) : 0n;
+  const withCapital = capitalCents > 0n;
+  const paymentArgs = {
     p_loan_id: parsed.data.loanId,
     p_amount: parsed.data.amount,
     p_idempotency_key: parsed.data.idempotencyKey,
@@ -49,9 +53,17 @@ export async function recordLoanPayment(_previousState: PaymentActionState, form
     p_reference: parsed.data.reference || null,
     p_evidence_image: evidence.image,
     p_signed_receipt_attested: evidence.signedReceiptAttested,
-  });
+  };
+  const { data: paymentId, error } = withCapital
+    ? await access.supabase.rpc("record_loan_payment_with_capital", { ...paymentArgs, p_capital: parsed.data.capitalAmount })
+    : await access.supabase.rpc("record_loan_payment_with_evidence", paymentArgs);
   if (error) {
-    const state = error.message.includes("CASH_ALREADY_CLOSED") ? "cash-closed" : error.message.includes("EXCEEDS_BALANCE") ? "exceeds-balance" : error.message.includes("IDEMPOTENCY_EVIDENCE_CONFLICT") ? "evidence-conflict" : "save-error";
+    const capitalErrors: [string, string][] = [
+      ["CAPITAL_ONLY_ON_PAYDAY", "capital-day"], ["CAPITAL_REQUIRES_CURRENT_PAID", "capital-current"], ["CAPITAL_TOO_LARGE", "capital-large"],
+      ["CAPITAL_TOO_SMALL", "capital-small"], ["CAPITAL_NO_REMAINING_INSTALLMENTS", "capital-none"],
+    ];
+    const capitalState = capitalErrors.find(([code]) => error.message.includes(code))?.[1];
+    const state = capitalState ?? (error.message.includes("CASH_ALREADY_CLOSED") ? "cash-closed" : error.message.includes("EXCEEDS_BALANCE") ? "exceeds-balance" : error.message.includes("IDEMPOTENCY_EVIDENCE_CONFLICT") ? "evidence-conflict" : "save-error");
     return { state };
   }
 

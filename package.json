@@ -31,6 +31,7 @@
     "db:test:agenda": "node scripts/test-collection-activities.mjs",
     "db:test:vouchers": "node scripts/test-receipt-directory.mjs",
     "verify:local": "npm run db:preflight:local && npm run verify:code && npm run db:migrate && npm run db:preflight:local && npm run db:test:local && npm run db:test:backup:local",
+    "db:test:capital": "node scripts/test-capital-payment.mjs",
     "db:test:evidence": "node scripts/test-payment-evidence.mjs",
     "db:test:concurrency": "node scripts/run-local-financial-test.mjs --concurrency-only"
   },
