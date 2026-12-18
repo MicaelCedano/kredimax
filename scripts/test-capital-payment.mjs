@@ -54,6 +54,10 @@ try { try { await sql.begin(async tx => {
   assert.equal((await tx`SELECT amount::text FROM public.payments WHERE id=${payment}`)[0].amount, '16450.00');
   assert.equal((await tx`SELECT sum(amount)::text AS t FROM public.ledger_entries WHERE payment_id=${payment}`)[0].t, '16450.00');
   assert.equal((await tx`SELECT count(*)::integer AS n FROM public.payment_evidence WHERE payment_id=${payment}`)[0].n, 1);
+  const [{ extras }] = await tx`SELECT public.tenant_dashboard_extras(${tenant}) AS extras`;
+  assert.equal(extras.earnings.reduce((sum, row) => sum + Number(row.collected), 0), 16450);
+  // Reintento con otro método o referencia no se acepta como el mismo pago.
+  await reject(sp => sp`SELECT public.record_loan_payment_with_capital(${loan},6450,10000,${key},'bank_transfer','OTRA',${image},false)`, /IDEMPOTENCY_KEY_REUSED/);
   // Reverso: devuelve cuotas a su monto anterior y el pago a cero.
   await tx`SELECT public.reverse_loan_payment(${payment},'Prueba de reverso con capital')`;
   const restored = await amounts();

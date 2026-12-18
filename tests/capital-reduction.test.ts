@@ -35,6 +35,8 @@ describe("calculateCapitalReduction", () => {
     for (const row of result.adjusted) expect(Number(row.after) % 50).toBe(0);
     expect(Number(result.adjusted[0].after)).toBeGreaterThan(Number(result.adjusted[1].after));
     expect(Number(result.remainingAfter)).toBeLessThan(19000 - 3000);
+    // El ahorro informado es el real, ya con el redondeo a RD$50.
+    expect(Number(result.savedInterest)).toBe(19000 - 3000 - Number(result.remainingAfter));
   });
   it("rechaza abonos demasiado grandes o demasiado pequeños", () => {
     expect(() => calculateCapitalReduction({ installments: installments(2), capital: "20000", annualRatePercent: "72", periodsPerMonth: 2 })).toThrow();

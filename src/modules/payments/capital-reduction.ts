@@ -55,7 +55,8 @@ export function calculateCapitalReduction(input: CapitalReductionInput): Capital
   const newTotal = after.reduce((sum, value) => sum + value, 0n);
   if (newTotal >= oldTotal - capital) throw new Error("El abono es muy pequeño para bajar la cuota.");
   return {
-    savedInterest: money(saved),
+    // Lo que realmente se deja de cobrar, ya con el redondeo a RD$50.
+    savedInterest: money(oldTotal - capital - newTotal),
     remainingBefore: money(oldTotal),
     remainingAfter: money(newTotal),
     adjusted: input.installments.map((row, index) => ({ id: row.id, before: money(amounts[index]), after: money(after[index]) })),

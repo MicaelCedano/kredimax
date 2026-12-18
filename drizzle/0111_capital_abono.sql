@@ -53,11 +53,14 @@ BEGIN
   SELECT l.tenant_id,l.interest_rate,l.branch_id,t.timezone INTO v_tenant,v_rate,v_branch,v_tz
     FROM public.loans l JOIN public.tenants t ON t.id=l.tenant_id WHERE l.id=p_loan_id FOR UPDATE OF l;
   IF NOT FOUND THEN RAISE EXCEPTION 'LOAN_NOT_FOUND' USING ERRCODE='23503'; END IF;
-  -- Reintento con la misma llave: devuelve el mismo pago.
+  IF NOT app_private.has_branch_permission(v_tenant,v_branch,'payments.record') THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501'; END IF;
+  -- Reintento con la misma llave: solo si es exactamente la misma solicitud (monto, abono, método, referencia, quien cobra y evidencia).
   SELECT p.id INTO v_existing FROM public.payments p WHERE p.tenant_id=v_tenant AND p.idempotency_key=p_idempotency_key;
   IF FOUND THEN
     IF NOT EXISTS(SELECT 1 FROM public.payments p JOIN public.loan_capital_reductions r ON r.payment_id=p.id
-      WHERE p.id=v_existing AND p.loan_id=p_loan_id AND p.amount=p_amount+p_capital AND r.extra_amount=p_capital AND p.reversed_at IS NULL) THEN
+      WHERE p.id=v_existing AND p.loan_id=p_loan_id AND p.amount=p_amount+p_capital AND r.extra_amount=p_capital AND p.reversed_at IS NULL
+        AND p.received_by=v_user AND p.payment_method=p_payment_method AND p.reference IS NOT DISTINCT FROM nullif(btrim(p_reference),'')
+        AND (p_evidence_image IS NULL OR EXISTS(SELECT 1 FROM public.payment_evidence e WHERE e.payment_id=p.id AND e.image_sha256=encode(sha256(p_evidence_image),'hex')))) THEN
       RAISE EXCEPTION 'IDEMPOTENCY_KEY_REUSED' USING ERRCODE='22023';
     END IF;
     RETURN v_existing;
@@ -99,6 +102,8 @@ BEGIN
   -- El redondeo hacia arriba a RD$50 no puede dejar la deuda igual o mayor: el abono debe bajar la cuota.
   IF v_new_total>=v_old_total-p_capital THEN RAISE EXCEPTION 'CAPITAL_TOO_SMALL' USING ERRCODE='22023'; END IF;
 
+  -- Lo que realmente se deja de cobrar, ya con el redondeo a RD$50.
+  v_saved:=greatest(0,v_old_total-p_capital-v_new_total);
   UPDATE public.installments i SET amount_due=(e->>'after')::numeric
     FROM jsonb_array_elements(v_adjusted) e WHERE i.id=(e->>'id')::uuid AND i.tenant_id=v_tenant;
   INSERT INTO public.loan_capital_reductions(tenant_id,loan_id,payment_id,extra_amount,saved_interest,remaining_before,remaining_after,adjusted,created_by)
@@ -146,6 +151,24 @@ BEGIN
     ||' LOOP UPDATE public.installments SET amount_due=v_allocation.before_amt WHERE id=v_allocation.installment_id AND tenant_id=v_tenant_id'
     ||' AND amount_due=v_allocation.after_amt AND amount_paid=0; IF NOT FOUND THEN RAISE EXCEPTION ''REVERSAL_BALANCE_CONFLICT'' USING ERRCODE=''23514''; END IF; END LOOP; '
     ||v_old2);
+  EXECUTE v_new;
+END
+$migration$;
+--> statement-breakpoint
+-- Ganancias del inicio: el abono a capital no es ganancia, y el total del contrato incluye lo abonado a capital.
+DO $migration$
+DECLARE
+  v_sig constant regprocedure := 'public.tenant_dashboard_extras(uuid)'::regprocedure;
+  v_def text := pg_get_functiondef(v_sig);
+  v_new text;
+  v_a constant text := 'CASE WHEN sum(i.amount_due)>0 THEN greatest(0,(sum(i.amount_due)-l.principal)/sum(i.amount_due)) ELSE 0 END AS r';
+  v_b constant text := 'FROM public.loans l JOIN public.installments i ON i.tenant_id=l.tenant_id AND i.loan_id=l.id';
+  v_c constant text := 'GROUP BY l.id,l.customer_id,l.principal,l.status';
+BEGIN
+  IF position(v_a IN v_def)=0 OR position(v_b IN v_def)=0 OR position(v_c IN v_def)=0 THEN RAISE EXCEPTION 'No se pudo parchar las ganancias'; END IF;
+  v_new:=replace(v_def,v_a,'CASE WHEN sum(i.amount_due)+cap.e>0 THEN greatest(0,(sum(i.amount_due)+cap.e-l.principal)/(sum(i.amount_due)+cap.e)) ELSE 0 END AS r');
+  v_new:=replace(v_new,v_b,v_b||' LEFT JOIN LATERAL (SELECT coalesce(sum(r2.extra_amount),0) AS e FROM public.loan_capital_reductions r2 JOIN public.payments p2 ON p2.tenant_id=r2.tenant_id AND p2.id=r2.payment_id WHERE r2.tenant_id=l.tenant_id AND r2.loan_id=l.id AND p2.reversed_at IS NULL) cap ON true');
+  v_new:=replace(v_new,v_c,v_c||',cap.e');
   EXECUTE v_new;
 END
 $migration$;
