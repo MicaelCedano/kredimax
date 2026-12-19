@@ -21,9 +21,10 @@ const money = (value: number) => Math.round(value * 100) / 100;
 export async function loadPortalData(customerId: string, tenantId: string): Promise<PortalData> {
   const admin = createSupabaseAdminClient();
   const today = isoDateInTimeZone(new Date());
-  const { data: loanRows } = await admin.from("loans")
+  const { data: loanRows, error: loanError } = await admin.from("loans")
     .select("id,status,contract_id,device_id,installment_count").eq("tenant_id", tenantId).eq("customer_id", customerId)
     .in("status", ["active", "paid_off"]).order("created_at", { ascending: false });
+  if (loanError) throw new Error("No se pudieron cargar los financiamientos.");
   const loans = loanRows ?? [];
   const empty: PortalData = { loans: [], payments: [], remaining: 0, lateFees: 0, overdueAmount: 0, overdueCount: 0, next: null };
   if (!loans.length) return empty;
@@ -36,6 +37,8 @@ export async function loadPortalData(customerId: string, tenantId: string): Prom
     admin.from("payments").select("id,loan_id,amount,received_at,payment_method,receipt_number").eq("tenant_id", tenantId).in("loan_id", loanIds).is("reversed_at", null).order("received_at", { ascending: false }).limit(200),
     admin.from("late_fees").select("amount,amount_paid,waived_amount,status").eq("tenant_id", tenantId).in("loan_id", loanIds).eq("status", "open"),
   ]);
+  // Nunca mostrar saldo cero si falló una consulta financiera.
+  if (devices.error || contracts.error || installments.error || payments.error || fees.error) throw new Error("No se pudo cargar tu información.");
   const deviceName = new Map((devices.data ?? []).map((d) => [d.id, `${d.brand} ${d.model}`.trim()]));
   const contractNumber = new Map((contracts.data ?? []).map((c) => [c.id, c.contract_number]));
 
