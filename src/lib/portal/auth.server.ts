@@ -59,7 +59,9 @@ export async function portalLogin(cedulaInput: string, password: string, useCook
         failed_attempts: nextLock ? 0 : nextAttempts,
         locked_until: nextLock ? new Date(now + LOCK_MINUTES * 60000).toISOString() : null,
         updated_at: new Date().toISOString(),
-      }).eq("customer_id", customer.id).eq("failed_attempts", current).is("locked_until", null).select("customer_id");
+      }).eq("customer_id", customer.id).eq("failed_attempts", current)
+        // Un bloqueo vencido no impide contar; uno activo no se toca.
+        .or(`locked_until.is.null,locked_until.lt.${new Date(now).toISOString()}`).select("customer_id");
       if (updated?.length) break;
     }
     return lock ? { ok: false, reason: "locked", minutes: LOCK_MINUTES } : { ok: false, reason: "invalid" };
