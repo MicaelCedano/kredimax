@@ -31,4 +31,17 @@ describe("receipt pdf", () => {
     expect(Buffer.from(pdf.slice(0, 5)).toString()).toBe("%PDF-");
     expect(pdf.length).toBeGreaterThan(1500);
   });
+
+  it("continues on extra pages when a payment covers many installments", async () => {
+    const { PDFDocument } = await import("pdf-lib");
+    const { buildReceiptPdf } = await import("../src/lib/portal/receipt-pdf");
+    const installments = Array.from({ length: 30 }, (_, i) => ({ sequence: i + 1, dueDate: "2027-01-15", amount: 6450 }));
+    const pdf = await buildReceiptPdf({
+      company: "KrediMax", receiptNumber: "REC-2026-000120", paymentId: "60ab6b81-5bf3-4cbb-9617-0581249f25d2", paidAt: "2026-12-18T15:30:00Z", amount: 193500,
+      method: "cash", reference: null, kind: "installment", customerName: "CLIENTE DE PRUEBA", cedula: "402-2337471-7",
+      contractNumber: "FIN-2026-000013", device: "Equipo", lateFee: 500, capital: null, installments,
+    });
+    const doc = await PDFDocument.load(pdf);
+    expect(doc.getPageCount()).toBeGreaterThan(1);
+  });
 });

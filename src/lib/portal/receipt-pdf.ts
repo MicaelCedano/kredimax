@@ -18,7 +18,7 @@ export async function buildReceiptPdf(r: PortalReceipt): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Recibo ${r.receiptNumber ?? r.paymentId}`);
   pdf.setProducer("KrediMax");
-  const page = pdf.addPage([595, 842]);
+  let page = pdf.addPage([595, 842]);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const navy = rgb(0.07, 0.16, 0.29), blue = rgb(0, 0.42, 0.88), ink = rgb(0.11, 0.11, 0.12), muted = rgb(0.43, 0.43, 0.45), line = rgb(0.9, 0.9, 0.92);
@@ -58,22 +58,27 @@ export async function buildReceiptPdf(r: PortalReceipt): Promise<Uint8Array> {
 
   page.drawText("Aplicación del pago", { x: left, y, size: 12, font: bold, color: ink });
   y -= 22;
+  const ensureRoom = () => {
+    if (y < 110) { page = pdf.addPage([595, 842]); y = 842 - 60; }
+  };
   const item = (label: string, amount: number) => {
+    ensureRoom();
     page.drawText(safe(label), { x: left, y, size: 11, font: regular, color: ink });
     const text = money(amount);
     page.drawText(text, { x: right - bold.widthOfTextAtSize(text, 11), y, size: 11, font: bold, color: ink });
     y -= 20;
   };
   if (r.lateFee > 0) item("Mora", r.lateFee);
-  for (const row of r.installments.slice(0, 18)) item(`Cuota ${row.sequence} (vence ${longDate(row.dueDate)})`, row.amount);
-  if (r.installments.length > 18) { page.drawText(`... y ${r.installments.length - 18} cuotas más`, { x: left, y, size: 10, font: regular, color: muted }); y -= 20; }
+  for (const row of r.installments) item(`Cuota ${row.sequence} (vence ${longDate(row.dueDate)})`, row.amount);
   if (r.capital) {
     item("Abono a capital", r.capital.extra);
+    ensureRoom();
     page.drawText(`Interés ahorrado: ${money(r.capital.savedInterest)} · Capital pendiente: ${money(r.capital.remainingAfter)}`, { x: left, y, size: 9, font: regular, color: muted });
     y -= 20;
   }
   if (!r.installments.length && !r.lateFee && !r.capital) item("Pago aplicado a tu financiamiento", r.amount);
 
+  ensureRoom();
   y -= 6;
   page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 1, color: line });
   y -= 22;
