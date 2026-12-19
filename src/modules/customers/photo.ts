@@ -21,3 +21,22 @@ export async function prepareCustomerPhoto(bytes: Buffer, contentType: string) {
   if (photo.length > 1024 * 1024) throw new Error("La imagen es demasiado grande. Elige otra foto.");
   return photo;
 }
+
+/**
+ * Cuts the holder's portrait out of a photographed/scanned cédula. The Dominican card always prints the
+ * portrait in the same spot (left side), so a fixed proportional crop is used instead of face detection.
+ * Returns null when the file is not a usable landscape card image (e.g. a PDF).
+ */
+export async function extractCedulaPortrait(bytes: Buffer) {
+  try {
+    const oriented = await sharp(bytes, { limitInputPixels: 50_000_000, failOn: "none" }).rotate().toBuffer({ resolveWithObject: true });
+    const { width, height, pages } = { ...oriented.info, pages: 1 };
+    if (!width || !height || (pages ?? 1) > 1 || width < 400 || width < height * 1.2) return null;
+    const left = Math.round(width * 0.035), top = Math.round(height * 0.2);
+    const cropWidth = Math.round(width * 0.33), cropHeight = Math.round(height * 0.64);
+    const photo = await sharp(oriented.data)
+      .extract({ left, top, width: cropWidth, height: cropHeight })
+      .resize(480, 480, { fit: "cover", position: "top" }).webp({ quality: 82 }).toBuffer();
+    return photo.length <= 1024 * 1024 ? photo : null;
+  } catch { return null; }
+}

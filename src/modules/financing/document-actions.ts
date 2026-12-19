@@ -31,9 +31,10 @@ export async function uploadApplicationDocument(_previous: CustomerDocumentUploa
   }
   const stored = await storeCustomerDocument(access.supabase, {
     tenantId: access.membership.tenant_id, customerId: application.customer_id, applicationId: parsed.data.applicationId,
-    type: parsed.data.type, bytes: file.bytes, mimeType: file.mimeType,
+    type: parsed.data.type, bytes: file.bytes, mimeType: file.mimeType, profilePhotoUserId: access.userId,
   });
   if ("error" in stored) return { error: customerDocumentErrorMessages[stored.error] };
   revalidatePath(`/solicitudes/${parsed.data.applicationId}`);
+  revalidatePath("/clientes");
   return { saved: true };
 }
