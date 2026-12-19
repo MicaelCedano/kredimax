@@ -5,6 +5,7 @@ import { buildNoticeEvents, UPCOMING_DAYS, type PendingFee, type PendingInstallm
 
 type Access = Extract<Awaited<ReturnType<typeof getTenantAccess>>, { ok: true }>;
 const CHUNK = 100;
+export const NO_REPLY_AFTER_HOURS = 24;
 
 function chunks<T>(items: T[]) {
   const out: T[][] = [];
@@ -12,7 +13,7 @@ function chunks<T>(items: T[]) {
   return out;
 }
 
-export type SentNotice = { id: string; customerId: string; customerName: string; templateKey: string; eventKind: string | null; sentAt: string; sentByName: string | null };
+export type SentNotice = { id: string; customerId: string; customerName: string; templateKey: string; eventKind: string | null; sentAt: string; sentByName: string | null; replyStatus: "replied" | "no_reply" | null; replyNote: string | null; replyAt: string | null; replyByName: string | null };
 
 /** Clientes con aviso pendiente (por vencer, vencido o mora) y constancias de envíos recientes. Falla de forma explícita. */
 export async function loadNoticeBoard(access: Access) {
@@ -60,7 +61,7 @@ export async function loadNoticeBoard(access: Access) {
   const notices: PendingNotice[] = noticeRows.map((r) => ({ id: r.id, customerId: r.customer_id, installmentId: r.installment_id, eventKind: r.event_kind, status: r.status }));
   const events = buildNoticeEvents({ today, installments, fees, notices });
 
-  const sentResult = await access.supabase.from("whatsapp_notices").select("id,customer_id,template_key,event_kind,sent_at,sent_by_name")
+  const sentResult = await access.supabase.from("whatsapp_notices").select("id,customer_id,template_key,event_kind,sent_at,sent_by_name,reply_status,reply_note,reply_at,reply_by_name")
     .eq("tenant_id", tenantId).eq("status", "sent").order("sent_at", { ascending: false }).limit(200);
   if (sentResult.error) throw sentResult.error;
   const sentRows = sentResult.data ?? [];
@@ -69,6 +70,9 @@ export async function loadNoticeBoard(access: Access) {
     const { data } = await access.supabase.from("customers").select("id,full_name,phone").eq("tenant_id", tenantId).in("id", ids);
     for (const c of data ?? []) customerById.set(c.id as string, { name: c.full_name as string, phone: (c.phone as string | null) ?? null });
   }
-  const sent: SentNotice[] = sentRows.map((r) => ({ id: r.id, customerId: r.customer_id, customerName: customerById.get(r.customer_id)?.name ?? "Cliente", templateKey: r.template_key, eventKind: r.event_kind, sentAt: r.sent_at as string, sentByName: r.sent_by_name }));
-  return { today, events, customerById, sent };
+  const sent: SentNotice[] = sentRows.map((r) => ({ id: r.id, customerId: r.customer_id, customerName: customerById.get(r.customer_id)?.name ?? "Cliente", templateKey: r.template_key, eventKind: r.event_kind, sentAt: r.sent_at as string, sentByName: r.sent_by_name, replyStatus: r.reply_status, replyNote: r.reply_note, replyAt: r.reply_at, replyByName: r.reply_by_name }));
+  // Sin respuesta: marcado «no respondió», o enviado hace más de un día sin respuesta registrada.
+  const cutoff = Date.now() - NO_REPLY_AFTER_HOURS * 3600_000;
+  const unanswered = sent.filter((n) => n.replyStatus === "no_reply" || (n.replyStatus === null && new Date(n.sentAt).getTime() < cutoff));
+  return { today, events, customerById, sent, unanswered };
 }
