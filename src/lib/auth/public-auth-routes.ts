@@ -12,7 +12,7 @@ export function isMobileApiRoute(pathname: string): boolean {
 
 // El portal de clientes (/cliente) usa su propia sesión por cookie, no la de Supabase Auth.
 export function isPortalRoute(pathname: string): boolean {
-  return pathname === "/cliente" || pathname.startsWith("/cliente/") || pathname === "/cliente.webmanifest";
+  return pathname === "/api/cliente" || pathname.startsWith("/api/cliente/") || pathname === "/cliente" || pathname.startsWith("/cliente/") || pathname === "/cliente.webmanifest";
 }
 
 export function isPublicRoute(pathname: string): boolean {
