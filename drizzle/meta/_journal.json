@@ -827,6 +827,13 @@
       "when": 1797822000000,
       "tag": "0120_late_fee_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1797822001000,
+      "tag": "0123_collections_next_installment_only",
+      "breakpoints": true
     }
   ]
 }
