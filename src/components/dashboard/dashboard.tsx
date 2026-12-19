@@ -28,7 +28,7 @@ export type DashboardData = {
 
 export function Dashboard({ data, mode }: { data: DashboardData; mode: "live" | "demo" | "error" }) {
   const cards = [
-    { title: "Saldo de cuotas activas", value: formatDop(data.money.activeBalance), icon: Banknote },
+    { title: "Capital invertido", value: data.earnings ? formatDop(data.earnings.invested) : "No disponible", icon: Banknote },
     { title: "Cobros registrados", value: formatDop(data.money.received), icon: CreditCard },
     { title: "Clientes", value: data.counts.customers.toLocaleString("es-DO"), icon: Users },
     { title: "Financiamientos activos", value: data.counts.activeLoans.toLocaleString("es-DO"), icon: Smartphone },
