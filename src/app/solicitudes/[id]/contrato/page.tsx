@@ -5,6 +5,7 @@ import { getTenantAccess } from "@/lib/security/tenant-access";
 import { centsToDecimal, decimalToCents, formatDop } from "@/lib/format-money";
 import { loadHandoverContext } from "@/modules/financing/handover-context.server";
 import clauses from "@/modules/financing/contract-clauses.json";
+import { LATE_FEE_CLAUSE_TOKEN, lateFeeClause } from "@/modules/financing/late-fee-clause";
 
 export const metadata = { title: "Contrato de financiamiento | KrediMax", robots: { index: false, follow: false } };
 
@@ -29,6 +30,8 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const context = await loadHandoverContext(id, access);
   if (!context) notFound();
   const { customer, loan, contract, quote } = context;
+  const { data: lateFeePolicy } = await access.supabase.from("financing_settings").select("late_fee_enabled,late_fee_percent,late_fee_grace_days,late_fee_model").eq("tenant_id", access.membership.tenant_id).maybeSingle();
+  const lateFeeText = lateFeeClause(lateFeePolicy);
   const field = (value?: string | null) => value?.trim() || BLANK;
   const money = (value?: string | null) => { if (value == null) return BLANK; try { return formatDop(value); } catch { return BLANK; } };
   const charges = (() => { try { return quote.legalExpenses == null && quote.proposedAdjustment == null ? null : formatDop(centsToDecimal(decimalToCents(quote.legalExpenses ?? "0") + decimalToCents(quote.proposedAdjustment ?? "0"))); } catch { return null; } })();
@@ -71,7 +74,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       <table className="mt-2 w-full border-collapse text-left"><thead><tr><th className="border border-line p-1">Concepto</th><th className="border border-line p-1">Valor</th></tr></thead><tbody>{rows.map(([label, value]) => <tr key={label}><td className="border border-line p-1 font-medium">{label}</td><td className="border border-line p-1">{value}</td></tr>)}</tbody></table>
       <h2 className="mt-6 text-center font-bold">CLÁUSULAS:</h2>
       <p className="mt-3">1. Objeto y entrega. 1.1. LA COMPAÑÍA vende y financia a EL CLIENTE el equipo descrito en la sección “DATOS DEL EQUIPO”, para su uso como destinatario final. 1.2. EL CLIENTE declara haber recibido el equipo y sus accesorios en condiciones satisfactorias. 1.3. La entrega no limita los derechos derivados de defectos, vicios y garantía limitada.</p>
-      {clauses.map((clause, index) => <p className="mt-3" key={index}>{clause}</p>)}
+      {clauses.map((clause, index) => <p className="mt-3" key={index}>{clause.replace(LATE_FEE_CLAUSE_TOKEN, lateFeeText)}</p>)}
       <p className="mt-6">Hecho y firmado, libre, voluntariamente y de buena fe, en tres (3) originales de un mismo tenor y efecto, para cada una de las partes y para el registro correspondiente. En la ciudad, municipio y provincia de La Romana, República Dominicana, {issueDateText()}.</p>
       <div className="mt-12 grid grid-cols-2 gap-8"><p>__________________________________<br/>POR LA COMPAÑÍA<br/>Nombre: KREDIMAX</p><p>__________________________________<br/>EL CLIENTE<br/>Nombre: {field(customer.full_name)}<br/>Cédula/Pasaporte: {field(customer.identity_number)}</p></div>
       <p className="mt-8">Aceptación específica de las cláusulas 21 (bloqueo remoto MDM) y 22 (prohibición de manipulación del equipo): EL CLIENTE confirma que se le explicaron y las acepta. MDM instalado y activo en el equipo: [__] sí. Iniciales de EL CLIENTE: ________</p>
