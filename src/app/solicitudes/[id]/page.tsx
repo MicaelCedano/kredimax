@@ -80,7 +80,7 @@ export default async function CreditApplicationDetailPage({ params, searchParams
   };
   const isSchedulePreview = ["pending", "documents_requested"].includes(application.status);
   const quote = isSchedulePreview && savedQuote.schedule?.length && (savedQuote.frequency === "monthly" || savedQuote.frequency === "fortnightly")
-    ? { ...savedQuote, ...quoteDatesFromApproval({ frequency: savedQuote.frequency, firstInstallmentDate: savedQuote.firstInstallmentDate ?? "", finalDueDate: savedQuote.finalDueDate ?? "", schedule: savedQuote.schedule }, isoDateInTimeZone(new Date())) }
+    ? { ...savedQuote, ...quoteDatesFromApproval({ frequency: savedQuote.frequency, firstInstallmentDate: savedQuote.firstInstallmentDate ?? "", finalDueDate: savedQuote.finalDueDate ?? "", schedule: savedQuote.schedule, baseInterest: savedQuote.baseInterest, proposedAdjustment: savedQuote.proposedAdjustment, totalCustomerPays: savedQuote.totalCustomerPays }, isoDateInTimeZone(new Date())) }
     : savedQuote;
   const adjustmentRequired = quote.adjustmentRequiresApproval ?? Number(quote.proposedAdjustment ?? 0) > 0;
   const canReview = reviewAccess.ok && (reviewAccess.membership.role === "tenant_admin" || !reviewAccess.membership.branch_id || reviewAccess.membership.branch_id === application.branch_id) && ["pending", "documents_requested"].includes(application.status);

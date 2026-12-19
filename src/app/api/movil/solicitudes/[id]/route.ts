@@ -13,7 +13,7 @@ const validId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 type Quote = EvaluationQuote & {
   applicant?: EvaluationQuote["applicant"] & { customerName?: string; phone?: string | null; address?: string | null };
   device?: { brand?: string; model?: string; condition?: string; imei?: string | null; serialNumber?: string | null };
-  deviceCost?: string; downPayment?: string; downPaymentPercent?: string; principal?: string; annualRatePercent?: string;
+  deviceCost?: string; baseInterest?: string; downPayment?: string; downPaymentPercent?: string; principal?: string; annualRatePercent?: string;
   totalCustomerPays?: string; installmentCount?: number; termMonths?: number; firstInstallmentDate?: string; finalDueDate?: string;
   proposedAdjustment?: string; recoveryMet?: boolean; paymentDistribution?: string;
   schedule?: { sequence: number; dueDate: string; amount: string; principal: string; interest: string; legalExpenses: string; proposedAdjustment: string }[];
@@ -38,7 +38,7 @@ export async function GET(request: Request, { params }: Context) {
   // Igual que la ficha web: al aprobar, el cronograma se reprograma desde la fecha de aprobación, así que la vista previa debe mostrar esas fechas.
   const isPreview = ["pending", "documents_requested"].includes(application.status);
   const quote: Quote = isPreview && savedQuote.schedule?.length && (savedQuote.frequency === "monthly" || savedQuote.frequency === "fortnightly")
-    ? { ...savedQuote, ...quoteDatesFromApproval({ frequency: savedQuote.frequency, firstInstallmentDate: savedQuote.firstInstallmentDate ?? "", finalDueDate: savedQuote.finalDueDate ?? "", schedule: savedQuote.schedule }, isoDateInTimeZone(new Date())) }
+    ? { ...savedQuote, ...quoteDatesFromApproval({ frequency: savedQuote.frequency, firstInstallmentDate: savedQuote.firstInstallmentDate ?? "", finalDueDate: savedQuote.finalDueDate ?? "", schedule: savedQuote.schedule, baseInterest: savedQuote.baseInterest, proposedAdjustment: savedQuote.proposedAdjustment, totalCustomerPays: savedQuote.totalCustomerPays }, isoDateInTimeZone(new Date())) }
     : savedQuote;
   const [{ data: customer }, history, policy, { data: events }, { data: documents }] = await Promise.all([
     access.supabase.from("customers").select(customerColumns).eq("id", application.customer_id).eq("tenant_id", tenantId).maybeSingle(),
