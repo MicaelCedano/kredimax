@@ -10,13 +10,14 @@ export const PORTAL_COOKIE = "kmx_cliente";
 
 export type PortalSession = { customerId: string; tenantId: string; fullName: string; cedula: string; mustChange: boolean };
 export type PortalLoginResult =
-  | { ok: true; mustChange: boolean }
+  | { ok: true; mustChange: boolean; token: string }
   | { ok: false; reason: "invalid" | "locked" | "unavailable"; minutes?: number };
 
 // Para que una cédula inexistente tarde lo mismo que una clave equivocada.
 const dummyHash = hashPassword("kredimax-dummy");
 
-export async function portalLogin(cedulaInput: string, password: string): Promise<PortalLoginResult> {
+/** `useCookie: false` es para la app Android: recibe el token en la respuesta en vez de una cookie. */
+export async function portalLogin(cedulaInput: string, password: string, useCookie = true): Promise<PortalLoginResult> {
   const cedula = normalizeCedula(cedulaInput);
   if (!cedula || !password || password.length > 128) { verifyPassword("x", dummyHash); return { ok: false, reason: "invalid" }; }
   let admin;
@@ -67,24 +68,30 @@ export async function portalLogin(cedulaInput: string, password: string): Promis
   await admin.from("customer_portal_accounts").update({
     failed_attempts: 0, locked_until: null, last_login_at: new Date().toISOString(),
   }).eq("customer_id", customer.id);
-  await startSession(customer.id);
-  return { ok: true, mustChange: account.must_change };
+  const token = await startSession(customer.id, useCookie);
+  return { ok: true, mustChange: account.must_change, token };
 }
 
-async function startSession(customerId: string) {
+async function startSession(customerId: string, useCookie: boolean) {
   const admin = createSupabaseAdminClient();
   const { token, hash } = newSessionToken();
   const expires = new Date(Date.now() + SESSION_DAYS * 86400000);
   await admin.from("customer_portal_sessions").delete().lt("expires_at", new Date().toISOString());
   const { error } = await admin.from("customer_portal_sessions").insert({ token_hash: hash, customer_id: customerId, expires_at: expires.toISOString() });
   if (error) throw new Error("No se pudo crear la sesión.");
-  (await cookies()).set(PORTAL_COOKIE, token, {
-    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires,
-  });
+  if (useCookie) {
+    (await cookies()).set(PORTAL_COOKIE, token, {
+      httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires,
+    });
+  }
+  return token;
 }
 
 export async function getPortalSession(): Promise<PortalSession | null> {
-  const token = (await cookies()).get(PORTAL_COOKIE)?.value;
+  return getPortalSessionByToken((await cookies()).get(PORTAL_COOKIE)?.value);
+}
+
+export async function getPortalSessionByToken(token: string | undefined | null): Promise<PortalSession | null> {
   if (!token) return null;
   let admin;
   try { admin = createSupabaseAdminClient(); } catch { return null; }
@@ -102,16 +109,16 @@ export async function getPortalSession(): Promise<PortalSession | null> {
   };
 }
 
-export async function portalLogout() {
-  const jar = await cookies();
-  const token = jar.get(PORTAL_COOKIE)?.value;
+export async function portalLogout(tokenOverride?: string) {
+  const jar = tokenOverride ? null : await cookies();
+  const token = tokenOverride ?? jar?.get(PORTAL_COOKIE)?.value;
   if (token) {
     try { await createSupabaseAdminClient().from("customer_portal_sessions").delete().eq("token_hash", hashToken(token)); } catch { /* la cookie se borra igual */ }
   }
-  jar.delete(PORTAL_COOKIE);
+  jar?.delete(PORTAL_COOKIE);
 }
 
-export async function portalChangePassword(session: PortalSession, current: string, next: string): Promise<string | null> {
+export async function portalChangePassword(session: PortalSession, current: string, next: string, tokenOverride?: string): Promise<string | null> {
   const problem = validateNewPassword(next, session.cedula);
   if (problem) return problem;
   const admin = createSupabaseAdminClient();
@@ -122,7 +129,7 @@ export async function portalChangePassword(session: PortalSession, current: stri
   }).eq("customer_id", session.customerId);
   if (error) return "No se pudo guardar la clave. Inténtalo otra vez.";
   // Cierra las demás sesiones del cliente y deja solo la actual.
-  const token = (await cookies()).get(PORTAL_COOKIE)?.value;
+  const token = tokenOverride ?? (await cookies()).get(PORTAL_COOKIE)?.value;
   await admin.from("customer_portal_sessions").delete().eq("customer_id", session.customerId).neq("token_hash", token ? hashToken(token) : "");
   return null;
 }

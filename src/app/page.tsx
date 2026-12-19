@@ -80,7 +80,7 @@ export default async function HomePage() {
     upcoming,
     recent,
     chart,
-    earnings: !extrasOk ? null : { invested: String(extras.invested ?? "0"), today, hourNow: Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Santo_Domingo", hour: "2-digit", hourCycle: "h23" }).format(new Date())), hours: earningHours, days: earningDays },
+    earnings: !extrasOk ? null : { invested: String(extras.invested ?? "0"), downPayments: String(extras.downPayments ?? "0"), installmentPayments: String(extras.installmentPayments ?? "0"), today, hourNow: Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Santo_Domingo", hour: "2-digit", hourCycle: "h23" }).format(new Date())), hours: earningHours, days: earningDays },
     levelStats: !levelResult.error && levelResult.data && typeof levelResult.data === "object" ? (levelResult.data as LevelStats) : null,
     overdueClients: !extrasOk ? null : { total: extraNumber("overdueCustomers"), one: extraNumber("overdueOne"), two: extraNumber("overdueTwo"), threePlus: extraNumber("overdueThreePlus") },
   };
