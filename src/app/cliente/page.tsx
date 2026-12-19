@@ -1,0 +1,81 @@
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import { AlertTriangle, CalendarClock, KeyRound, LogOut, Smartphone } from "lucide-react";
+import { BrandLogo } from "@/components/ui/brand-logo";
+import { formatDop } from "@/lib/format-money";
+import { getPortalSession } from "@/lib/portal/auth.server";
+import { loadPortalData } from "@/lib/portal/data.server";
+import { portalSignOut } from "./actions";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Mi cuenta | KrediMax Cliente" };
+
+const months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+function day(iso: string) {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return `${d} ${months[m - 1]} ${y}`;
+}
+function paymentDay(iso: string) {
+  return day(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santo_Domingo" }).format(new Date(iso)));
+}
+const methods: Record<string, string> = { cash: "Efectivo", bank_transfer: "Transferencia", card: "Tarjeta", other: "Otro", unspecified: "Pago" };
+const stateLabel = { paid: "Pagada", overdue: "Atrasada", partial: "Parcial", pending: "Pendiente" } as const;
+const stateClass = { paid: "text-positive", overdue: "text-danger", partial: "text-warning", pending: "text-muted" } as const;
+
+export default async function PortalHome() {
+  const session = await getPortalSession();
+  if (!session) redirect("/cliente/entrar");
+  if (session.mustChange) redirect("/cliente/clave");
+  const data = await loadPortalData(session.customerId, session.tenantId);
+  const firstName = session.fullName.trim().split(/\s+/)[0];
+
+  return <div className="min-h-screen bg-canvas">
+    <header className="border-b border-line bg-surface">
+      <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
+        <BrandLogo className="!w-[130px]"/>
+        <div className="flex items-center gap-1">
+          <Link href="/cliente/clave" aria-label="Cambiar clave" className="grid size-10 place-items-center rounded-lg text-muted hover:bg-accent-soft"><KeyRound size={18} aria-hidden/></Link>
+          <form action={portalSignOut}><button aria-label="Salir" className="grid size-10 place-items-center rounded-lg text-muted hover:bg-accent-soft"><LogOut size={18} aria-hidden/></button></form>
+        </div>
+      </div>
+    </header>
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl space-y-5 px-4 py-6">
+      <h1 className="text-xl font-bold tracking-tight text-ink">Hola, {firstName}</h1>
+
+      <section className="km-panel p-5">
+        <p className="text-sm text-muted">Balance pendiente</p>
+        <p className="mt-1 text-4xl font-bold tracking-tight text-ink">{formatDop(data.remaining)}</p>
+        {data.next && <p className="mt-3 flex items-center gap-2 text-sm text-secondary"><CalendarClock size={16} aria-hidden/>
+          Próximo pago: <strong>{formatDop(data.next.amount)}</strong> · {day(data.next.dueDate)}</p>}
+        {!data.loans.length && <p className="mt-3 text-sm text-muted">Todavía no tienes financiamientos activos.</p>}
+        {data.loans.length > 0 && data.remaining <= 0 && <p className="mt-3 text-sm text-positive">¡Estás al día! No tienes saldo pendiente.</p>}
+      </section>
+
+      {data.overdueCount > 0 && <p role="alert" className="flex gap-3 rounded-xl border border-warning-line bg-warning-soft p-4 text-sm text-warning">
+        <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden/>
+        <span>Tienes {data.overdueCount} {data.overdueCount === 1 ? "cuota atrasada" : "cuotas atrasadas"} por {formatDop(data.overdueAmount)}. Comunícate con KrediMax para ponerte al día.</span></p>}
+
+      {data.loans.map((loan) => <section key={loan.id} className="km-panel p-5">
+        <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Smartphone size={20} aria-hidden/></span>
+          <div className="min-w-0"><h2 className="truncate font-semibold text-ink">{loan.device}</h2>
+            <p className="text-xs text-muted">{loan.contractNumber ? `Contrato ${loan.contractNumber} · ` : ""}{loan.status === "paid_off" ? "Pagado" : "Activo"}</p></div></div>
+        <div className="mt-4 h-2 overflow-hidden rounded-full bg-line" role="img" aria-label={`Pagado ${loan.paidCount} de ${loan.installments.length} cuotas`}>
+          <div className="h-full rounded-full bg-accent" style={{ width: `${loan.total > 0 ? Math.min(100, Math.round((loan.paid / loan.total) * 100)) : 0}%` }}/></div>
+        <p className="mt-2 text-xs text-muted">{loan.paidCount} de {loan.installments.length} cuotas pagadas · Pendiente {formatDop(loan.remaining)}</p>
+        <details className="mt-3"><summary className="cursor-pointer py-2 text-sm font-medium text-accent">Ver cuotas</summary>
+          <ul className="divide-y divide-line text-sm">{loan.installments.map((row) => <li key={row.sequence} className="flex items-center justify-between gap-3 py-2.5">
+            <span><span className="font-medium text-ink">Cuota {row.sequence}</span><span className="block text-xs text-muted">{day(row.dueDate)}</span></span>
+            <span className="text-right"><span className="font-medium text-ink">{formatDop(row.due)}</span><span className={`block text-xs ${stateClass[row.state]}`}>{stateLabel[row.state]}{row.state === "partial" ? ` · falta ${formatDop(row.remaining)}` : ""}</span></span>
+          </li>)}</ul></details>
+      </section>)}
+
+      <section className="km-panel p-5">
+        <h2 className="font-semibold text-ink">Mis pagos</h2>
+        {data.payments.length ? <ul className="mt-2 divide-y divide-line text-sm">{data.payments.map((p) => <li key={p.id} className="flex items-center justify-between gap-3 py-3">
+          <span><span className="font-medium text-ink">{paymentDay(p.receivedAt)}</span><span className="block text-xs text-muted">{methods[p.method] ?? "Pago"}{p.receipt ? ` · Recibo ${p.receipt}` : ""}</span></span>
+          <span className="font-semibold text-ink">{formatDop(p.amount)}</span></li>)}</ul>
+          : <p className="mt-2 text-sm text-muted">Aún no tienes pagos registrados.</p>}
+      </section>
+    </main>
+  </div>;
+}
