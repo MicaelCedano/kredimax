@@ -20,6 +20,7 @@ const messages: Record<string, string> = {
   "evidence-conflict": "Este envío ya tiene otra evidencia. Actualiza la página y revisa el comprobante registrado.",
   forbidden: "Tu rol no puede registrar pagos.",
   invalid: "Revisa el monto, método y referencia del pago.",
+  "balance-changed": "El saldo total cambió (por ejemplo, más mora). Actualiza la página y revisa el nuevo total antes de saldar.",
   "exceeds-balance": "El monto supera el saldo pendiente del financiamiento.",
   "save-error": "No se pudo guardar el pago. Corrige el dato indicado y vuelve a intentar.",
   "capital-day": "El abono a capital solo se acepta el 15 o el 30. No se guardó nada.",
@@ -77,6 +78,7 @@ export function PaymentForm({ loanId, balance, paymentLimit, idempotencyKey, amo
   return <form ref={formRef} action={action} onSubmit={preserve} className={expanded ? "space-y-4" : "grid w-full min-w-0 gap-2 md:flex md:flex-wrap md:items-center"}>
     <input type="hidden" name="loanId" value={loanId}/>
     <input type="hidden" name="idempotencyKey" value={idempotencyKey}/>
+    {settle && <input type="hidden" name="settle" value="1"/>}
     {expanded ? <><label className="block text-xs font-semibold text-secondary">Monto a recibir (RD$){amountInput}</label><label className="block text-xs font-semibold text-secondary">Método de pago{methodInput}</label><label className="block text-xs font-semibold text-secondary">Referencia <span className="font-normal text-muted">· opcional</span>{referenceInput}</label>{capitalDay && <label className="block text-xs font-semibold text-secondary">Abono extra a capital (RD$) <span className="font-normal text-muted">· opcional, solo hoy 15/30</span>{capitalInput}<span className="mt-1 block text-[11px] font-normal text-muted">Se suma a lo que recibes. Baja el capital, quita el interés del tiempo que falta y recalcula las cuotas que quedan con la misma fecha final.</span></label>}<p className="flex gap-2 rounded-lg bg-accent-soft p-3 text-xs leading-5 text-accent"><ShieldCheck size={16} className="mt-0.5 shrink-0"/>El pago se aplicará primero a las cuotas más antiguas. Puedes abonar o cubrir varias cuotas, hasta el saldo del financiamiento.</p></> : <>{amountInput}{methodInput}{referenceInput}</>}
     <PrintBeforePayment loanId={loanId} type="installment" idempotencyKey={idempotencyKey}/>
     <PaymentEvidenceInput key={method} method={method} disabled={pending}/>
