@@ -803,8 +803,22 @@
     {
       "idx": 114,
       "version": "7",
-      "when": 1797660000000,
+      "when": 1797735600000,
+      "tag": "0119_late_fee_per_loan",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1797740000000,
       "tag": "0121_dashboard_down_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797745000000,
+      "tag": "0122_dashboard_full_day_accrual",
       "breakpoints": true
     }
   ]

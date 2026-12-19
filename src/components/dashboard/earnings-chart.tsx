@@ -27,9 +27,6 @@ export function EarningsChart({ data }: { data: EarningsData }) {
   const byDay = useMemo(() => new Map(data.days.map((r) => [r.d, { profit: Number(r.profit), collected: Number(r.collected) }])), [data.days]);
   const current = RANGES.find((r) => r.key === range)!;
 
-  // Interés devengado hasta este momento: días anteriores completos + las horas de hoy transcurridas.
-  const hoursGain = useMemo(() => data.hours.filter((r) => r.h <= data.hourNow).reduce((sum, r) => sum + Number(r.profit), 0), [data.hours, data.hourNow]);
-
   const { points, gain } = useMemo(() => {
     // Siempre por días: el primer punto es 0 (el día anterior al periodo) y la curva sube con el interés generado.
     const end = toTime(data.today);
@@ -39,12 +36,12 @@ export function EarningsChart({ data }: { data: EarningsData }) {
     let total = 0;
     for (let t = Math.min(start, end); t <= end; t += DAY) {
       const date = toDate(t);
-      const day = date === data.today ? hoursGain : byDay.get(date)?.profit ?? 0;
+      const day = byDay.get(date)?.profit ?? 0;
       total += day;
       rows.push({ date, label: "", day, total: Math.round(total * 100) / 100 });
     }
     return { points: rows, gain: total };
-  }, [byDay, current, data.days, data.today, hoursGain]);
+  }, [byDay, current, data.days, data.today]);
 
   const [lo, hi] = useMemo(() => {
     const values = points.map((p) => p.total);
@@ -53,8 +50,8 @@ export function EarningsChart({ data }: { data: EarningsData }) {
     return [min - pad, max + pad];
   }, [points]);
 
-  const accruedTotal = useMemo(() => data.days.reduce((sum, r) => (r.d < data.today ? sum + Number(r.profit) : sum), 0) + hoursGain, [data.days, data.today, hoursGain]);
-  const todayGain = hoursGain;
+  const accruedTotal = useMemo(() => data.days.reduce((sum, r) => sum + Number(r.profit), 0), [data.days]);
+  const todayGain = byDay.get(data.today)?.profit ?? 0;
   const positive = gain >= 0;
   const tone = positive ? "var(--positive)" : "var(--danger)";
   const dateText = (date: string) => new Intl.DateTimeFormat("es-DO", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));

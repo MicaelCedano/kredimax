@@ -103,7 +103,7 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
           </PreservedActionForm>
         </section>
         <section className="km-panel rounded-xl border border-line bg-surface p-5 sm:p-7 xl:col-span-2">
-          <PanelHeading title="Mora por atraso (cláusula 7 del contrato)" description="Pasados los días de gracia, cada día de atraso de una cuota impagada cobra un porcentaje del monto financiado (0.25% diario = RD$25 por cada RD$10,000). También puedes usar un cargo único sobre la cuota." icon={Clock} inset="settings"/>
+          <PanelHeading title="Mora por atraso (cláusula 7 del contrato)" description="Pasados los días de gracia, cada día de atraso (una sola mora por préstamo, acumulada) cobra un porcentaje del monto financiado (0.25% diario = RD$25 por cada RD$10,000). También puedes usar un cargo único sobre la cuota." icon={Clock} inset="settings"/>
           <PreservedActionForm action={saveLateFeeSettings} className="space-y-5" messages={{
             "late-fee-invalid": "Revisa el porcentaje (0 a 100) y los días de gracia (0 a 365).",
             "late-fee-save-error": "No se pudo guardar la configuración de mora; intenta nuevamente.",

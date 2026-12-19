@@ -7,6 +7,7 @@ describe("lateFeeClause", () => {
     expect(text).toContain("0.25% del capital financiado");
     expect(text).toContain("RD$25 por cada RD$10,000");
     expect(text).toContain("3 días calendario");
+    expect(text).toContain("una sola por préstamo");
   });
   it("describe el cargo único", () => {
     const text = lateFeeClause({ late_fee_enabled: true, late_fee_percent: "5.00", late_fee_grace_days: 0, late_fee_model: "single_per_installment" });

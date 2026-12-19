@@ -45,14 +45,20 @@ export async function portalLogin(cedulaInput: string, password: string): Promis
     const lock = attempts >= MAX_FAILED_ATTEMPTS;
     // Actualización condicionada al contador leído: si otro intento llegó primero, se cuenta sobre el valor nuevo.
     for (let retry = 0; retry < 3; retry += 1) {
-      const current = retry === 0 ? account.failed_attempts : (await admin.from("customer_portal_accounts").select("failed_attempts").eq("customer_id", customer.id).maybeSingle()).data?.failed_attempts ?? 0;
+      let current = account.failed_attempts;
+      if (retry > 0) {
+        const { data: fresh } = await admin.from("customer_portal_accounts").select("failed_attempts,locked_until").eq("customer_id", customer.id).maybeSingle();
+        // Si otro intento ya bloqueó la cuenta, se respeta ese bloqueo.
+        if (!fresh || (fresh.locked_until && new Date(fresh.locked_until).getTime() > now)) break;
+        current = fresh.failed_attempts;
+      }
       const nextAttempts = current + 1;
       const nextLock = nextAttempts >= MAX_FAILED_ATTEMPTS;
       const { data: updated } = await admin.from("customer_portal_accounts").update({
         failed_attempts: nextLock ? 0 : nextAttempts,
         locked_until: nextLock ? new Date(now + LOCK_MINUTES * 60000).toISOString() : null,
         updated_at: new Date().toISOString(),
-      }).eq("customer_id", customer.id).eq("failed_attempts", current).select("customer_id");
+      }).eq("customer_id", customer.id).eq("failed_attempts", current).is("locked_until", null).select("customer_id");
       if (updated?.length) break;
     }
     return lock ? { ok: false, reason: "locked", minutes: LOCK_MINUTES } : { ok: false, reason: "invalid" };
