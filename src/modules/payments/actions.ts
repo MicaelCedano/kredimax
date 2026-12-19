@@ -40,6 +40,20 @@ export async function recordLoanPayment(_previousState: PaymentActionState, form
     validAmount = cents > 0n && cents <= 99_999_999_900n;
   } catch { validAmount = false; }
   if (!validAmount) return { state: "invalid" };
+  if (formData.get("settle") === "1") {
+    // Saldar deuda completa: el total mostrado debe seguir siendo el saldo real (la mora sube cada día).
+    const tenantId = access.membership.tenant_id;
+    await access.supabase.rpc("refresh_late_fees", { p_tenant_id: tenantId });
+    const [{ data: installments, error: installmentError }, { data: fees, error: feeError }] = await Promise.all([
+      access.supabase.from("installments").select("amount_due,amount_paid").eq("tenant_id", tenantId).eq("loan_id", parsed.data.loanId).neq("status", "waived"),
+      access.supabase.from("late_fees").select("amount,amount_paid,waived_amount").eq("tenant_id", tenantId).eq("loan_id", parsed.data.loanId).eq("status", "open"),
+    ]);
+    if (installmentError || feeError) return { state: "save-error" };
+    let owed = 0n;
+    for (const row of installments ?? []) owed += parseMoneyToCents(String(row.amount_due)) - parseMoneyToCents(String(row.amount_paid));
+    for (const row of fees ?? []) owed += parseMoneyToCents(String(row.amount)) - parseMoneyToCents(String(row.amount_paid)) - parseMoneyToCents(String(row.waived_amount));
+    if (owed !== parseMoneyToCents(parsed.data.amount)) return { state: "balance-changed" };
+  }
   let evidence;
   try { evidence = await readPaymentEvidence(formData, parsed.data.paymentMethod); }
   catch (error) { return { state: error instanceof PaymentEvidenceError ? error.code : "evidence-invalid" }; }
