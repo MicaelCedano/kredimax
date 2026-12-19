@@ -26,7 +26,15 @@ export default async function PortalHome() {
   const session = await getPortalSession();
   if (!session) redirect("/cliente/entrar");
   if (session.mustChange) redirect("/cliente/clave");
-  const data = await loadPortalData(session.customerId, session.tenantId);
+  let data;
+  try { data = await loadPortalData(session.customerId, session.tenantId); } catch {
+    return <main id="main-content" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-canvas px-4">
+      <section className="km-panel w-full max-w-[440px] p-6 text-center">
+        <h1 className="text-lg font-bold text-ink">No pudimos cargar tu información</h1>
+        <p className="mt-2 text-sm text-muted">Inténtalo otra vez en unos minutos.</p>
+        <Link href="/cliente" className="km-primary mt-5 inline-flex">Reintentar</Link>
+      </section></main>;
+  }
   const firstName = session.fullName.trim().split(/\s+/)[0];
 
   return <div className="min-h-screen bg-canvas">

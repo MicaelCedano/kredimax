@@ -43,11 +43,18 @@ export async function portalLogin(cedulaInput: string, password: string): Promis
   if (!verifyPassword(password, account.password_hash)) {
     const attempts = account.failed_attempts + 1;
     const lock = attempts >= MAX_FAILED_ATTEMPTS;
-    await admin.from("customer_portal_accounts").update({
-      failed_attempts: lock ? 0 : attempts,
-      locked_until: lock ? new Date(now + LOCK_MINUTES * 60000).toISOString() : null,
-      updated_at: new Date().toISOString(),
-    }).eq("customer_id", customer.id);
+    // Actualización condicionada al contador leído: si otro intento llegó primero, se cuenta sobre el valor nuevo.
+    for (let retry = 0; retry < 3; retry += 1) {
+      const current = retry === 0 ? account.failed_attempts : (await admin.from("customer_portal_accounts").select("failed_attempts").eq("customer_id", customer.id).maybeSingle()).data?.failed_attempts ?? 0;
+      const nextAttempts = current + 1;
+      const nextLock = nextAttempts >= MAX_FAILED_ATTEMPTS;
+      const { data: updated } = await admin.from("customer_portal_accounts").update({
+        failed_attempts: nextLock ? 0 : nextAttempts,
+        locked_until: nextLock ? new Date(now + LOCK_MINUTES * 60000).toISOString() : null,
+        updated_at: new Date().toISOString(),
+      }).eq("customer_id", customer.id).eq("failed_attempts", current).select("customer_id");
+      if (updated?.length) break;
+    }
     return lock ? { ok: false, reason: "locked", minutes: LOCK_MINUTES } : { ok: false, reason: "invalid" };
   }
 
