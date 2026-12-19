@@ -820,6 +820,13 @@
       "when": 1797745000000,
       "tag": "0122_dashboard_full_day_accrual",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1797746000000,
+      "tag": "0123_collections_next_installment_only",
+      "breakpoints": true
     }
   ]
 }
