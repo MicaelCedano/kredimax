@@ -841,6 +841,13 @@
       "when": 1797822002000,
       "tag": "0124_collections_next_installment_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797825600000,
+      "tag": "0125_portal_level_profile",
+      "breakpoints": true
     }
   ]
 }

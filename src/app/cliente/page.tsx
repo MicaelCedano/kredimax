@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, KeyRound, LogOut, Smartphone } from "lucide-react";
+import { AlertTriangle, CalendarClock, KeyRound, LogOut, MessageCircle, Smartphone, UserRound } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { formatDop } from "@/lib/format-money";
 import { getPortalSession } from "@/lib/portal/auth.server";
 import { loadPortalData } from "@/lib/portal/data.server";
+import { buildPayInfo } from "@/lib/portal/pay";
+import { loadPortalProfile } from "@/lib/portal/profile.server";
 import { portalSignOut } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -26,8 +28,11 @@ export default async function PortalHome() {
   const session = await getPortalSession();
   if (!session) redirect("/cliente/entrar");
   if (session.mustChange) redirect("/cliente/clave");
-  let data;
-  try { data = await loadPortalData(session.customerId, session.tenantId); } catch {
+  let data, seller: string | null = null;
+  try {
+    const [loaded, profile] = await Promise.all([loadPortalData(session.customerId, session.tenantId), loadPortalProfile(session.customerId).catch(() => null)]);
+    data = loaded; seller = profile?.seller ?? null;
+  } catch {
     return <main id="main-content" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-canvas px-4">
       <section className="km-panel w-full max-w-[440px] p-6 text-center">
         <h1 className="text-lg font-bold text-ink">No pudimos cargar tu información</h1>
@@ -35,6 +40,7 @@ export default async function PortalHome() {
         <Link href="/cliente" className="km-primary mt-5 inline-flex">Reintentar</Link>
       </section></main>;
   }
+  const pay = buildPayInfo(session.fullName, data.next, seller);
   const firstName = session.fullName.trim().split(/\s+/)[0];
 
   return <div className="min-h-screen bg-canvas">
@@ -42,6 +48,7 @@ export default async function PortalHome() {
       <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
         <BrandLogo className="!w-[130px]"/>
         <div className="flex items-center gap-1">
+          <Link href="/cliente/perfil" aria-label="Mi perfil" className="grid size-10 place-items-center rounded-lg text-muted hover:bg-accent-soft"><UserRound size={18} aria-hidden/></Link>
           <Link href="/cliente/clave" aria-label="Cambiar clave" className="grid size-10 place-items-center rounded-lg text-muted hover:bg-accent-soft"><KeyRound size={18} aria-hidden/></Link>
           <form action={portalSignOut}><button aria-label="Salir" className="grid size-10 place-items-center rounded-lg text-muted hover:bg-accent-soft"><LogOut size={18} aria-hidden/></button></form>
         </div>
@@ -57,6 +64,17 @@ export default async function PortalHome() {
           Próximo pago: <strong>{formatDop(data.next.amount)}</strong> · {day(data.next.dueDate)}</p>}
         {!data.loans.length && <p className="mt-3 text-sm text-muted">Todavía no tienes financiamientos activos.</p>}
         {data.loans.length > 0 && data.remaining <= 0 && <p className="mt-3 text-sm text-positive">¡Estás al día! No tienes saldo pendiente.</p>}
+      </section>
+
+      <section className="km-panel p-5">
+        <h2 className="font-semibold text-ink">Cómo pagar</h2>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-secondary">
+          <li>Toca el botón y escríbenos por WhatsApp.</li>
+          <li>Te decimos cómo hacer el pago (efectivo o transferencia).</li>
+          <li>Envía tu comprobante por el mismo chat y listo.</li>
+        </ol>
+        <a href={pay.url} target="_blank" rel="noopener noreferrer" className="km-primary mt-4 inline-flex w-full items-center justify-center gap-2"><MessageCircle size={18} aria-hidden/>Pagar por WhatsApp</a>
+        <p className="mt-2 text-center text-xs text-muted">{pay.display}</p>
       </section>
 
       {data.overdueCount > 0 && <p role="alert" className="flex gap-3 rounded-xl border border-warning-line bg-warning-soft p-4 text-sm text-warning">

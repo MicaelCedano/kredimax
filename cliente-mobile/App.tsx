@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { ApiError, changePassword, clearToken, getToken, loadSummary, login, logout, type Loan, type Summary } from "./src/api";
+
+const logo = require("./assets/logo.png");
 
 const c = {
   canvas: "#F5F5F7", surface: "#FFFFFF", ink: "#1D1D1F", secondary: "#515156", muted: "#6E6E73", line: "#E5E5EA",
@@ -69,7 +71,7 @@ function Login({ onDone }: { onDone: (mustChange: boolean) => void }) {
   return <KeyboardAvoidingView style={s.center} behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <ScrollView contentContainerStyle={s.formWrap} keyboardShouldPersistTaps="handled">
       <View style={s.card}>
-        <Text style={s.brand}>Kredi<Text style={{ color: c.accent }}>MAX</Text></Text>
+        <Image source={logo} style={s.logoBig} resizeMode="contain" accessibilityLabel="KrediMax" />
         <Text style={s.title}>Mi cuenta</Text>
         <Text style={s.muted}>Consulta tu balance y tus pagos.</Text>
         <Field label="Cédula" value={cedula} onChangeText={(v) => setCedula(cedulaMask(v))} keyboardType="number-pad" placeholder="000-0000000-0" autoComplete="username" maxLength={13} />
@@ -98,6 +100,7 @@ function Password({ first, onDone, onCancel }: { first: boolean; onDone: () => v
   return <KeyboardAvoidingView style={s.center} behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <ScrollView contentContainerStyle={s.formWrap} keyboardShouldPersistTaps="handled">
       <View style={s.card}>
+        <Image source={logo} style={s.logoBig} resizeMode="contain" accessibilityLabel="KrediMax" />
         <Text style={s.title}>{first ? "Crea tu clave" : "Cambiar clave"}</Text>
         <Text style={s.muted}>{first ? "Por tu seguridad, cambia la clave inicial antes de continuar." : "Elige una clave nueva para tu cuenta."}</Text>
         <Field label={first ? "Clave actual (últimos 4 dígitos de tu cédula)" : "Clave actual"} value={current} onChangeText={setCurrent} secureTextEntry maxLength={128} />
@@ -115,6 +118,7 @@ function Home({ onExpired, onSignOut, onChangePassword, onMustChange }: { onExpi
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [tab, setTab] = useState<"inicio" | "pagar" | "perfil">("inicio");
 
   const load = useCallback(async () => {
     try { setData(await loadSummary()); setError(""); }
@@ -131,24 +135,41 @@ function Home({ onExpired, onSignOut, onChangePassword, onMustChange }: { onExpi
   </View>;
 
   const first = data.name.trim().split(/\s+/)[0];
-  return <ScrollView
-    contentContainerStyle={{ padding: 16, paddingTop: 56, paddingBottom: 40 }}
-    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
-    <View style={s.rowBetween}>
-      <Text style={s.hello}>Hola, {first}</Text>
-      <View style={{ flexDirection: "row", gap: 16 }}>
+  return <View style={{ flex: 1 }}>
+    <View style={s.header}>
+      <Image source={logo} style={s.logoHeader} resizeMode="contain" accessibilityLabel="KrediMax" />
+      <View style={{ flexDirection: "row", gap: 18 }}>
         <Pressable onPress={onChangePassword}><Text style={s.link}>Clave</Text></Pressable>
         <Pressable onPress={onSignOut}><Text style={s.link}>Salir</Text></Pressable>
       </View>
     </View>
-    {!!error && <Text style={s.error}>{error}</Text>}
+    <ScrollView
+      contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
+      {!!error && <Text style={s.error}>{error}</Text>}
+      {tab === "inicio" && <HomeTab data={data} first={first} />}
+      {tab === "pagar" && <PayTab data={data} />}
+      {tab === "perfil" && <ProfileTab data={data} />}
+    </ScrollView>
+    <View style={s.tabs}>
+      {(["inicio", "pagar", "perfil"] as const).map((key) => <Pressable key={key} onPress={() => setTab(key)} style={s.tab} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}>
+        <Text style={[s.tabText, tab === key && { color: c.accent }]}>{key === "inicio" ? "Inicio" : key === "pagar" ? "Pagar" : "Mi perfil"}</Text>
+        {tab === key && <View style={s.tabDot} />}
+      </Pressable>)}
+    </View>
+  </View>;
+}
 
+function HomeTab({ data, first }: { data: Summary; first: string }) {
+  return <>
+    <Text style={s.hello}>Hola, {first}</Text>
     <Card>
       <Text style={s.muted}>Balance pendiente</Text>
       <Text style={s.big}>{money(data.remaining)}</Text>
       {data.next && <Text style={[s.muted, { marginTop: 10, color: c.secondary }]}>Próximo pago: <Text style={{ fontWeight: "700", color: c.ink }}>{money(data.next.amount)}</Text> · {day(data.next.dueDate)}</Text>}
       {!data.loans.length && <Text style={[s.muted, { marginTop: 10 }]}>Todavía no tienes financiamientos activos.</Text>}
       {data.loans.length > 0 && data.remaining <= 0 && <Text style={{ marginTop: 10, color: c.positive }}>¡Estás al día! No tienes saldo pendiente.</Text>}
+      <Pressable onPress={() => Linking.openURL(data.pay.url)} style={s.whatsapp} accessibilityRole="button"><Text style={s.buttonText}>Pagar por WhatsApp</Text></Pressable>
     </Card>
 
     {data.overdueCount > 0 && <View style={s.alert}>
@@ -167,7 +188,73 @@ function Home({ onExpired, onSignOut, onChangePassword, onMustChange }: { onExpi
         <Text style={{ fontWeight: "700", color: c.ink }}>{money(p.amount)}</Text>
       </View>) : <Text style={[s.muted, { marginTop: 8 }]}>Aún no tienes pagos registrados.</Text>}
     </Card>
-  </ScrollView>;
+  </>;
+}
+
+function PayTab({ data }: { data: Summary }) {
+  return <>
+    <Text style={s.hello}>Cómo pagar</Text>
+    <Card>
+      {data.next
+        ? <><Text style={s.muted}>Tu próximo pago</Text><Text style={s.big}>{money(data.next.amount)}</Text><Text style={[s.muted, { color: c.secondary }]}>Fecha: {day(data.next.dueDate)}</Text></>
+        : <Text style={s.muted}>No tienes pagos pendientes por ahora.</Text>}
+    </Card>
+    <Card>
+      <Text style={s.section}>Pasos</Text>
+      {["Toca el botón y escríbenos por WhatsApp.", "Te decimos cómo hacer el pago (efectivo o transferencia).", "Envía tu comprobante por el mismo chat y listo."].map((text, i) =>
+        <View key={i} style={[s.row, i === 0 && { borderTopWidth: 0 }]}>
+          <View style={s.step}><Text style={{ color: "#fff", fontWeight: "700" }}>{i + 1}</Text></View>
+          <Text style={{ flex: 1, color: c.secondary, lineHeight: 20 }}>{text}</Text>
+        </View>)}
+      <Pressable onPress={() => Linking.openURL(data.pay.url)} style={s.whatsapp} accessibilityRole="button"><Text style={s.buttonText}>Pagar por WhatsApp</Text></Pressable>
+      <Text style={[s.small, { textAlign: "center" }]}>{data.pay.display}</Text>
+    </Card>
+  </>;
+}
+
+function ProfileTab({ data }: { data: Summary }) {
+  const p = data.profile;
+  if (!p) return <Card><Text style={s.muted}>No pudimos cargar tu perfil. Desliza hacia abajo para intentar otra vez.</Text></Card>;
+  const lv = p.level;
+  const used = lv && lv.creditLimit > 0 ? Math.min(100, Math.round((lv.usedCredit / lv.creditLimit) * 100)) : 0;
+  const info: [string, string | null][] = [["Nombre", p.name], ["Cédula", p.cedula], ["Teléfono", p.phone], ["Dirección", p.address], ["Tu vendedor", p.seller], ["Cliente desde", day(p.since)]];
+  return <>
+    <Text style={s.hello}>Mi perfil</Text>
+    <Card>
+      {info.filter(([, v]) => !!v).map(([k, v], i) => <View key={k} style={[s.infoRow, i === 0 && { borderTopWidth: 0, marginTop: 0 }]}><Text style={s.small}>{k}</Text><Text style={{ fontWeight: "600", color: c.ink, marginTop: 2 }}>{v}</Text></View>)}
+    </Card>
+    {lv && <Card>
+      <View style={s.rowBetween}>
+        <Text style={s.section}>Mi nivel</Text>
+        <View style={[s.badge, { backgroundColor: lv.color }]}><Text style={[s.badgeText, { color: readableOn(lv.color) }]}>{lv.name}</Text></View>
+      </View>
+      <View style={s.grid}>
+        <View style={s.cell}><Text style={s.small}>Línea de crédito</Text><Text style={s.cellValue}>{money(lv.creditLimit)}</Text></View>
+        <View style={s.cell}><Text style={s.small}>Crédito disponible</Text><Text style={[s.cellValue, { color: c.positive }]}>{money(lv.availableCredit)}</Text></View>
+        <View style={s.cell}><Text style={s.small}>Crédito usado</Text><Text style={s.cellValue}>{money(lv.usedCredit)}</Text></View>
+        <View style={s.cell}><Text style={s.small}>Inicial mínimo</Text><Text style={s.cellValue}>{lv.minDownPaymentPercent}%</Text></View>
+      </View>
+      <View style={s.bar}><View style={[s.barFill, { width: `${used}%` }]} /></View>
+      {lv.allowedTerms.length > 0 && <Text style={s.small}>Plazos disponibles: {lv.allowedTerms.join(", ")} meses</Text>}
+      {lv.perks.length > 0 && <View style={{ marginTop: 12 }}><Text style={[s.small, { fontWeight: "700", color: c.secondary }]}>Beneficios</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 }}>{lv.perks.map((perk) => <View key={perk} style={s.chip}><Text style={{ color: c.accent, fontSize: 12 }}>{perk}</Text></View>)}</View></View>}
+      <View style={s.nextBox}>
+        <Text style={{ fontWeight: "700", color: c.ink }}>{lv.next ? `Camino a ${lv.next.name}` : "Estás en el nivel más alto"}</Text>
+        {lv.next && <>
+          <View style={s.bar}><View style={[s.barFill, { width: `${Math.min(100, lv.next.progressPercent)}%` }]} /></View>
+          <Text style={s.small}>{Math.round(lv.next.progressPercent)}% · {lv.next.name}: línea de {money(lv.next.creditLimit)} e inicial de {lv.next.minDownPaymentPercent}%</Text>
+          {lv.next.pending.map((item) => <Text key={item} style={[s.small, { color: c.secondary }]}>• {item}</Text>)}
+        </>}
+        <Text style={[s.small, { marginTop: 10 }]}>Financiamientos completados: {lv.completedLoans} · Pagos puntuales: {lv.onTimePercent === null ? "sin historial" : `${lv.onTimePercent}%`}</Text>
+      </View>
+    </Card>}
+  </>;
+}
+
+function readableOn(hex: string) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const l = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return l > 0.62 ? "#1F2937" : "#FFFFFF";
 }
 
 function LoanCard({ loan }: { loan: Loan }) {
@@ -194,7 +281,23 @@ const s = StyleSheet.create({
   center: { flex: 1, justifyContent: "center", backgroundColor: c.canvas },
   formWrap: { flexGrow: 1, justifyContent: "center", padding: 20 },
   card: { backgroundColor: c.surface, borderRadius: 16, padding: 20, marginTop: 14, borderWidth: 1, borderColor: c.line },
-  brand: { fontSize: 30, fontWeight: "800", color: c.navy, textAlign: "center" },
+  logoBig: { width: 200, height: 49, alignSelf: "center", marginBottom: 6 },
+  logoHeader: { width: 120, height: 29 },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingTop: 48, paddingBottom: 12, backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.line },
+  tabs: { flexDirection: "row", backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line, paddingBottom: 14 },
+  tab: { flex: 1, alignItems: "center", paddingTop: 12, paddingBottom: 4 },
+  tabText: { fontSize: 13, fontWeight: "700", color: c.muted },
+  tabDot: { marginTop: 4, width: 22, height: 3, borderRadius: 2, backgroundColor: c.accent },
+  whatsapp: { marginTop: 16, backgroundColor: "#1FA855", borderRadius: 12, paddingVertical: 14, alignItems: "center" },
+  step: { width: 28, height: 28, borderRadius: 14, backgroundColor: c.accent, alignItems: "center", justifyContent: "center", marginRight: 12 },
+  infoRow: { borderTopWidth: 1, borderTopColor: c.line, marginTop: 10, paddingTop: 10 },
+  badge: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20 },
+  badgeText: { fontWeight: "800", fontSize: 14 },
+  grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 14, rowGap: 14 },
+  cell: { width: "50%" },
+  cellValue: { fontSize: 16, fontWeight: "700", color: c.ink, marginTop: 2 },
+  chip: { backgroundColor: c.accentSoft, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 16 },
+  nextBox: { marginTop: 16, borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 14 },
   title: { fontSize: 22, fontWeight: "700", color: c.ink, marginTop: 8 },
   muted: { fontSize: 14, color: c.muted, marginTop: 4 },
   label: { fontSize: 14, fontWeight: "500", color: c.secondary },
