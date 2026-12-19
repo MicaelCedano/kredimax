@@ -29,7 +29,7 @@ export type DashboardData = {
 export function Dashboard({ data, mode }: { data: DashboardData; mode: "live" | "demo" | "error" }) {
   const cards = [
     { title: "Capital invertido", value: data.earnings ? formatDop(data.earnings.invested) : "No disponible", icon: Banknote },
-    { title: "Cobros de cuotas", value: data.earnings?.installmentPayments != null ? formatDop(data.earnings.installmentPayments) : formatDop(data.money.received), icon: CreditCard },
+    { title: "Cobros de cuotas", value: data.earnings?.installmentPayments != null ? formatDop(data.earnings.installmentPayments) : "No disponible", icon: CreditCard },
     { title: "Pagos iniciales", value: data.earnings?.downPayments != null ? formatDop(data.earnings.downPayments) : "No disponible", icon: CreditCard },
     { title: "Clientes", value: data.counts.customers.toLocaleString("es-DO"), icon: Users },
     { title: "Financiamientos activos", value: data.counts.activeLoans.toLocaleString("es-DO"), icon: Smartphone },
