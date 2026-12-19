@@ -40,7 +40,11 @@ export async function recordLoanPayment(_previousState: PaymentActionState, form
     validAmount = cents > 0n && cents <= 99_999_999_900n;
   } catch { validAmount = false; }
   if (!validAmount) return { state: "invalid" };
-  if (formData.get("settle") === "1") {
+  // Un reintento con la misma llave (respuesta perdida) debe llegar a la RPC idempotente, no fallar por el saldo ya en cero.
+  const { data: existingPayment } = formData.get("settle") === "1"
+    ? await access.supabase.from("payments").select("id").eq("tenant_id", access.membership.tenant_id).eq("idempotency_key", parsed.data.idempotencyKey).maybeSingle()
+    : { data: null };
+  if (formData.get("settle") === "1" && !existingPayment) {
     // Saldar deuda completa: el total mostrado debe seguir siendo el saldo real (la mora sube cada día).
     const tenantId = access.membership.tenant_id;
     await access.supabase.rpc("refresh_late_fees", { p_tenant_id: tenantId });
