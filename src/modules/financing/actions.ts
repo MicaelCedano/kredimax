@@ -577,7 +577,7 @@ export async function createCreditApplication(_previousState: CreditApplicationA
       else {
         for (const [type, doc] of [["cedula", identityDocument], ["carta_trabajo", workLetterDocument]] as const) {
           if (!doc?.bytes) continue;
-          const stored = await storeCustomerDocument(access.supabase, { tenantId: access.membership.tenant_id, customerId: targetCustomerId, applicationId, type, bytes: doc.bytes, mimeType: doc.mimeType });
+          const stored = await storeCustomerDocument(access.supabase, { tenantId: access.membership.tenant_id, customerId: targetCustomerId, applicationId, type, bytes: doc.bytes, mimeType: doc.mimeType, profilePhotoUserId: access.userId });
           if ("error" in stored) cedulaFailed = true;
         }
       }

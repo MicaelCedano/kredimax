@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { extractCedulaPortrait } from "@/modules/customers/photo";
 import { documentMimeType } from "@/modules/financing/application-documents";
 import {
   CUSTOMER_DOCUMENT_BUCKET, customerDocumentExtensions, customerDocumentMaxBytes, type CustomerDocumentType,
@@ -28,6 +29,8 @@ export async function readCustomerDocumentFile(file: FormDataEntryValue | null):
 export async function storeCustomerDocument(supabase: SupabaseClient, input: {
   tenantId: string; customerId: string; applicationId: string; type: CustomerDocumentType;
   bytes: Buffer; mimeType: keyof typeof customerDocumentExtensions;
+  /** When set, a cédula image also fills the customer's profile photo (only if they have none). */
+  profilePhotoUserId?: string;
 }): Promise<{ path: string } | { error: CustomerDocumentError }> {
   const path = `${input.tenantId}/${input.customerId}/${input.type}-${randomUUID()}.${customerDocumentExtensions[input.mimeType]}`;
   const upload = await supabase.storage.from(CUSTOMER_DOCUMENT_BUCKET).upload(path, input.bytes, { contentType: input.mimeType, upsert: false });
@@ -43,7 +46,24 @@ export async function storeCustomerDocument(supabase: SupabaseClient, input: {
     if (error.message.includes("FORBIDDEN")) return { error: "forbidden" };
     return { error: "upload-failed" };
   }
+  if (input.type === "cedula" && input.profilePhotoUserId && input.mimeType !== "application/pdf") {
+    await setProfilePhotoFromCedula(supabase, { tenantId: input.tenantId, customerId: input.customerId, userId: input.profilePhotoUserId, bytes: input.bytes });
+  }
   return { path };
+}
+
+/** Best effort: never fails the document upload and never overwrites a photo someone already chose. */
+async function setProfilePhotoFromCedula(supabase: SupabaseClient, input: { tenantId: string; customerId: string; userId: string; bytes: Buffer }) {
+  try {
+    const existing = await supabase.from("customer_photos").select("customer_id").eq("tenant_id", input.tenantId).eq("customer_id", input.customerId).maybeSingle();
+    if (existing.error || existing.data) return;
+    const photo = await extractCedulaPortrait(input.bytes);
+    if (!photo) return;
+    await supabase.from("customer_photos").insert({
+      customer_id: input.customerId, tenant_id: input.tenantId, image_data: `\\x${photo.toString("hex")}`,
+      content_type: "image/webp", updated_by: input.userId,
+    });
+  } catch { /* the portrait is optional */ }
 }
 
 export const customerDocumentErrorMessages: Record<CustomerDocumentError, string> = {
