@@ -11,7 +11,15 @@ export class ApiError extends Error {
 export type Installment = { sequence: number; dueDate: string; due: number; paid: number; remaining: number; state: "paid" | "overdue" | "pending" | "partial" };
 export type Loan = { id: string; status: string; device: string; contractNumber: string | null; installments: Installment[]; total: number; paid: number; remaining: number; paidCount: number; installmentCount: number };
 export type Payment = { id: string; amount: number; receivedAt: string; method: string; receipt: string | null };
+export type Level = {
+  name: string; color: string; icon: string; creditLimit: number; usedCredit: number; availableCredit: number;
+  minDownPaymentPercent: number; allowedTerms: number[]; perks: string[]; completedLoans: number; onTimePercent: number | null; overdueInstallments: number;
+  next: null | { name: string; color: string; creditLimit: number; minDownPaymentPercent: number; progressPercent: number; pending: string[] };
+};
+export type Profile = { name: string; cedula: string; phone: string | null; address: string | null; seller: string | null; since: string; level: Level | null };
+export type Pay = { whatsapp: string; display: string; url: string; message: string };
 export type Summary = {
+  profile: Profile | null; pay: Pay;
   name: string; loans: Loan[]; payments: Payment[]; remaining: number; lateFees: number;
   overdueAmount: number; overdueCount: number; next: { dueDate: string; amount: number } | null;
 };
