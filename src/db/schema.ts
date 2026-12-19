@@ -341,7 +341,7 @@ export const lateFees = pgTable("late_fees", {
   baseAmount: numeric("base_amount", { precision: 14, scale: 2 }).notNull(), percent: numeric("percent", { precision: 5, scale: 2 }).notNull(),
   graceDays: integer("grace_days").notNull(), amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
   amountPaid: numeric("amount_paid", { precision: 14, scale: 2 }).notNull().default("0"), waivedAmount: numeric("waived_amount", { precision: 14, scale: 2 }).notNull().default("0"),
-  status: text("status").notNull().default("open"), assessedOn: date("assessed_on").notNull(),
+  status: text("status").notNull().default("open"), assessedOn: date("assessed_on").notNull(), daysLate: integer("days_late"),
   waivedAt: timestamp("waived_at", { withTimezone: true }), waivedBy: uuid("waived_by"), waivedReason: text("waived_reason"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
