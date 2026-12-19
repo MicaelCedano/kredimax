@@ -62,14 +62,18 @@ export function EarningsChart({ data }: { data: EarningsData }) {
     return [min - pad, max + pad];
   }, [points]);
 
-  const todayGain = byDay.get(data.today)?.profit ?? 0;
+  // Interés devengado hasta este momento: días anteriores completos + las horas de hoy transcurridas.
+  const hoursGain = useMemo(() => data.hours.filter((r) => r.h <= data.hourNow).reduce((sum, r) => sum + Number(r.profit), 0), [data.hours, data.hourNow]);
+  const accruedTotal = useMemo(() => data.days.reduce((sum, r) => (r.d < data.today ? sum + Number(r.profit) : sum), 0) + hoursGain, [data.days, data.today, hoursGain]);
+  const todayGain = hoursGain;
   const positive = gain >= 0;
   const tone = positive ? "var(--positive)" : "var(--danger)";
   const dateText = (date: string) => new Intl.DateTimeFormat("es-DO", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
 
   return <div>
-    <p className="text-xs text-muted">Total invertido</p>
-    <p className="km-amount mt-1 text-3xl font-bold tracking-tight text-ink sm:text-4xl">{formatDop(data.invested)}</p>
+    <p className="text-xs text-muted">Capital invertido + interés generado</p>
+    <p className="km-amount mt-1 text-3xl font-bold tracking-tight text-ink sm:text-4xl">{fmt(Number(data.invested) + accruedTotal)}</p>
+    <p className="mt-1 text-xs text-muted">Capital {formatDop(data.invested)} · interés generado <b className="text-positive">+{fmt(accruedTotal)}</b></p>
     <p className="mt-2 text-sm font-semibold" style={{ color: tone }}>{positive ? "+" : "−"}{fmt(Math.abs(gain))} <span className="font-normal text-muted">ganados {current.key === "1D" ? "" : "en "}{current.text}</span></p>
     <p className="mt-1 text-xs text-muted">Hoy: <b className="text-ink">{todayGain >= 0 ? "+" : "−"}{fmt(Math.abs(todayGain))}</b> de ganancia</p>
     <div className="mt-4 h-[200px] w-full" role="img" aria-label={`Ganancia acumulada en ${current.text}`}>
