@@ -39,6 +39,7 @@ type PaymentFormProps = {
   paymentMethod?: string;
   reference?: string;
   expanded?: boolean;
+  settle?: boolean;
 };
 
 export function PaymentDialog({ customerName, dueDate, ...props }: PaymentFormProps & { customerName: string; dueDate: string }) {
@@ -52,14 +53,25 @@ export function PaymentDialog({ customerName, dueDate, ...props }: PaymentFormPr
   </ActionDialog>;
 }
 
-export function PaymentForm({ loanId, balance, paymentLimit, idempotencyKey, amount, paymentMethod, reference, expanded = false }: PaymentFormProps) {
+export function SettleDebtDialog({ customerName, ...props }: PaymentFormProps & { customerName: string }) {
+  return <ActionDialog trigger="Saldar deuda completa" title="Saldar deuda completa" description="Cobra de una vez todo lo que debe el cliente en este financiamiento.">
+    <div className="mb-6 rounded-xl border border-line bg-subtle p-4">
+      <p className="font-semibold text-ink">{customerName}</p>
+      <dl className="mt-3 border-t border-line pt-3 text-xs"><dt className="text-muted">Total a saldar (cuotas pendientes + mora acumulada)</dt><dd className="mt-1 text-lg font-bold tabular-nums text-ink">{formatDop(props.paymentLimit)}</dd></dl>
+      <p className="mt-3 text-[11px] leading-5 text-muted">Se cobran todas las cuotas que faltan completas, sin descuento de interés, más la mora que lleve acumulada. Al terminar el financiamiento queda saldado.</p>
+    </div>
+    <PaymentForm {...props} balance={props.paymentLimit} amount={props.paymentLimit} expanded settle/>
+  </ActionDialog>;
+}
+
+export function PaymentForm({ loanId, balance, paymentLimit, idempotencyKey, amount, paymentMethod, reference, expanded = false, settle = false }: PaymentFormProps) {
   const [state, action, pending] = useActionState(recordLoanPayment, null);
   const [method, setMethod] = useState(paymentMethod ?? "cash");
   const { formRef, preserve } = usePreservedFormValues(state);
   const inputClass = expanded ? "km-input mt-2 w-full" : "w-full min-w-0 rounded border border-field-border px-2 py-2 md:w-24 md:py-1.5";
-  const amountInput = <MoneyInput name="amount" aria-label="Monto del pago" type="number" min="0.01" max={paymentLimit} step="0.01" defaultValue={amount ?? balance} required autoFocus={expanded} className={`km-input ${inputClass}`}/>;
+  const amountInput = <MoneyInput name="amount" aria-label="Monto del pago" type="number" min={settle ? paymentLimit : "0.01"} max={paymentLimit} step="0.01" defaultValue={amount ?? balance} required autoFocus={expanded} className={`km-input ${inputClass}`}/>;
   const methodInput = <select name="paymentMethod" aria-label="Método de pago" value={method} onChange={(event) => setMethod(event.target.value)} className={`km-input ${expanded ? inputClass : "w-full min-w-0 rounded border border-field-border px-2 py-2 md:w-auto md:py-1.5"}`}><option value="cash">Efectivo</option><option value="bank_transfer">Transferencia</option><option value="card">Tarjeta</option><option value="other">Otro</option></select>;
-  const capitalDay = isCapitalPaymentDay(isoDateInTimeZone(new Date(), BUSINESS_TIME_ZONE));
+  const capitalDay = !settle && isCapitalPaymentDay(isoDateInTimeZone(new Date(), BUSINESS_TIME_ZONE));
   const capitalInput = <MoneyInput name="capitalAmount" aria-label="Abono extra a capital" type="number" min="0" step="0.01" placeholder="0.00" className={`km-input ${inputClass}`}/>;
   const referenceInput = <input name="reference" aria-label="Referencia del pago" maxLength={120} placeholder={expanded ? "Número de recibo o referencia bancaria" : "Referencia"} defaultValue={reference ?? ""} className={`km-input ${expanded ? inputClass : "w-full min-w-0 rounded border border-field-border px-2 py-2 md:w-24 md:py-1.5"}`}/>;
   return <form ref={formRef} action={action} onSubmit={preserve} className={expanded ? "space-y-4" : "grid w-full min-w-0 gap-2 md:flex md:flex-wrap md:items-center"}>
@@ -68,7 +80,7 @@ export function PaymentForm({ loanId, balance, paymentLimit, idempotencyKey, amo
     {expanded ? <><label className="block text-xs font-semibold text-secondary">Monto a recibir (RD$){amountInput}</label><label className="block text-xs font-semibold text-secondary">Método de pago{methodInput}</label><label className="block text-xs font-semibold text-secondary">Referencia <span className="font-normal text-muted">· opcional</span>{referenceInput}</label>{capitalDay && <label className="block text-xs font-semibold text-secondary">Abono extra a capital (RD$) <span className="font-normal text-muted">· opcional, solo hoy 15/30</span>{capitalInput}<span className="mt-1 block text-[11px] font-normal text-muted">Se suma a lo que recibes. Baja el capital, quita el interés del tiempo que falta y recalcula las cuotas que quedan con la misma fecha final.</span></label>}<p className="flex gap-2 rounded-lg bg-accent-soft p-3 text-xs leading-5 text-accent"><ShieldCheck size={16} className="mt-0.5 shrink-0"/>El pago se aplicará primero a las cuotas más antiguas. Puedes abonar o cubrir varias cuotas, hasta el saldo del financiamiento.</p></> : <>{amountInput}{methodInput}{referenceInput}</>}
     <PrintBeforePayment loanId={loanId} type="installment" idempotencyKey={idempotencyKey}/>
     <PaymentEvidenceInput key={method} method={method} disabled={pending}/>
-    <SubmitButton disabled={pending} className={expanded ? "km-primary w-full" : "w-full rounded bg-brand px-2.5 py-2 font-semibold text-white disabled:cursor-wait disabled:opacity-60 md:w-auto md:py-1.5"}>{pending ? "Guardando…" : expanded ? "Confirmar pago" : "Registrar"}{expanded && <ArrowRight size={16}/>}</SubmitButton>
+    <SubmitButton disabled={pending} className={expanded ? "km-primary w-full" : "w-full rounded bg-brand px-2.5 py-2 font-semibold text-white disabled:cursor-wait disabled:opacity-60 md:w-auto md:py-1.5"}>{pending ? "Guardando…" : expanded ? (settle ? "Confirmar saldo total" : "Confirmar pago") : "Registrar"}{expanded && <ArrowRight size={16}/>}</SubmitButton>
     {state?.state && <span role="alert" className="text-xs text-danger md:basis-full">{messages[state.state] ?? "No se pudo completar el pago."}</span>}
     <span className="sr-only">Se aplicará primero a las cuotas más antiguas.</span>
   </form>;
