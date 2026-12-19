@@ -15,7 +15,7 @@ export function lateFeeClause(policy: LateFeePolicy | null | undefined): string 
   const tail = "Los pagos se aplican primero a la mora vencida y luego a las cuotas. La mora cobrada o perdonada constará en la factura o recibo, y el incumplimiento también podrá gestionarse mediante el aviso y las medidas de la cláusula 21.";
   if (policy.late_fee_model === "daily_per_financed") {
     const per10k = trim(percent * 100);
-    return `7.2. Cargo por mora. ${graceText}, LA COMPAÑÍA cobrará por cada día de atraso un cargo equivalente al ${trim(percent)}% del capital financiado (RD$${per10k} por cada RD$10,000 financiados, calculado proporcionalmente), hasta que la cuota se pague. ${tail}`;
+    return `7.2. Cargo por mora. ${graceText}, LA COMPAÑÍA cobrará por cada día de atraso un cargo equivalente al ${trim(percent)}% del capital financiado (RD$${per10k} por cada RD$10,000 financiados, calculado proporcionalmente). La mora es una sola por préstamo: cada día cuenta una vez mientras exista al menos una cuota vencida e impaga, aunque haya varias cuotas vencidas, y se va acumulando hasta que se pague. ${tail}`;
   }
   return `7.2. Cargo por mora. ${graceText}, LA COMPAÑÍA cobrará un único cargo equivalente al ${trim(percent)}% del saldo impago de la cuota vencida. ${tail}`;
 }
