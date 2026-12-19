@@ -785,6 +785,13 @@
       "when": 1797562800000,
       "tag": "0115_late_fee_daily",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1797562800001,
+      "tag": "0116_whatsapp_notice_reply",
+      "breakpoints": true
     }
   ]
 }
