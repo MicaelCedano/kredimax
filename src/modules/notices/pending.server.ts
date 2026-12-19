@@ -61,18 +61,25 @@ export async function loadNoticeBoard(access: Access) {
   const notices: PendingNotice[] = noticeRows.map((r) => ({ id: r.id, customerId: r.customer_id, installmentId: r.installment_id, eventKind: r.event_kind, status: r.status }));
   const events = buildNoticeEvents({ today, installments, fees, notices });
 
-  const sentResult = await access.supabase.from("whatsapp_notices").select("id,customer_id,template_key,event_kind,sent_at,sent_by_name,reply_status,reply_note,reply_at,reply_by_name")
-    .eq("tenant_id", tenantId).eq("status", "sent").order("sent_at", { ascending: false }).limit(200);
+  const cols = "id,customer_id,template_key,event_kind,sent_at,sent_by_name,reply_status,reply_note,reply_at,reply_by_name";
+  const cutoffIso = new Date(Date.now() - NO_REPLY_AFTER_HOURS * 3600_000).toISOString();
+  const [sentResult, unansweredResult] = await Promise.all([
+    access.supabase.from("whatsapp_notices").select(cols).eq("tenant_id", tenantId).eq("status", "sent").order("sent_at", { ascending: false }).limit(200),
+    // Sin respuesta se consulta aparte para que no dependa del tope de 200 del historial.
+    access.supabase.from("whatsapp_notices").select(cols).eq("tenant_id", tenantId).eq("status", "sent")
+      .or(`reply_status.eq.no_reply,and(reply_status.is.null,sent_at.lt.${cutoffIso})`).order("sent_at", { ascending: false }).limit(200),
+  ]);
   if (sentResult.error) throw sentResult.error;
+  if (unansweredResult.error) throw unansweredResult.error;
   const sentRows = sentResult.data ?? [];
-  const missing = [...new Set(sentRows.map((r) => r.customer_id as string).filter((id) => !customerById.has(id)))];
+  const unansweredRows = unansweredResult.data ?? [];
+  const missing = [...new Set([...sentRows, ...unansweredRows].map((r) => r.customer_id as string).filter((id) => !customerById.has(id)))];
   for (const ids of chunks(missing)) {
     const { data } = await access.supabase.from("customers").select("id,full_name,phone").eq("tenant_id", tenantId).in("id", ids);
     for (const c of data ?? []) customerById.set(c.id as string, { name: c.full_name as string, phone: (c.phone as string | null) ?? null });
   }
-  const sent: SentNotice[] = sentRows.map((r) => ({ id: r.id, customerId: r.customer_id, customerName: customerById.get(r.customer_id)?.name ?? "Cliente", templateKey: r.template_key, eventKind: r.event_kind, sentAt: r.sent_at as string, sentByName: r.sent_by_name, replyStatus: r.reply_status, replyNote: r.reply_note, replyAt: r.reply_at, replyByName: r.reply_by_name }));
-  // Sin respuesta: marcado «no respondió», o enviado hace más de un día sin respuesta registrada.
-  const cutoff = Date.now() - NO_REPLY_AFTER_HOURS * 3600_000;
-  const unanswered = sent.filter((n) => n.replyStatus === "no_reply" || (n.replyStatus === null && new Date(n.sentAt).getTime() < cutoff));
+  const toNotice = (r: (typeof sentRows)[number]): SentNotice => ({ id: r.id, customerId: r.customer_id, customerName: customerById.get(r.customer_id)?.name ?? "Cliente", templateKey: r.template_key, eventKind: r.event_kind, sentAt: r.sent_at as string, sentByName: r.sent_by_name, replyStatus: r.reply_status, replyNote: r.reply_note, replyAt: r.reply_at, replyByName: r.reply_by_name });
+  const sent = sentRows.map(toNotice);
+  const unanswered = unansweredRows.map(toNotice);
   return { today, events, customerById, sent, unanswered };
 }
