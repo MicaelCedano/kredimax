@@ -834,6 +834,13 @@
       "when": 1797822001000,
       "tag": "0123_collections_next_installment_only",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1797822002000,
+      "tag": "0124_collections_next_installment_fix",
+      "breakpoints": true
     }
   ]
 }
