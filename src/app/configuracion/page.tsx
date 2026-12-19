@@ -25,7 +25,7 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
   if (!access.ok) return <div className="min-h-screen bg-canvas"><Sidebar/><Topbar/><main id="main-content" tabIndex={-1} className="km-main px-5 py-10 lg:ml-[244px]"><p role="alert" className="rounded-xl border border-warning-line bg-warning-soft p-4 text-sm text-warning">Solo un administrador puede cambiar los valores predeterminados del financiamiento.</p><Link href="/" className="mt-4 inline-flex text-sm font-semibold text-accent">Volver al dashboard</Link></main></div>;
   const { data, error } = await access.supabase
     .from("financing_settings")
-    .select("down_payment_percent,annual_rate_percent,legal_expenses,allowed_terms,recovery_enabled,credit_policy,late_fee_enabled,late_fee_percent,late_fee_grace_days")
+    .select("down_payment_percent,annual_rate_percent,legal_expenses,allowed_terms,recovery_enabled,credit_policy,late_fee_enabled,late_fee_percent,late_fee_grace_days,late_fee_model")
     .eq("tenant_id", access.membership.tenant_id)
     .maybeSingle();
   const noticeTemplates = await loadNoticeTemplates(access);
@@ -103,14 +103,15 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
           </PreservedActionForm>
         </section>
         <section className="km-panel rounded-xl border border-line bg-surface p-5 sm:p-7 xl:col-span-2">
-          <PanelHeading title="Mora por atraso (cláusula 7 del contrato)" description="Cargo único sobre la cuota vencida una vez pasados los días de gracia. Viene desactivado; déjalo así hasta que lo necesites." icon={Clock} inset="settings"/>
+          <PanelHeading title="Mora por atraso (cláusula 7 del contrato)" description="Pasados los días de gracia, cada día de atraso de una cuota impagada cobra un porcentaje del monto financiado (0.25% diario = RD$25 por cada RD$10,000). También puedes usar un cargo único sobre la cuota." icon={Clock} inset="settings"/>
           <PreservedActionForm action={saveLateFeeSettings} className="space-y-5" messages={{
             "late-fee-invalid": "Revisa el porcentaje (0 a 100) y los días de gracia (0 a 365).",
             "late-fee-save-error": "No se pudo guardar la configuración de mora; intenta nuevamente.",
             forbidden: "Solo un administrador puede cambiar la mora.",
           }}>
-            <label className="flex items-start gap-3 rounded-lg border border-accent-line bg-accent-soft p-3 text-xs leading-5 text-accent"><input type="checkbox" name="lateFeeEnabled" value="on" defaultChecked={data?.late_fee_enabled ?? false} className="mt-0.5 accent-blue-700"/><span><b>Cobrar mora por cuotas vencidas.</b><br/>Solo se aplica a cuotas que venzan desde el día en que se activa. Con el porcentaje en 0 no se genera ningún cargo, así que puedes dejarla habilitada y fijar el porcentaje cuando lo necesites. Cada cuota vencida recibe un solo cargo; el administrador puede perdonarlo con motivo.</span></label>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <label className="flex items-start gap-3 rounded-lg border border-accent-line bg-accent-soft p-3 text-xs leading-5 text-accent"><input type="checkbox" name="lateFeeEnabled" value="on" defaultChecked={data?.late_fee_enabled ?? false} className="mt-0.5 accent-blue-700"/><span><b>Cobrar mora por cuotas vencidas.</b><br/>Solo se aplica a cuotas que venzan desde el día en que se activa. Con el porcentaje en 0 no se genera ningún cargo, así que puedes dejarla habilitada y fijar el porcentaje cuando lo necesites. En modo diario la mora crece cada día de atraso (el porcentaje es diario sobre el capital financiado); en modo único cada cuota recibe un solo cargo. El administrador puede perdonarlo con motivo.</span></label>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <label className="block text-xs font-semibold text-secondary">Modo<select name="lateFeeModel" defaultValue={data?.late_fee_model ?? "daily_per_financed"} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"><option value="daily_per_financed">Diaria sobre el monto financiado</option><option value="single_per_installment">Cargo único sobre la cuota</option></select></label>
               <label className="block text-xs font-semibold text-secondary">Porcentaje de mora (%)<input required type="number" name="lateFeePercent" min="0" max="100" step="0.01" defaultValue={Number(data?.late_fee_percent ?? 0).toFixed(2)} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></label>
               <label className="block text-xs font-semibold text-secondary">Días de gracia<input required type="number" name="lateFeeGraceDays" min="0" max="365" step="1" defaultValue={data?.late_fee_grace_days ?? 0} className="km-input mt-1.5 w-full rounded-lg border border-field-border px-3 py-2.5 text-sm font-normal"/></label>
             </div>
