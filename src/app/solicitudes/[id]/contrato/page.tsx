@@ -30,7 +30,8 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const context = await loadHandoverContext(id, access);
   if (!context) notFound();
   const { customer, loan, contract, quote } = context;
-  const { data: lateFeePolicy } = await access.supabase.from("financing_settings").select("late_fee_enabled,late_fee_percent,late_fee_grace_days,late_fee_model").eq("tenant_id", access.membership.tenant_id).maybeSingle();
+  const { data: lateFeePolicy, error: lateFeePolicyError } = await access.supabase.from("financing_settings").select("late_fee_enabled,late_fee_percent,late_fee_grace_days,late_fee_model").eq("tenant_id", access.membership.tenant_id).maybeSingle();
+  if (lateFeePolicyError) throw new Error("No se pudo cargar la política de mora para generar el contrato.");
   const lateFeeText = lateFeeClause(lateFeePolicy);
   const field = (value?: string | null) => value?.trim() || BLANK;
   const money = (value?: string | null) => { if (value == null) return BLANK; try { return formatDop(value); } catch { return BLANK; } };
