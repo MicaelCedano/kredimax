@@ -12,11 +12,11 @@ describe("isPublicAuthRoute", () => {
 });
 
 describe("isPublicRoute", () => {
-  it.each(["/acerca", "/privacidad", "/condiciones", "/login", "/api/movil/login", "/api/movil/solicitudes/abc/revision"])("allows public page %s", (path) => {
+  it.each(["/acerca", "/privacidad", "/condiciones", "/login", "/api/movil/login", "/api/movil/solicitudes/abc/revision", "/cliente", "/cliente/entrar", "/cliente/clave", "/cliente.webmanifest"])("allows public page %s", (path) => {
     expect(isPublicRoute(path)).toBe(true);
   });
 
-  it.each(["/privacidad/extra", "/solicitudes/nueva", "/api/solicitudes/example/documentos/file", "/api/movilx", "/api/clientes/1/foto"])("protects %s", (path) => {
+  it.each(["/privacidad/extra", "/solicitudes/nueva", "/api/solicitudes/example/documentos/file", "/api/movilx", "/clientes", "/clientex", "/api/clientes/1/foto"])("protects %s", (path) => {
     expect(isPublicRoute(path)).toBe(false);
   });
 });
