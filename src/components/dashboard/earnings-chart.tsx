@@ -5,7 +5,7 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "rec
 import { formatDop } from "@/lib/format-money";
 
 export type EarningsDay = { d: string; collected: string; profit: string };
-export type EarningsData = { invested: string; today: string; hourNow: number; hours: { h: number; profit: string }[]; days: EarningsDay[] };
+export type EarningsData = { invested: string; downPayments?: string; installmentPayments?: string; today: string; hourNow: number; hours: { h: number; profit: string }[]; days: EarningsDay[] };
 
 const RANGES = [
   { key: "1D", label: "1D", days: 1, text: "hoy" },
