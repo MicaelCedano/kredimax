@@ -12,6 +12,8 @@ import { loadNoticeData } from "@/modules/notices/data.server";
 import { loadNoticeBoard } from "@/modules/notices/pending.server";
 import { EVENT_LABELS, UPCOMING_DAYS } from "@/modules/notices/pending";
 import { NoticeWhatsapp } from "@/modules/notices/notice-whatsapp";
+import { NoticeReply } from "@/modules/notices/notice-reply";
+import { NO_REPLY_AFTER_HOURS } from "@/modules/notices/pending.server";
 
 const dateTime = new Intl.DateTimeFormat("es-DO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Santo_Domingo" });
 const shortDate = (iso: string) => iso.split("-").reverse().join("/");
@@ -22,7 +24,8 @@ export default async function NoticesPage({ searchParams }: { searchParams: Prom
   const shell = (body: React.ReactNode) => <div className="min-h-screen bg-canvas"><Sidebar/><Topbar/><main id="main-content" tabIndex={-1} className="km-main px-4 pb-10 pt-7 sm:px-7 lg:ml-[244px]">{body}</main></div>;
   if (!access.ok) return shell(<p role="alert" className="rounded-xl border border-warning-line bg-warning-soft p-4 text-sm text-warning">Tu usuario necesita permiso para consultar clientes.</p>);
 
-  const sentView = vista === "enviados";
+  const unansweredView = vista === "sin-respuesta";
+  const sentView = vista === "enviados" || unansweredView;
   let board: Awaited<ReturnType<typeof loadNoticeBoard>> | null = null;
   try { board = await loadNoticeBoard(access); } catch { board = null; }
   const customers = board ? [...new Set(board.events.map((event) => event.customerId))].map((id) => ({ id, name: board.customerById.get(id)?.name ?? "Cliente" })) : [];
@@ -33,16 +36,18 @@ export default async function NoticesPage({ searchParams }: { searchParams: Prom
     <div className="mb-6"><p className="text-xs font-semibold uppercase tracking-[.14em] text-accent">Cobros · WhatsApp</p><h1 className="mt-1 text-[26px] font-bold tracking-[-.6px] text-ink">Avisos por WhatsApp</h1><p className="mt-1 text-sm text-muted">Clientes a quienes todavía no se les ha enviado el aviso, y constancia de los ya enviados.</p></div>
     <nav aria-label="Vista de avisos" className="mb-5 flex flex-wrap gap-2">
       <Link href="/avisos" aria-current={!sentView ? "page" : undefined} className={tab(!sentView)}>Pendientes{board ? ` (${board.events.length})` : ""}</Link>
-      <Link href="/avisos?vista=enviados" aria-current={sentView ? "page" : undefined} className={tab(sentView)}>Enviados</Link>
+      <Link href="/avisos?vista=enviados" aria-current={sentView && !unansweredView ? "page" : undefined} className={tab(sentView && !unansweredView)}>Enviados</Link>
+      <Link href="/avisos?vista=sin-respuesta" aria-current={unansweredView ? "page" : undefined} className={tab(unansweredView)}>Sin respuesta{board ? ` (${board.unanswered.length})` : ""}</Link>
     </nav>
     {!board ? <Feedback tone="error">No se pudieron consultar los avisos. Inténtalo otra vez.</Feedback> : sentView ? <section className="km-panel overflow-hidden">
-      <PanelHeading title="Avisos enviados" description="Los 200 más recientes, con quién los envió y cuándo." icon={MessageCircle}/>
-      {board.sent.length ? <div className="overflow-x-auto"><table className="km-table min-w-[640px]"><thead><tr><th>Cliente</th><th>Aviso</th><th>Enviado por</th><th>Fecha y hora</th></tr></thead><tbody>{board.sent.map((row) => <tr key={row.id}>
+      <PanelHeading title={unansweredView ? "Clientes sin respuesta" : "Avisos enviados"} description={unansweredView ? `Avisos enviados que el cliente no respondió, o que llevan más de ${NO_REPLY_AFTER_HOURS} horas sin respuesta registrada.` : "Los 200 más recientes, con quién los envió, cuándo y si el cliente respondió."} icon={MessageCircle}/>
+      {(unansweredView ? board.unanswered : board.sent).length ? <div className="overflow-x-auto"><table className="km-table min-w-[820px]"><thead><tr><th>Cliente</th><th>Aviso</th><th>Enviado por</th><th>Fecha y hora</th><th>Respuesta del cliente</th></tr></thead><tbody>{(unansweredView ? board.unanswered : board.sent).map((row) => <tr key={row.id}>
         <td><Link href={`/clientes/${row.customerId}`} className="font-semibold text-accent">{row.customerName}</Link></td>
         <td className="text-xs">{row.eventKind ? EVENT_LABELS[row.eventKind as keyof typeof EVENT_LABELS] ?? row.eventKind : row.templateKey.replaceAll("_", " ")}</td>
         <td className="text-xs">{row.sentByName ?? "Usuario"}</td>
         <td className="text-xs">{dateTime.format(new Date(row.sentAt))}</td>
-      </tr>)}</tbody></table></div> : <EmptyState title="Aún no hay avisos enviados" description="Cuando abras WhatsApp desde Pendientes y pulses «Marcar como enviado», aparecerán aquí."/>}
+        <td><NoticeReply noticeId={row.id} status={row.replyStatus} note={row.replyNote}/></td>
+      </tr>)}</tbody></table></div> : <EmptyState title={unansweredView ? "No hay clientes sin respuesta" : "Aún no hay avisos enviados"} description={unansweredView ? "Todos los avisos enviados tienen respuesta registrada o son de hoy." : "Cuando abras WhatsApp desde Pendientes y pulses «Marcar como enviado», aparecerán aquí."}/>}
     </section> : <section className="km-panel overflow-hidden">
       <PanelHeading title="Avisos pendientes" description={`Cuotas que vencen en los próximos ${UPCOMING_DAYS} días, cuotas vencidas y clientes con mora que aún no tienen aviso confirmado.`} icon={MessageCircle}/>
       {board.events.length && notices ? <ul className="divide-y divide-line">{board.events.map((event) => {

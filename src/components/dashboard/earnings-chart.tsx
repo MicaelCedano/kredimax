@@ -27,33 +27,24 @@ export function EarningsChart({ data }: { data: EarningsData }) {
   const byDay = useMemo(() => new Map(data.days.map((r) => [r.d, { profit: Number(r.profit), collected: Number(r.collected) }])), [data.days]);
   const current = RANGES.find((r) => r.key === range)!;
 
+  // Interés devengado hasta este momento: días anteriores completos + las horas de hoy transcurridas.
+  const hoursGain = useMemo(() => data.hours.filter((r) => r.h <= data.hourNow).reduce((sum, r) => sum + Number(r.profit), 0), [data.hours, data.hourNow]);
+
   const { points, gain } = useMemo(() => {
-    if (current.key === "1D") {
-      const byHour = new Map(data.hours.map((r) => [r.h, Number(r.profit)]));
-      const rows: { date: string; label: string; day: number; total: number }[] = [];
-      let total = 0;
-      for (let h = 0; h <= Math.min(23, Math.max(0, data.hourNow)); h++) {
-        const day = byHour.get(h) ?? 0;
-        total += day;
-        rows.push({ date: data.today, label: `${h % 12 || 12}:00 ${h < 12 ? "a. m." : "p. m."}`, day, total: Math.round(total * 100) / 100 });
-      }
-      return { points: rows, gain: total };
-    }
+    // Siempre por días: el primer punto es 0 (el día anterior al periodo) y la curva sube con el interés generado.
     const end = toTime(data.today);
     const first = data.days.length ? toTime(data.days[0].d) : end;
-    const start = current.days ? end - (current.days - 1) * DAY : first;
-    // Acumulado de toda la historia: la curva sube con cada cobro y el periodo muestra solo su tramo.
-    let total = data.days.reduce((sum, r) => (toTime(r.d) < start ? sum + Number(r.profit) : sum), 0);
-    const base = total;
-    const rows: { date: string; label: string; day: number; total: number }[] = [];
+    const start = current.key === "1D" ? end : current.days ? end - (current.days - 1) * DAY : first;
+    const rows: { date: string; label: string; day: number; total: number }[] = [{ date: toDate(Math.min(start, end) - DAY), label: "", day: 0, total: 0 }];
+    let total = 0;
     for (let t = Math.min(start, end); t <= end; t += DAY) {
       const date = toDate(t);
-      const day = byDay.get(date)?.profit ?? 0;
+      const day = date === data.today ? hoursGain : byDay.get(date)?.profit ?? 0;
       total += day;
       rows.push({ date, label: "", day, total: Math.round(total * 100) / 100 });
     }
-    return { points: rows, gain: total - base };
-  }, [byDay, current, data.days, data.hours, data.hourNow, data.today]);
+    return { points: rows, gain: total };
+  }, [byDay, current, data.days, data.today, hoursGain]);
 
   const [lo, hi] = useMemo(() => {
     const values = points.map((p) => p.total);
@@ -62,8 +53,6 @@ export function EarningsChart({ data }: { data: EarningsData }) {
     return [min - pad, max + pad];
   }, [points]);
 
-  // Interés devengado hasta este momento: días anteriores completos + las horas de hoy transcurridas.
-  const hoursGain = useMemo(() => data.hours.filter((r) => r.h <= data.hourNow).reduce((sum, r) => sum + Number(r.profit), 0), [data.hours, data.hourNow]);
   const accruedTotal = useMemo(() => data.days.reduce((sum, r) => (r.d < data.today ? sum + Number(r.profit) : sum), 0) + hoursGain, [data.days, data.today, hoursGain]);
   const todayGain = hoursGain;
   const positive = gain >= 0;

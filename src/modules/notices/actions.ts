@@ -70,3 +70,19 @@ export async function markNoticeSent(noticeId: string) {
   revalidatePath("/avisos");
   return { ok: true as const };
 }
+
+const replySchema = z.object({ noticeId: uuid, status: z.enum(["replied", "no_reply"]), note: z.string().trim().max(500) });
+
+/** Registra si el cliente respondió al aviso ya enviado y una nota de lo que dijo (si dejó o prometió algo). */
+export async function recordNoticeReply(input: { noticeId: string; status: string; note: string }) {
+  const parsed = replySchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const };
+  const access = await getTenantAccess("customers.read");
+  if (!access.ok) return { ok: false as const };
+  const { data, error } = await access.supabase.from("whatsapp_notices")
+    .update({ reply_status: parsed.data.status, reply_note: parsed.data.note || null })
+    .eq("tenant_id", access.membership.tenant_id).eq("id", parsed.data.noticeId).eq("status", "sent").select("id");
+  if (error || !data?.length) return { ok: false as const };
+  revalidatePath("/avisos");
+  return { ok: true as const };
+}

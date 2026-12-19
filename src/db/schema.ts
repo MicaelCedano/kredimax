@@ -361,6 +361,8 @@ export const whatsappNotices = pgTable("whatsapp_notices", {
   customerId: uuid("customer_id").notNull(), loanId: uuid("loan_id"), templateKey: varchar("template_key", { length: 40 }).notNull(),
   installmentId: uuid("installment_id"), eventKind: varchar("event_kind", { length: 20 }), status: varchar("status", { length: 10 }).notNull().default("opened"),
   sentAt: timestamp("sent_at", { withTimezone: true }), sentByName: text("sent_by_name"),
+  replyStatus: varchar("reply_status", { length: 10 }), replyNote: text("reply_note"),
+  replyAt: timestamp("reply_at", { withTimezone: true }), replyByName: text("reply_by_name"),
   sentBy: uuid("sent_by").notNull(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
