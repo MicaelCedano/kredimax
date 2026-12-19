@@ -799,6 +799,13 @@
       "when": 1797649200000,
       "tag": "0118_late_fee_keep_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1797735600000,
+      "tag": "0119_late_fee_per_loan",
+      "breakpoints": true
     }
   ]
 }
