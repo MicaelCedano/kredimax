@@ -168,11 +168,11 @@ function HomeTab({ data, first }: { data: Summary; first: string }) {
         <Text style={[s.badgeText, { color: readableOn(data.profile.level.color) }]}>{data.profile.level.name}</Text></View>}
     </View>
     <Card>
-      <Text style={s.muted}>Balance pendiente</Text>
-      <Text style={s.big}>{money(data.remaining)}</Text>
-      {data.next && <Text style={[s.muted, { marginTop: 10, color: c.secondary }]}>Próximo pago: <Text style={{ fontWeight: "700", color: c.ink }}>{money(data.next.amount)}</Text> · {day(data.next.dueDate)}</Text>}
+      {data.next && <><Text style={s.muted}>Tu próximo pago</Text>
+        <Text style={s.big}>{money(data.next.amount)}</Text>
+        <Text style={[s.muted, { marginTop: 4, color: c.secondary }]}>{day(data.next.dueDate)}</Text></>}
       {!data.loans.length && <Text style={[s.muted, { marginTop: 10 }]}>Todavía no tienes financiamientos activos.</Text>}
-      {data.loans.length > 0 && data.remaining <= 0 && <Text style={{ marginTop: 10, color: c.positive }}>¡Estás al día! No tienes saldo pendiente.</Text>}
+      {data.loans.length > 0 && !data.next && <Text style={{ color: c.positive, fontSize: 16, fontWeight: "600" }}>¡Estás al día! No tienes cuotas pendientes.</Text>}
       <Pressable onPress={() => Linking.openURL(data.pay.url)} style={s.whatsapp} accessibilityRole="button"><Text style={s.buttonText}>Pagar por WhatsApp</Text></Pressable>
     </Card>
 
@@ -236,7 +236,6 @@ function ProfileTab({ data }: { data: Summary }) {
   const p = data.profile;
   if (!p) return <Card><Text style={s.muted}>No pudimos cargar tu perfil. Desliza hacia abajo para intentar otra vez.</Text></Card>;
   const lv = p.level;
-  const used = lv && lv.creditLimit > 0 ? Math.min(100, Math.round((lv.usedCredit / lv.creditLimit) * 100)) : 0;
   const info: [string, string | null][] = [["Nombre", p.name], ["Cédula", p.cedula], ["Teléfono", p.phone], ["Dirección", p.address], ["Tu vendedor", p.seller], ["Cliente desde", day(p.since)]];
   return <>
     <Text style={s.hello}>Mi perfil</Text>
@@ -251,10 +250,8 @@ function ProfileTab({ data }: { data: Summary }) {
       <View style={s.grid}>
         <View style={s.cell}><Text style={s.small}>Línea de crédito</Text><Text style={s.cellValue}>{money(lv.creditLimit)}</Text></View>
         <View style={s.cell}><Text style={s.small}>Crédito disponible</Text><Text style={[s.cellValue, { color: c.positive }]}>{money(lv.availableCredit)}</Text></View>
-        <View style={s.cell}><Text style={s.small}>Crédito usado</Text><Text style={s.cellValue}>{money(lv.usedCredit)}</Text></View>
         <View style={s.cell}><Text style={s.small}>Inicial mínimo</Text><Text style={s.cellValue}>{lv.minDownPaymentPercent}%</Text></View>
       </View>
-      <View style={s.bar}><View style={[s.barFill, { width: `${used}%` }]} /></View>
       {lv.allowedTerms.length > 0 && <Text style={s.small}>Plazos disponibles: {lv.allowedTerms.join(", ")} meses</Text>}
       {lv.perks.length > 0 && <View style={{ marginTop: 12 }}><Text style={[s.small, { fontWeight: "700", color: c.secondary }]}>Beneficios</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 }}>{lv.perks.map((perk) => <View key={perk} style={s.chip}><Text style={{ color: c.accent, fontSize: 12 }}>{perk}</Text></View>)}</View></View>}
@@ -278,21 +275,20 @@ function readableOn(hex: string) {
 }
 
 function LoanCard({ loan }: { loan: Loan }) {
-  const [open, setOpen] = useState(false);
   const pct = loan.total > 0 ? Math.min(100, Math.round((loan.paid / loan.total) * 100)) : 0;
   return <Card>
     <Text style={s.section}>{loan.device}</Text>
     <Text style={s.small}>{loan.contractNumber ? `Contrato ${loan.contractNumber} · ` : ""}{loan.status === "paid_off" ? "Pagado" : "Activo"}</Text>
     <View style={s.bar}><View style={[s.barFill, { width: `${pct}%` }]} /></View>
-    <Text style={s.small}>{loan.paidCount} de {loan.installments.length} cuotas pagadas · Pendiente {money(loan.remaining)}</Text>
-    <Pressable onPress={() => setOpen(!open)} style={{ paddingVertical: 12 }}><Text style={s.link}>{open ? "Ocultar cuotas" : "Ver cuotas"}</Text></Pressable>
-    {open && loan.installments.map((row) => <View key={row.sequence} style={s.row}>
-      <View style={{ flex: 1 }}><Text style={{ fontWeight: "600", color: c.ink }}>Cuota {row.sequence}</Text><Text style={s.small}>{day(row.dueDate)}</Text></View>
+    <Text style={s.small}>{loan.paidCount} de {loan.installments.length} cuotas pagadas</Text>
+    <Text style={[s.small, { marginTop: 14, fontWeight: "700", color: c.secondary }]}>Calendario de pagos</Text>
+    {loan.installments.map((row) => { const paid = row.state === "paid"; const strike = paid ? { textDecorationLine: "line-through" as const, color: c.muted } : null; return <View key={row.sequence} style={s.row}>
+      <View style={{ flex: 1 }}><Text style={[{ fontWeight: "600", color: c.ink }, strike]}>Cuota {row.sequence}</Text><Text style={[s.small, strike]}>{day(row.dueDate)}</Text></View>
       <View style={{ alignItems: "flex-end" }}>
-        <Text style={{ fontWeight: "600", color: c.ink }}>{money(row.due)}</Text>
-        <Text style={{ fontSize: 12, color: stateColor[row.state] }}>{stateLabel[row.state]}{row.state === "partial" ? ` · falta ${money(row.remaining)}` : ""}</Text>
+        <Text style={[{ fontWeight: "600", color: c.ink }, strike]}>{money(row.due)}</Text>
+        <Text style={{ fontSize: 12, color: stateColor[row.state] }}>{row.state === "pending" ? "" : stateLabel[row.state]}{row.state === "partial" ? ` · falta ${money(row.remaining)}` : ""}</Text>
       </View>
-    </View>)}
+    </View>; })}
   </Card>;
 }
 

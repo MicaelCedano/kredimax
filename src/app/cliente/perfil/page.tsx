@@ -19,7 +19,6 @@ export default async function PortalProfilePage() {
   if (session.mustChange) redirect("/cliente/clave");
   const profile = await loadPortalProfile(session.customerId).catch(() => null);
   const level = profile?.level ?? null;
-  const used = level && level.creditLimit > 0 ? Math.min(100, (level.usedCredit / level.creditLimit) * 100) : 0;
 
   return <div className="min-h-screen bg-canvas">
     <header className="border-b border-line bg-surface"><div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
@@ -44,10 +43,8 @@ export default async function PortalProfilePage() {
           <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
             <div><dt className="text-xs text-muted">Línea de crédito</dt><dd className="text-lg font-bold text-ink">{formatDop(level.creditLimit)}</dd></div>
             <div><dt className="text-xs text-muted">Crédito disponible</dt><dd className="text-lg font-bold text-positive">{formatDop(level.availableCredit)}</dd></div>
-            <div><dt className="text-xs text-muted">Crédito usado</dt><dd className="font-semibold text-ink">{formatDop(level.usedCredit)}</dd></div>
             <div><dt className="text-xs text-muted">Inicial mínimo</dt><dd className="font-semibold text-ink">{level.minDownPaymentPercent}%</dd></div>
           </dl>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-line" role="img" aria-label={`Crédito usado ${Math.round(used)}%`}><div className="h-full rounded-full bg-accent" style={{ width: `${used}%` }}/></div>
           {level.allowedTerms.length > 0 && <p className="mt-2 text-xs text-muted">Plazos disponibles: {level.allowedTerms.join(", ")} meses</p>}
           {level.perks.length > 0 && <div className="mt-4"><p className="text-xs font-semibold text-secondary">Beneficios</p><ul className="mt-1.5 flex flex-wrap gap-2">{level.perks.map((perk) => <li key={perk} className="rounded-full bg-accent-soft px-3 py-1 text-xs text-accent">{perk}</li>)}</ul></div>}
           <div className="mt-5 rounded-xl border border-line p-4">

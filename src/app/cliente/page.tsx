@@ -62,12 +62,11 @@ export default async function PortalHome() {
       </div>
 
       <section className="km-panel p-5">
-        <p className="text-sm text-muted">Balance pendiente</p>
-        <p className="mt-1 text-4xl font-bold tracking-tight text-ink">{formatDop(data.remaining)}</p>
-        {data.next && <p className="mt-3 flex items-center gap-2 text-sm text-secondary"><CalendarClock size={16} aria-hidden/>
-          Próximo pago: <strong>{formatDop(data.next.amount)}</strong> · {day(data.next.dueDate)}</p>}
+        {data.next && <><p className="text-sm text-muted">Tu próximo pago</p>
+          <p className="mt-1 text-4xl font-bold tracking-tight text-ink">{formatDop(data.next.amount)}</p>
+          <p className="mt-2 flex items-center gap-2 text-sm text-secondary"><CalendarClock size={16} aria-hidden/>{day(data.next.dueDate)}</p></>}
         {!data.loans.length && <p className="mt-3 text-sm text-muted">Todavía no tienes financiamientos activos.</p>}
-        {data.loans.length > 0 && data.remaining <= 0 && <p className="mt-3 text-sm text-positive">¡Estás al día! No tienes saldo pendiente.</p>}
+        {data.loans.length > 0 && !data.next && <p className="text-base font-semibold text-positive">¡Estás al día! No tienes cuotas pendientes.</p>}
       </section>
 
       <section className="km-panel p-5">
@@ -91,12 +90,12 @@ export default async function PortalHome() {
             <p className="text-xs text-muted">{loan.contractNumber ? `Contrato ${loan.contractNumber} · ` : ""}{loan.status === "paid_off" ? "Pagado" : "Activo"}</p></div></div>
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-line" role="img" aria-label={`Pagado ${loan.paidCount} de ${loan.installments.length} cuotas`}>
           <div className="h-full rounded-full bg-accent" style={{ width: `${loan.total > 0 ? Math.min(100, Math.round((loan.paid / loan.total) * 100)) : 0}%` }}/></div>
-        <p className="mt-2 text-xs text-muted">{loan.paidCount} de {loan.installments.length} cuotas pagadas · Pendiente {formatDop(loan.remaining)}</p>
-        <details className="mt-3"><summary className="cursor-pointer py-2 text-sm font-medium text-accent">Ver cuotas</summary>
-          <ul className="divide-y divide-line text-sm">{loan.installments.map((row) => <li key={row.sequence} className="flex items-center justify-between gap-3 py-2.5">
-            <span><span className="font-medium text-ink">Cuota {row.sequence}</span><span className="block text-xs text-muted">{day(row.dueDate)}</span></span>
-            <span className="text-right"><span className="font-medium text-ink">{formatDop(row.due)}</span><span className={`block text-xs ${stateClass[row.state]}`}>{stateLabel[row.state]}{row.state === "partial" ? ` · falta ${formatDop(row.remaining)}` : ""}</span></span>
-          </li>)}</ul></details>
+        <p className="mt-2 text-xs text-muted">{loan.paidCount} de {loan.installments.length} cuotas pagadas</p>
+        <p className="mt-4 text-xs font-semibold text-secondary">Calendario de pagos</p>
+        <ul className="divide-y divide-line text-sm">{loan.installments.map((row) => { const paid = row.state === "paid"; const strike = paid ? "line-through text-muted" : ""; return <li key={row.sequence} className="flex items-center justify-between gap-3 py-2.5">
+          <span><span className={`font-medium text-ink ${strike}`}>Cuota {row.sequence}</span><span className={`block text-xs text-muted ${strike}`}>{day(row.dueDate)}</span></span>
+          <span className="text-right"><span className={`font-medium text-ink ${strike}`}>{formatDop(row.due)}</span><span className={`block text-xs ${stateClass[row.state]}`}>{row.state === "pending" ? "" : stateLabel[row.state]}{row.state === "partial" ? ` · falta ${formatDop(row.remaining)}` : ""}</span></span>
+        </li>; })}</ul>
       </section>)}
 
       <section className="km-panel p-5">
