@@ -61,7 +61,7 @@ export function EarningsChart({ data }: { data: EarningsData }) {
     <p className="km-amount mt-1 text-3xl font-bold tracking-tight text-ink sm:text-4xl">{fmt(Number(data.invested) + accruedTotal)}</p>
     <p className="mt-1 text-xs text-muted">Capital {formatDop(data.invested)} · interés generado <b className="text-positive">+{fmt(accruedTotal)}</b></p>
     <p className="mt-2 text-sm font-semibold" style={{ color: tone }}>{positive ? "+" : "−"}{fmt(Math.abs(gain))} <span className="font-normal text-muted">ganados {current.key === "1D" ? "" : "en "}{current.text}</span></p>
-    <p className="mt-1 text-xs text-muted">Hoy: <b className="text-ink">{todayGain >= 0 ? "+" : "−"}{fmt(Math.abs(todayGain))}</b> de ganancia</p>
+    {current.key !== "1D" && <p className="mt-1 text-xs text-muted">Hoy: <b className="text-ink">{todayGain >= 0 ? "+" : "−"}{fmt(Math.abs(todayGain))}</b> de ganancia</p>}
     <div className="mt-4 h-[200px] w-full" role="img" aria-label={`Ganancia acumulada en ${current.text}`}>
       <ResponsiveContainer width="100%" height="100%"><AreaChart data={points} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
         <defs><linearGradient id="earnings-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={tone} stopOpacity={0.28}/><stop offset="100%" stopColor={tone} stopOpacity={0.02}/></linearGradient></defs>
