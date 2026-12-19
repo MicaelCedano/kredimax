@@ -668,6 +668,7 @@ const lateFeeSettingsSchema = z.object({
   lateFeeEnabled: z.enum(["on", ""]),
   lateFeePercent: z.string().regex(/^\d{1,3}(?:\.\d{1,2})?$/).refine((value) => Number(value) >= 0 && Number(value) <= 100),
   lateFeeGraceDays: z.string().regex(/^\d{1,3}$/).refine((value) => Number(value) <= 365),
+  lateFeeModel: z.enum(["single_per_installment", "daily_per_financed"]),
 });
 
 export async function saveLateFeeSettings(_previousState: CreditApplicationActionState, formData: FormData): Promise<CreditApplicationActionState> {
@@ -680,6 +681,7 @@ export async function saveLateFeeSettings(_previousState: CreditApplicationActio
     lateFeeEnabled: value(formData, "lateFeeEnabled"),
     lateFeePercent: value(formData, "lateFeePercent") || "0",
     lateFeeGraceDays: value(formData, "lateFeeGraceDays") || "0",
+    lateFeeModel: value(formData, "lateFeeModel") || "daily_per_financed",
   });
   if (!parsed.success) return { state: "late-fee-invalid" };
   const enabled = parsed.data.lateFeeEnabled === "on";
@@ -689,6 +691,7 @@ export async function saveLateFeeSettings(_previousState: CreditApplicationActio
     late_fee_enabled: enabled,
     late_fee_percent: parsed.data.lateFeePercent,
     late_fee_grace_days: Number(parsed.data.lateFeeGraceDays),
+    late_fee_model: parsed.data.lateFeeModel,
     updated_by: access.userId,
     updated_at: new Date().toISOString(),
   }, { onConflict: "tenant_id" });
