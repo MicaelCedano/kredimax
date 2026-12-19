@@ -65,3 +65,8 @@ export async function logout() {
   await clearToken();
   if (token) await call("/api/cliente/salir", { method: "POST", token }).catch(() => undefined);
 }
+
+/** Pide un enlace corto y firmado del recibo (PDF) para abrirlo en el navegador del teléfono. */
+export async function receiptLink(paymentId: string) {
+  return (await call<{ url: string }>(`/api/cliente/recibos/${paymentId}/enlace`, { method: "POST", token: await getToken() })).url;
+}

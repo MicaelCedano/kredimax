@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, KeyRound, LogOut, MessageCircle, Smartphone, UserRound } from "lucide-react";
+import { AlertTriangle, CalendarClock, Download, KeyRound, LogOut, MessageCircle, Smartphone, UserRound } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { formatDop } from "@/lib/format-money";
 import { getPortalSession } from "@/lib/portal/auth.server";
 import { loadPortalData } from "@/lib/portal/data.server";
 import { buildPayInfo } from "@/lib/portal/pay";
-import { loadPortalProfile } from "@/lib/portal/profile.server";
+import { loadPortalProfile, type PortalLevel } from "@/lib/portal/profile.server";
+import { LevelBadge } from "@/modules/levels/level-badge";
 import { portalSignOut } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -28,10 +29,10 @@ export default async function PortalHome() {
   const session = await getPortalSession();
   if (!session) redirect("/cliente/entrar");
   if (session.mustChange) redirect("/cliente/clave");
-  let data, seller: string | null = null;
+  let data, seller: string | null = null, level: PortalLevel | null = null;
   try {
     const [loaded, profile] = await Promise.all([loadPortalData(session.customerId, session.tenantId), loadPortalProfile(session.customerId).catch(() => null)]);
-    data = loaded; seller = profile?.seller ?? null;
+    data = loaded; seller = profile?.seller ?? null; level = profile?.level ?? null;
   } catch {
     return <main id="main-content" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-canvas px-4">
       <section className="km-panel w-full max-w-[440px] p-6 text-center">
@@ -55,7 +56,10 @@ export default async function PortalHome() {
       </div>
     </header>
     <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl space-y-5 px-4 py-6">
-      <h1 className="text-xl font-bold tracking-tight text-ink">Hola, {firstName}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold tracking-tight text-ink">Hola, {firstName}</h1>
+        {level && <Link href="/cliente/perfil" aria-label={`Nivel ${level.name}, ver mi perfil`}><LevelBadge name={level.name} color={level.color} icon={level.icon} size="lg"/></Link>}
+      </div>
 
       <section className="km-panel p-5">
         <p className="text-sm text-muted">Balance pendiente</p>
@@ -99,7 +103,8 @@ export default async function PortalHome() {
         <h2 className="font-semibold text-ink">Mis pagos</h2>
         {data.payments.length ? <ul className="mt-2 divide-y divide-line text-sm">{data.payments.map((p) => <li key={p.id} className="flex items-center justify-between gap-3 py-3">
           <span><span className="font-medium text-ink">{paymentDay(p.receivedAt)}</span><span className="block text-xs text-muted">{methods[p.method] ?? "Pago"}{p.receipt ? ` · Recibo ${p.receipt}` : ""}</span></span>
-          <span className="font-semibold text-ink">{formatDop(p.amount)}</span></li>)}</ul>
+          <span className="text-right"><span className="font-semibold text-ink">{formatDop(p.amount)}</span>
+            <a href={`/cliente/recibo/${p.id}`} className="mt-0.5 flex items-center justify-end gap-1 text-xs font-medium text-accent"><Download size={12} aria-hidden/>Recibo</a></span></li>)}</ul>
           : <p className="mt-2 text-sm text-muted">Aún no tienes pagos registrados.</p>}
       </section>
     </main>
