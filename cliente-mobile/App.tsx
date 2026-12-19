@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { ApiError, changePassword, clearToken, getToken, loadSummary, login, logout, type Loan, type Summary } from "./src/api";
+import { ApiError, changePassword, clearToken, getToken, loadSummary, login, logout, receiptLink, type Loan, type Summary } from "./src/api";
 
 const logo = require("./assets/logo.png");
 
@@ -162,7 +162,11 @@ function Home({ onExpired, onSignOut, onChangePassword, onMustChange }: { onExpi
 
 function HomeTab({ data, first }: { data: Summary; first: string }) {
   return <>
-    <Text style={s.hello}>Hola, {first}</Text>
+    <View style={s.rowBetween}>
+      <Text style={s.hello}>Hola, {first}</Text>
+      {data.profile?.level && <View style={[s.badge, { backgroundColor: data.profile.level.color }]} accessibilityLabel={`Nivel ${data.profile.level.name}`}>
+        <Text style={[s.badgeText, { color: readableOn(data.profile.level.color) }]}>{data.profile.level.name}</Text></View>}
+    </View>
     <Card>
       <Text style={s.muted}>Balance pendiente</Text>
       <Text style={s.big}>{money(data.remaining)}</Text>
@@ -185,10 +189,26 @@ function HomeTab({ data, first }: { data: Summary; first: string }) {
           <Text style={{ fontWeight: "600", color: c.ink }}>{day(new Date(p.receivedAt).toLocaleDateString("en-CA", { timeZone: "America/Santo_Domingo" }))}</Text>
           <Text style={s.small}>{methods[p.method] ?? "Pago"}{p.receipt ? ` · Recibo ${p.receipt}` : ""}</Text>
         </View>
-        <Text style={{ fontWeight: "700", color: c.ink }}>{money(p.amount)}</Text>
+        <View style={{ alignItems: "flex-end" }}>
+          <Text style={{ fontWeight: "700", color: c.ink }}>{money(p.amount)}</Text>
+          <ReceiptButton paymentId={p.id} />
+        </View>
       </View>) : <Text style={[s.muted, { marginTop: 8 }]}>Aún no tienes pagos registrados.</Text>}
     </Card>
   </>;
+}
+
+function ReceiptButton({ paymentId }: { paymentId: string }) {
+  const [busy, setBusy] = useState(false);
+  const open = async () => {
+    setBusy(true);
+    try { await Linking.openURL(await receiptLink(paymentId)); }
+    catch (e) { Alert.alert("Recibo", e instanceof ApiError ? e.message : "No se pudo abrir el recibo."); }
+    finally { setBusy(false); }
+  };
+  return <Pressable onPress={open} disabled={busy} accessibilityRole="button" accessibilityLabel="Descargar recibo" style={{ paddingVertical: 4 }}>
+    {busy ? <ActivityIndicator size="small" color={c.accent} /> : <Text style={s.link}>Descargar recibo</Text>}
+  </Pressable>;
 }
 
 function PayTab({ data }: { data: Summary }) {
