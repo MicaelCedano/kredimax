@@ -29,7 +29,8 @@ export type DashboardData = {
 export function Dashboard({ data, mode }: { data: DashboardData; mode: "live" | "demo" | "error" }) {
   const cards = [
     { title: "Capital invertido", value: data.earnings ? formatDop(data.earnings.invested) : "No disponible", icon: Banknote },
-    { title: "Cobros registrados", value: formatDop(data.money.received), icon: CreditCard },
+    { title: "Cobros de cuotas", value: data.earnings?.installmentPayments != null ? formatDop(data.earnings.installmentPayments) : formatDop(data.money.received), icon: CreditCard },
+    { title: "Pagos iniciales", value: data.earnings?.downPayments != null ? formatDop(data.earnings.downPayments) : "No disponible", icon: CreditCard },
     { title: "Clientes", value: data.counts.customers.toLocaleString("es-DO"), icon: Users },
     { title: "Financiamientos activos", value: data.counts.activeLoans.toLocaleString("es-DO"), icon: Smartphone },
   ];
@@ -40,7 +41,7 @@ export function Dashboard({ data, mode }: { data: DashboardData; mode: "live" | 
     <main id="main-content" tabIndex={-1} className="km-main px-4 pb-10 pt-7 sm:px-7 lg:ml-[244px]">
       <PageHeader title="Resumen de cartera" description={<>{data.company} · {data.branch}</>} actions={<PermissionGate permission="financing.write"><Link href="/solicitudes/nueva" className="km-primary"><Plus size={18} aria-hidden/>Nueva solicitud</Link></PermissionGate>}/>
       {mode !== "live" && <p role="status" className="mb-5 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning">{mode === "error" ? "No se pudieron cargar los datos; cifras de ejemplo." : "Datos de demostración."}</p>}
-      <div className="mb-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-4 xl:grid-cols-5">
         {cards.map((card, index) => <StatCard key={card.title} {...card} featured={index === 0} compact={index > 1}/>)}
       </div>
       <div className="mb-5 grid gap-4 xl:grid-cols-[minmax(0,1.85fr)_minmax(300px,1fr)]">
