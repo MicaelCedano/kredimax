@@ -180,6 +180,8 @@ function HomeTab({ data, first }: { data: Summary; first: string }) {
       <Text style={{ color: c.warning, lineHeight: 20 }}>Tienes {data.overdueCount} {data.overdueCount === 1 ? "cuota atrasada" : "cuotas atrasadas"} por {money(data.overdueAmount)}. Comunícate con KrediMax para ponerte al día.</Text>
     </View>}
 
+    <PaymentCalendar loans={data.loans} />
+
     {data.loans.map((loan) => <LoanCard key={loan.id} loan={loan} />)}
 
     <Card>
@@ -274,6 +276,59 @@ function readableOn(hex: string) {
   return l > 0.62 ? "#1F2937" : "#FFFFFF";
 }
 
+const monthNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const dayLetters = ["L", "M", "M", "J", "V", "S", "D"];
+const shortMoney = (v: number) => v.toLocaleString("es-DO", { maximumFractionDigits: 0 });
+
+/** Calendario mensual: cada cuota aparece en su día; las pagadas van tachadas y en verde. */
+function PaymentCalendar({ loans }: { loans: Loan[] }) {
+  const items = loans.flatMap((loan) => loan.installments.map((row) => ({ ...row, device: loan.device })));
+  const firstOpen = items.filter((i) => i.state !== "paid").map((i) => i.dueDate.slice(0, 7)).sort()[0];
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santo_Domingo" });
+  const [month, setMonth] = useState(firstOpen ?? today.slice(0, 7));
+  const [picked, setPicked] = useState<string | null>(null);
+  if (!items.length) return null;
+  const [y, m] = month.split("-").map(Number);
+  const shift = (delta: number) => { const d = new Date(Date.UTC(y, m - 1 + delta, 1)); setMonth(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`); setPicked(null); };
+  const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells: (number | null)[] = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  const byDay = new Map<string, typeof items>();
+  for (const i of items) if (i.dueDate.startsWith(month)) byDay.set(i.dueDate, [...(byDay.get(i.dueDate) ?? []), i]);
+  const tone = (list: typeof items) => list.every((i) => i.state === "paid") ? c.positive : list.some((i) => i.state === "overdue") ? c.danger : list.some((i) => i.state === "partial") ? c.warning : c.accent;
+  const shown = picked ? byDay.get(picked) : undefined;
+  return <Card>
+    <View style={s.rowBetween}>
+      <Pressable onPress={() => shift(-1)} hitSlop={12} accessibilityLabel="Mes anterior"><Text style={s.calArrow}>‹</Text></Pressable>
+      <Text style={s.section}>{monthNames[m - 1]} {y}</Text>
+      <Pressable onPress={() => shift(1)} hitSlop={12} accessibilityLabel="Mes siguiente"><Text style={s.calArrow}>›</Text></Pressable>
+    </View>
+    <View style={s.calWeek}>{dayLetters.map((l, i) => <Text key={i} style={s.calHead}>{l}</Text>)}</View>
+    {Array.from({ length: cells.length / 7 }, (_, w) => <View key={w} style={s.calWeek}>
+      {cells.slice(w * 7, w * 7 + 7).map((d, i) => {
+        if (!d) return <View key={i} style={s.calCell} />;
+        const iso = `${month}-${String(d).padStart(2, "0")}`;
+        const list = byDay.get(iso);
+        const color = list ? tone(list) : null;
+        const paid = !!list && list.every((x) => x.state === "paid");
+        const amount = list ? list.reduce((t, x) => t + x.due, 0) : 0;
+        return <Pressable key={i} disabled={!list} onPress={() => setPicked(picked === iso ? null : iso)} style={[s.calCell, iso === today && s.calToday, picked === iso && s.calPicked]}>
+          <Text style={[s.calDay, color ? { color, fontWeight: "700" } : null, paid && { textDecorationLine: "line-through" }]}>{d}</Text>
+          {list && color && <Text style={[s.calAmount, { color }, paid && { textDecorationLine: "line-through" }]} numberOfLines={1}>{shortMoney(amount)}</Text>}
+        </Pressable>;
+      })}
+    </View>)}
+    <View style={[s.rowBetween, { marginTop: 12, justifyContent: "flex-start", gap: 14, flexWrap: "wrap" }]}>
+      {([["Por pagar", c.accent], ["Pagada", c.positive], ["Atrasada", c.danger]] as const).map(([label, color]) => <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color }} /><Text style={s.small}>{label}</Text></View>)}
+    </View>
+    {shown && <View style={{ marginTop: 10 }}>{shown.map((i) => <View key={`${i.device}-${i.sequence}`} style={s.row}>
+      <View style={{ flex: 1 }}><Text style={{ fontWeight: "600", color: c.ink }}>{day(i.dueDate)}</Text><Text style={s.small}>{i.device} · Cuota {i.sequence}</Text></View>
+      <View style={{ alignItems: "flex-end" }}><Text style={[{ fontWeight: "700", color: c.ink }, i.state === "paid" && { textDecorationLine: "line-through", color: c.muted }]}>{money(i.due)}</Text><Text style={{ fontSize: 12, color: stateColor[i.state] }}>{i.state === "pending" ? "Por pagar" : stateLabel[i.state]}</Text></View>
+    </View>)}</View>}
+  </Card>;
+}
+
 function LoanCard({ loan }: { loan: Loan }) {
   const pct = loan.total > 0 ? Math.min(100, Math.round((loan.paid / loan.total) * 100)) : 0;
   return <Card>
@@ -326,6 +381,14 @@ const s = StyleSheet.create({
   link: { color: c.accent, fontWeight: "600", fontSize: 15 },
   big: { fontSize: 36, fontWeight: "800", color: c.ink, marginTop: 4 },
   alert: { marginTop: 14, padding: 14, borderRadius: 12, backgroundColor: c.warningSoft, borderWidth: 1, borderColor: "#F0D9B5" },
+  calArrow: { fontSize: 30, color: c.accent, paddingHorizontal: 10, lineHeight: 32 },
+  calWeek: { flexDirection: "row", marginTop: 4 },
+  calHead: { flex: 1, textAlign: "center", fontSize: 12, color: c.muted, fontWeight: "600", marginTop: 8 },
+  calCell: { flex: 1, height: 46, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: "transparent" },
+  calToday: { borderColor: c.line, backgroundColor: c.canvas },
+  calPicked: { borderColor: c.accent },
+  calDay: { fontSize: 14, color: c.ink },
+  calAmount: { fontSize: 9, fontWeight: "700", marginTop: 1 },
   section: { fontSize: 17, fontWeight: "700", color: c.ink },
   small: { fontSize: 12, color: c.muted, marginTop: 4 },
   row: { flexDirection: "row", alignItems: "center", paddingVertical: 11, borderTopWidth: 1, borderTopColor: c.line, marginTop: 4 },
