@@ -848,6 +848,13 @@
       "when": 1797825600000,
       "tag": "0125_portal_level_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1797829200000,
+      "tag": "0126_customer_email",
+      "breakpoints": true
     }
   ]
 }
