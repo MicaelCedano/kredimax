@@ -9,6 +9,7 @@ import { computeAndPersistCustomerEvaluation } from "@/modules/credit-evaluation
 import { formatIdentityInput } from "@/modules/financing/input-format";
 
 const optionalText = (max: number) => z.string().trim().max(max).transform((value) => value || null);
+const optionalEmail = z.string().trim().max(200).toLowerCase().refine((value) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "Correo electrónico inválido").transform((value) => value || null);
 const optionalMoney = z.string().trim().max(20).transform((value) => {
   if (!value) return null;
   return value.replace(/,/g, "");
@@ -29,6 +30,7 @@ const customerSchema = z.object({
   fullName: z.string().trim().min(2).max(200),
   identityNumber: optionalText(40),
   phone: optionalText(40),
+  email: optionalEmail,
   address: optionalText(500),
   socialMedia: optionalText(300),
   homeLocation: optionalText(500),
@@ -64,6 +66,7 @@ function customerValues(formData: FormData) {
     fullName: String(formData.get("fullName") ?? ""),
     identityNumber: String(formData.get("identityNumber") ?? ""),
     phone: String(formData.get("phone") ?? ""),
+    email: String(formData.get("email") ?? ""),
     address: String(formData.get("address") ?? ""),
     socialMedia: String(formData.get("socialMedia") ?? ""),
     homeLocation: String(formData.get("homeLocation") ?? ""),
@@ -123,6 +126,7 @@ export async function createCustomer(_previousState: CustomerActionState, formDa
     full_name: parsed.data.fullName,
     identity_number: parsed.data.identityNumber,
     phone: parsed.data.phone,
+    email: parsed.data.email,
     address: parsed.data.address,
     social_media: parsed.data.socialMedia,
     home_location: parsed.data.homeLocation,
@@ -188,6 +192,7 @@ export async function updateCustomer(_previousState: CustomerActionState, formDa
     full_name: parsed.data.fullName,
     identity_number: parsed.data.identityNumber,
     phone: parsed.data.phone,
+    email: parsed.data.email,
     address: parsed.data.address,
     social_media: parsed.data.socialMedia,
     home_location: parsed.data.homeLocation,

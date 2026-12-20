@@ -31,7 +31,7 @@ export async function loadHandoverContext(applicationId: string, access: Access)
   const [loanResult, customerResult, companyResult] = await Promise.all([
     db.from("loans").select("id,customer_id,branch_id,contract_id,status,sale_price,down_payment,principal,delivered_at,activated_at")
       .eq("tenant_id", tenantId).eq("id", loanId).maybeSingle(),
-    db.from("customers").select("id,branch_id,full_name,identity_number,phone,address,home_location,sector,home_reference,reference_name,reference_phone,reference_relationship")
+    db.from("customers").select("id,branch_id,full_name,identity_number,phone,email,address,home_location,sector,home_reference,reference_name,reference_phone,reference_relationship")
       .eq("tenant_id", tenantId).eq("id", application.customer_id).maybeSingle(),
     db.from("tenants").select("name").eq("id", tenantId).maybeSingle(),
   ]);

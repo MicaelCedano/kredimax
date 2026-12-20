@@ -47,7 +47,7 @@ export const tenantMemberships = pgTable("tenant_memberships", {
 export const customers = pgTable("customers", {
   id: uuid("id").defaultRandom().primaryKey(), tenantId: uuid("tenant_id").notNull().references(() => tenants.id), branchId: uuid("branch_id"),
   createdBy: uuid("created_by"), createdByName: text("created_by_name"),
-  fullName: varchar("full_name", { length: 200 }).notNull(), identityNumber: text("identity_number"), phone: text("phone"), address: text("address"),
+  fullName: varchar("full_name", { length: 200 }).notNull(), identityNumber: text("identity_number"), phone: text("phone"), email: text("email"), address: text("address"),
   employer: text("employer"), monthlyIncome: numeric("monthly_income", { precision: 14, scale: 2 }), referenceName: text("reference_name"), referencePhone: text("reference_phone"),
   referenceRelationship: varchar("reference_relationship", { length: 20 }),
   referenceIdentityNumber: varchar("reference_identity_number", { length: 13 }),
