@@ -65,7 +65,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       <h1 className="text-center text-lg font-bold">CONTRATO DE FINANCIAMIENTO DE EQUIPO MÓVIL</h1>
       <p className="mt-5">Entre: KREDIMAX, sociedad comercial organizada conforme a las leyes de la República Dominicana, con domicilio social en Calle Duarte, esquina Dr. Teófilo Ferry #54, La Romana, República Dominicana, disponible en el teléfono (829) 266-0404 y correo electrónico kredimaxrd@gmail.com, en lo adelante, “LA COMPAÑÍA”; y la persona identificada a continuación, en lo adelante, “EL CLIENTE”. Ambas serán denominadas conjuntamente “LAS PARTES”.</p>
       <h2 className="mt-6 text-center font-bold">DATOS DEL CLIENTE:</h2>
-      {lines([["Nombres y apellidos", field(customer.full_name)], ["Cédula/Pasaporte", field(customer.identity_number)], ["Teléfono", field(customer.phone)], ["Dirección", field(customer.address)], ["Sector / Ciudad o municipio", field(customer.sector)], ["Referencia que le quede cerca", field(customer.home_reference)]])}
+      {lines([["Nombres y apellidos", field(customer.full_name)], ["Cédula/Pasaporte", field(customer.identity_number)], ["Teléfono", field(customer.phone)], ["Correo electrónico", BLANK], ["Dirección", field(customer.address)], ["Sector / Ciudad o municipio", field(customer.sector)], ["Referencia que le quede cerca", field(customer.home_reference)]])}
       <h2 className="mt-6 text-center font-bold">DIRECCIÓN DE FACTURACIÓN:</h2>
       {lines([["Dirección", "Calle Duarte, esquina Dr. Teófilo Ferry #54"], ["Sector / Ciudad", "La Romana"]])}
       <h2 className="mt-6 text-center font-bold">DATOS DEL EQUIPO:</h2>
@@ -78,7 +78,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       {clauses.map((clause, index) => <p className="mt-3" key={index}>{clause.replace(LATE_FEE_CLAUSE_TOKEN, lateFeeText)}</p>)}
       <p className="mt-6">Hecho y firmado, libre, voluntariamente y de buena fe, en tres (3) originales de un mismo tenor y efecto, para cada una de las partes y para el registro correspondiente. En la ciudad, municipio y provincia de La Romana, República Dominicana, {issueDateText()}.</p>
       <div className="mt-12 grid grid-cols-2 gap-8"><p>__________________________________<br/>POR LA COMPAÑÍA<br/>Nombre: KREDIMAX</p><p>__________________________________<br/>EL CLIENTE<br/>Nombre: {field(customer.full_name)}<br/>Cédula/Pasaporte: {field(customer.identity_number)}</p></div>
-      <p className="mt-8">Aceptación específica de las cláusulas 21 (bloqueo remoto MDM) y 22 (prohibición de manipulación del equipo): EL CLIENTE confirma que se le explicaron y las acepta. MDM instalado y activo en el equipo: [__] sí. Iniciales de EL CLIENTE: ________</p>
+      <p className="mt-8">Aceptación específica de las cláusulas 21 (bloqueo remoto MDM), 22 (prohibición de manipulación del equipo) y 23 (responsabilidad del cliente y descargo): EL CLIENTE confirma que se le explicaron y las acepta. MDM instalado y activo en el equipo: [__] sí. Iniciales de EL CLIENTE: ________</p>
       <p className="mt-6">Constancia de entrega de documentos: EL CLIENTE declara haber recibido: [__] contrato; [__] factura; [__] condiciones de garantía; [__] acta de entrega.</p>
     </article>
   </main>;
