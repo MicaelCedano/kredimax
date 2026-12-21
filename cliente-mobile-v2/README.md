@@ -1,6 +1,6 @@
-# KrediMax Cliente V2
+# KrediMax Cliente
 
-Esta es la **aplicación Android principal para clientes** de KrediMax. Los nuevos cambios se hacen en `cliente-mobile-v2/`. Se instala como **KrediMax V2** con el identificador `com.kredimax.cliente.v2`, independiente de la versión anterior.
+Esta es la **aplicación Android principal para clientes** de KrediMax. Los nuevos cambios se hacen en `cliente-mobile-v2/`. Se instala como **KrediMax** con el identificador `com.kredimax.cliente.v2`, independiente de la versión anterior.
 
 ## Desarrollo
 
@@ -25,7 +25,7 @@ La app consulta https://kredimax.com.do. Usa una cuenta de prueba autorizada. El
 
 ## APK de prueba
 
-Ejecuta **Android APK (Cliente V2)** manualmente en GitHub Actions. El resultado se guarda como artefacto y se publica con la etiqueta `cliente-v2-N` y `--latest=false`. La compilación utiliza la firma de prueba de la plantilla de Expo. Para distribución comercial configura una clave de firma propia.
+Ejecuta **Android APK (Cliente)** manualmente en GitHub Actions. El resultado se guarda como artefacto y se publica con la etiqueta `cliente-v2-N` y `--latest=false`. La compilación utiliza la firma de prueba de la plantilla de Expo. Para distribución comercial configura una clave de firma propia.
 
 ### Compilación local en Windows
 
