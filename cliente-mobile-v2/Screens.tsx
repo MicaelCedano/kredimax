@@ -505,18 +505,13 @@ function Calendario({
                             />
                           ))
                         : null}
-                      <T bold size={18} color={color}>
-                        {c.sequence}
+                      <T bold size={22} color={color}>
+                        {Number(c.dueDate.slice(8, 10))}
+                      </T>
+                      <T bold size={13} color={color}>
+                        {fecha(c.dueDate).split(" ")[1]}
                       </T>
                     </View>
-                    <T
-                      size={12}
-                      bold={isNext}
-                      color={isNext ? "#1358DF" : t.sub}
-                      style={{ textAlign: "center" }}
-                    >
-                      {fecha(c.dueDate).replace(/ \d{4}$/, "")}
-                    </T>
                   </Pressable>
                 );
               })}
