@@ -13,7 +13,6 @@ import ReceiptText from "lucide-react-native/icons/receipt-text";
 import LockKeyhole from "lucide-react-native/icons/lock-keyhole";
 import LogOut from "lucide-react-native/icons/log-out";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import {
   type Equipo,
   type Resumen,
@@ -25,8 +24,6 @@ import {
   fecha,
   dias,
   mensaje,
-  calendario,
-  mesDe,
   textoSobre,
 } from "./model";
 import { useTheme, Card, T, Button, row, between } from "./ui";
@@ -354,49 +351,11 @@ function Calendario({
         <T>Sin cuotas registradas.</T>
       </Card>
     );
-  const last = ordered[ordered.length - 1];
-  const focus = next ?? last;
-  const min = mesDe(ordered[0].dueDate),
-    max = mesDe(last.dueDate);
-  const month =
-    picked && mesDe(picked) >= min && mesDe(picked) <= max
-      ? mesDe(picked)
-      : mesDe(focus.dueDate);
-  const m = calendario(ordered, month);
-  const marked = m.cells.filter((cell) => cell?.rows.length);
-  const selected =
-    marked.find((cell) => cell?.date === picked) ??
-    marked.find((cell) => cell?.date === focus.dueDate) ??
-    marked[0];
-  function arrow(dir: number) {
-    const Icon = dir < 0 ? ChevronLeft : ChevronRight;
-    const disabled = dir < 0 ? month === min : month === max;
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={dir < 0 ? "Mes anterior" : "Mes siguiente"}
-        disabled={disabled}
-        onPress={() => {
-          const target = month + dir;
-          select(
-            target === mesDe(focus.dueDate)
-              ? focus.dueDate
-              : new Date(Date.UTC(Math.floor(target / 12), target % 12, 1))
-                  .toISOString()
-                  .slice(0, 10),
-          );
-        }}
-        style={{
-          padding: 10,
-          borderRadius: 15,
-          backgroundColor: t.tint,
-          opacity: disabled ? 0.35 : 1,
-        }}
-      >
-        <Icon color={t.blue} size={22} />
-      </Pressable>
-    );
-  }
+  const focus = next ?? ordered[ordered.length - 1];
+  const selectedKey = picked ?? focus.equipo.id + "-" + focus.sequence;
+  const selected = ordered.find(
+    (c) => c.equipo.id + "-" + c.sequence === selectedKey,
+  );
   const late = next && next.dueDate < hoy;
   return (
     <>
@@ -404,7 +363,7 @@ function Calendario({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Ir a la próxima cuota"
-          onPress={() => select(next.dueDate)}
+          onPress={() => select(next.equipo.id + "-" + next.sequence)}
         >
           <LinearGradient
             colors={late ? ["#971D38", "#C52E47"] : ["#092976", "#155EE3"]}
@@ -447,190 +406,172 @@ function Calendario({
           Todas las cuotas están saldadas
         </T>
       )}
-      <Card style={{ padding: 12, gap: 12 }}>
-        <View style={between}>
-          {arrow(-1)}
-          <T bold size={19}>
-            {m.title}
-          </T>
-          {arrow(1)}
-        </View>
-        <View
-          style={{
-            ...between,
-            flexWrap: "wrap",
-            backgroundColor: t.bg,
-            padding: 10,
-            borderRadius: 13,
-          }}
-        >
-          <T color={t.sub} size={12}>
-            {m.paid} de {m.total} pagadas
-          </T>
-          <T color={t.ink} bold size={12}>
-            Por pagar {dinero(m.remaining)}
-          </T>
-        </View>
-        <View style={{ flexDirection: "row" }}>
-          {["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"].map((day) => (
-            <View key={day} style={{ flex: 1, alignItems: "center" }}>
-              <T bold size={12} color={t.sub}>
-                {day}
+      {equipos.map((equipo) => (
+        <Card key={equipo.id} style={{ padding: 14, gap: 12 }}>
+          {equipos.length > 1 || inicio ? (
+            <View style={{ gap: 2 }}>
+              <T bold size={15}>
+                {equipo.device}
+              </T>
+              <T color={t.sub} size={12}>
+                {equipo.paidCount} de {equipo.installmentCount} cuotas pagadas
               </T>
             </View>
-          ))}
-        </View>
-        <View style={{ gap: 4 }}>
-          {Array.from({ length: m.cells.length / 7 }, (_, week) => (
-            <View key={week} style={{ flexDirection: "row", gap: 2 }}>
-              {m.cells.slice(week * 7, week * 7 + 7).map((cell, i) => {
-                if (!cell) return <View key={i} style={{ flex: 1 }} />;
-                const { date, d, rows, remaining, paid } = cell;
-                const active = selected?.date === date;
-                const due = next?.dueDate === date;
-                const done = !remaining,
-                  overdue = !done && date < hoy;
-                const bg = done
-                  ? t.mint
-                  : overdue
-                    ? t.rose
-                    : due
-                      ? "#1358DF"
-                      : t.tint;
-                const fg = done
+          ) : null}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 14 }}>
+            {[...equipo.installments]
+              .sort((x, y) => x.dueDate.localeCompare(y.dueDate))
+              .map((c) => {
+                const key = equipo.id + "-" + c.sequence;
+                const done = c.remaining === 0,
+                  overdue = !done && c.dueDate < hoy,
+                  isNext =
+                    !!next &&
+                    next.equipo.id === equipo.id &&
+                    next.sequence === c.sequence;
+                const color = done
                   ? t.green
                   : overdue
                     ? t.red
-                    : due
-                      ? "white"
-                      : t.blue;
-                const status = done
-                  ? "Pagada"
-                  : overdue
-                    ? "Atrasada"
-                    : due
-                      ? "Próxima"
-                      : "Por pagar";
-                const amount = dinero(remaining || paid);
-                const style = {
-                  flex: 1,
-                  minHeight: 46,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: 12,
-                } as const;
-                if (!rows.length)
-                  return (
-                    <View key={i} style={style}>
-                      <T
-                        color={date === hoy ? t.blue : t.sub}
-                        bold={date === hoy}
-                      >
-                        {d}
-                      </T>
-                    </View>
-                  );
+                    : isNext
+                      ? "#1358DF"
+                      : t.sub;
+                const amount = dinero(done ? c.paid : c.remaining)
+                  .slice(4)
+                  .replace(/\.00$/, "");
+                const active = selectedKey === key;
                 return (
                   <Pressable
-                    key={i}
+                    key={key}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={
-                      fecha(date) + ", " + status + ", " + amount
+                      "Cuota " +
+                      c.sequence +
+                      ", " +
+                      fecha(c.dueDate) +
+                      ", " +
+                      (done ? "pagada" : overdue ? "atrasada" : "por pagar") +
+                      ", " +
+                      dinero(done ? c.paid : c.remaining)
                     }
-                    onPress={() => select(date)}
-                    style={{
-                      ...style,
-                      backgroundColor: bg,
-                      borderWidth: 2,
-                      borderColor: active
-                        ? due && !overdue
-                          ? t.ink
-                          : fg
-                        : "transparent",
-                    }}
+                    onPress={() => select(key)}
+                    style={{ width: "25%", paddingHorizontal: 5, gap: 5 }}
                   >
-                    <T
-                      bold
-                      size={15}
-                      color={fg}
-                      style={{
-                        textDecorationLine: done ? "line-through" : "none",
-                      }}
-                    >
-                      {d}
-                    </T>
                     <Text
                       numberOfLines={1}
                       adjustsFontSizeToFit
                       style={{
                         fontFamily: "Extra",
-                        fontSize: 9,
-                        color: fg,
-                        maxWidth: "100%",
+                        fontSize: 13,
+                        color: done ? t.sub : t.ink,
+                        textAlign: "center",
                       }}
                     >
-                      {amount.slice(4).replace(/\.00$/, "")}
+                      {amount}
                     </Text>
+                    <View
+                      style={{
+                        aspectRatio: 1,
+                        borderRadius: 10,
+                        borderWidth: isNext || active ? 3 : 2,
+                        borderColor: active && !isNext ? t.ink : color,
+                        backgroundColor: isNext
+                          ? t.tint
+                          : overdue
+                            ? t.rose
+                            : done
+                              ? t.mint
+                              : t.card,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        overflow: "hidden",
+                      }}
+                    >
+                      {done
+                        ? [45, -45].map((deg) => (
+                            <View
+                              key={deg}
+                              style={{
+                                position: "absolute",
+                                left: "-21%",
+                                width: "142%",
+                                top: "50%",
+                                height: 3,
+                                marginTop: -1.5,
+                                backgroundColor: t.green,
+                                transform: [{ rotate: deg + "deg" }],
+                              }}
+                            />
+                          ))
+                        : null}
+                      <T bold size={18} color={color}>
+                        {c.sequence}
+                      </T>
+                    </View>
+                    <T
+                      size={12}
+                      bold={isNext}
+                      color={isNext ? "#1358DF" : t.sub}
+                      style={{ textAlign: "center" }}
+                    >
+                      {fecha(c.dueDate).replace(/ \d{4}$/, "")}
+                    </T>
                   </Pressable>
                 );
               })}
-            </View>
-          ))}
-        </View>
-        <View
-          style={{
-            ...between,
-            justifyContent: "center",
-            flexWrap: "wrap",
-            gap: 9,
-          }}
-        >
-          {[
-            ["Próxima", "#1358DF"],
-            ["Por pagar", "#83B7FF"],
-            ["Pagada", t.green],
-            ["Atrasada", t.red],
-          ].map(([label, color]) => (
-            <View style={{ ...row, gap: 4 }} key={label}>
-              <View
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 4,
-                  backgroundColor: color,
-                }}
-              />
-              <T size={11} color={t.sub}>
-                {label}
-              </T>
-            </View>
-          ))}
-        </View>
-        {selected ? (
-          selected.rows.map((c) => (
-            <View key={c.equipo.id + "-" + c.sequence} style={{ gap: 6 }}>
-              {inicio && (
-                <T bold size={13}>
-                  {c.equipo.device}
-                  {c.equipo.contractNumber
-                    ? " · " + c.equipo.contractNumber
-                    : ""}
-                </T>
-              )}
-              <Fila c={c} hoy={hoy} detail />
-            </View>
-          ))
-        ) : (
-          <T color={t.sub}>No hay cuotas este mes.</T>
-        )}
-        {next && selected?.date === next.dueDate && (
-          <Button
-            label="Pagar próxima cuota"
-            onPress={() => pay(next.equipo.id)}
-          />
-        )}
-      </Card>
+          </View>
+        </Card>
+      ))}
+      <View
+        style={{
+          ...between,
+          justifyContent: "center",
+          flexWrap: "wrap",
+          gap: 9,
+        }}
+      >
+        {[
+          ["Próxima", "#1358DF"],
+          ["Por pagar", t.sub],
+          ["Pagada (con X)", t.green],
+          ["Atrasada", t.red],
+        ].map(([label, color]) => (
+          <View style={{ ...row, gap: 4 }} key={label}>
+            <View
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: 3,
+                borderWidth: 2,
+                borderColor: color,
+              }}
+            />
+            <T size={11} color={t.sub}>
+              {label}
+            </T>
+          </View>
+        ))}
+      </View>
+      {selected ? (
+        <Card style={{ padding: 12, gap: 8 }}>
+          <T bold size={13}>
+            {selected.equipo.device}
+            {selected.equipo.contractNumber
+              ? " · " + selected.equipo.contractNumber
+              : ""}
+          </T>
+          <Fila c={selected} hoy={hoy} detail />
+          {next &&
+          selected.equipo.id === next.equipo.id &&
+          selected.sequence === next.sequence ? (
+            <Button
+              label="Pagar próxima cuota"
+              onPress={() => pay(next.equipo.id)}
+            />
+          ) : null}
+        </Card>
+      ) : null}
     </>
   );
 }
