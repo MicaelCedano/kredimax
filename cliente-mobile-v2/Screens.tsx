@@ -3,7 +3,7 @@ import { View, Pressable, Text } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Award from "lucide-react-native/icons/award";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
-import ArrowRight from "lucide-react-native/icons/arrow-right";
+
 import Smartphone from "lucide-react-native/icons/smartphone";
 import CheckCircle2 from "lucide-react-native/icons/check-circle-2";
 import MessageCircle from "lucide-react-native/icons/message-circle";
@@ -73,8 +73,6 @@ function EquipoInfo({ e }: { e: Equipo }) {
 type Props = { r: Resumen; hoy: string; pay: (id: string) => void };
 export function Inicio({ r, hoy, pay, all }: { all: () => void } & Props) {
   const t = useTheme();
-  const first = pendientes(r.loans)[0];
-  const n = first ? dias(first.c.dueDate, hoy) : 0;
   return (
     <>
       <View style={between}>
@@ -83,68 +81,7 @@ export function Inicio({ r, hoy, pay, all }: { all: () => void } & Props) {
         </T>
         <Nivel r={r} />
       </View>
-      <LinearGradient
-        colors={["#092976", "#1051D3", "#1872ED"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ borderRadius: 26, padding: 21, gap: 16, overflow: "hidden" }}
-      >
-        {[180, 240, 300].map((s) => (
-          <View
-            key={s}
-            style={{
-              position: "absolute",
-              width: s,
-              height: s,
-              borderRadius: s,
-              borderWidth: 18,
-              borderColor: "#FFFFFF0D",
-              right: 28 - s / 2,
-              top: 8 - s / 2,
-            }}
-          />
-        ))}
-        {first ? (
-          <>
-            <View style={{ gap: 6 }}>
-              <View style={between}>
-                <T color="#DFECFF">Próxima cuota</T>
-                <View
-                  style={{
-                    borderRadius: 20,
-                    backgroundColor: n < 0 ? "#FFE6EA" : "#DAF1FF",
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                  }}
-                >
-                  <T bold size={12} color={n < 0 ? "#AE1230" : "#093985"}>
-                    {plazo(n)}
-                  </T>
-                </View>
-              </View>
-              <T bold size={32} color="white">
-                {dinero(first.c.remaining)}
-              </T>
-              <View style={{ ...row, gap: 6 }}>
-                <CalendarDays color="#DFECFF" size={16} />
-                <T color="white" size={13} style={{ flexShrink: 1 }}>
-                  {fecha(first.c.dueDate)} · {first.e.device}
-                </T>
-              </View>
-            </View>
-            <Button
-              tone="white"
-              label="Pagar cuota"
-              icon={ArrowRight}
-              onPress={() => pay(first.e.id)}
-            />
-          </>
-        ) : (
-          <T color="white" bold>
-            Sin cuotas pendientes
-          </T>
-        )}
-      </LinearGradient>
+      <Calendario equipos={r.loans} hoy={hoy} pay={pay} inicio />
       <View style={between}>
         <T size={19} bold>
           Mis equipos
@@ -292,16 +229,33 @@ export function Todas({
   hoy: string;
   pay: (id: string) => void;
 }) {
+  return (
+    <>
+      <EquipoInfo e={e} />
+      <Calendario equipos={[e]} hoy={hoy} pay={pay} />
+    </>
+  );
+}
+function Calendario({
+  equipos,
+  hoy,
+  pay,
+  inicio = false,
+}: {
+  equipos: Equipo[];
+  hoy: string;
+  pay: (id: string) => void;
+  inicio?: boolean;
+}) {
   const t = useTheme();
   const [picked, select] = useState<string>();
-  const ordered = [...e.installments].sort((a, b) =>
-    a.dueDate.localeCompare(b.dueDate),
-  );
+  const ordered = equipos
+    .flatMap((equipo) => equipo.installments.map((c) => ({ ...c, equipo })))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const next = ordered.find((c) => c.remaining > 0);
   if (!ordered.length)
     return (
       <Card>
-        <EquipoInfo e={e} />
         <T>Sin cuotas registradas.</T>
       </Card>
     );
@@ -351,7 +305,6 @@ export function Todas({
   const late = next && next.dueDate < hoy;
   return (
     <>
-      <EquipoInfo e={e} />
       {next ? (
         <Pressable
           accessibilityRole="button"
@@ -387,6 +340,11 @@ export function Todas({
               </T>
               <T color="white">{fecha(next.dueDate)}</T>
             </View>
+            {inicio && (
+              <T color="#DFECFF" size={13}>
+                {next.equipo.device}
+              </T>
+            )}
           </LinearGradient>
         </Pressable>
       ) : (
@@ -556,13 +514,26 @@ export function Todas({
         </View>
         {selected ? (
           selected.rows.map((c) => (
-            <Fila key={c.sequence} c={c} hoy={hoy} detail />
+            <View key={c.equipo.id + "-" + c.sequence} style={{ gap: 6 }}>
+              {inicio && (
+                <T bold size={13}>
+                  {c.equipo.device}
+                  {c.equipo.contractNumber
+                    ? " · " + c.equipo.contractNumber
+                    : ""}
+                </T>
+              )}
+              <Fila c={c} hoy={hoy} detail />
+            </View>
           ))
         ) : (
           <T color={t.sub}>No hay cuotas este mes.</T>
         )}
         {next && selected?.date === next.dueDate && (
-          <Button label="Pagar próxima cuota" onPress={() => pay(e.id)} />
+          <Button
+            label="Pagar próxima cuota"
+            onPress={() => pay(next.equipo.id)}
+          />
         )}
       </Card>
     </>

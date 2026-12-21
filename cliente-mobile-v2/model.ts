@@ -52,7 +52,7 @@ const nombres =
 export function mesDe(iso: string) {
   return Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
 }
-export function calendario(cuotas: Cuota[], mes: number) {
+export function calendario<C extends Cuota>(cuotas: C[], mes: number) {
   const year = Math.floor(mes / 12),
     month = mes % 12;
   const offset = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
