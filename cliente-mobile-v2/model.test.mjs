@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diaRD, dias, plazo, pendientes, mensaje, dinero } from "./model.ts";
+import {
+  calendario,
+  mesDe,
+  diaRD,
+  dias,
+  plazo,
+  pendientes,
+  mensaje,
+  dinero,
+} from "./model.ts";
 test("fecha de negocio y cambio de año", () => {
   assert.equal(diaRD(new Date("2027-01-01T03:59Z")), "2026-12-31");
   assert.equal(dias("2027-01-01", "2026-12-31"), 1);
@@ -32,4 +41,25 @@ test("omite pagadas y condonadas y prioriza el saldo vencido de otro equipo", ()
     assert.ok(text.includes(s));
   assert.equal(dinero(0), "RD$ 0.00");
   assert.deepEqual(pendientes([]), []);
+});
+
+test("calendario de lunes a domingo, año bisiesto y meses de seis filas", () => {
+  const enero = mesDe("2027-01-01");
+  assert.equal(enero, mesDe("2026-12-31") + 1);
+  assert.equal(calendario([], enero).cells[4].date, "2027-01-01");
+  assert.equal(
+    calendario([], mesDe("2028-02-01")).cells.filter(Boolean).length,
+    29,
+  );
+  assert.equal(calendario([], mesDe("2026-03-01")).cells.length, 42);
+});
+test("resumen del mes con abono, dos cuotas el mismo día y otro mes", () => {
+  const rows = [
+    { dueDate: "2027-01-16", remaining: 0, paid: 900 },
+    { dueDate: "2027-01-16", remaining: 700, paid: 200 },
+    { dueDate: "2027-02-01", remaining: 900, paid: 0 },
+  ];
+  const m = calendario(rows, mesDe("2027-01-01"));
+  assert.deepEqual([m.paid, m.total, m.remaining], [1, 2, 700]);
+  assert.equal(m.cells.find((c) => c?.d === 16).rows.length, 2);
 });

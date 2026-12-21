@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Pressable } from "react-native";
+import { View, Pressable, Text } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Award from "lucide-react-native/icons/award";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
@@ -25,6 +25,8 @@ import {
   fecha,
   dias,
   mensaje,
+  calendario,
+  mesDe,
 } from "./model";
 import { useTheme, Card, T, Button, row, between } from "./ui";
 export function Nivel({ r }: { r: Resumen }) {
@@ -281,44 +283,289 @@ export function Cuotas({
     </>
   );
 }
-export function Todas({ e, hoy }: { e: Equipo; hoy: string }) {
-  const [p, page] = useState(() =>
-    Math.max(
-      0,
-      Math.floor(e.installments.findIndex((c) => c.remaining > 0) / 5),
-    ),
+export function Todas({
+  e,
+  hoy,
+  pay,
+}: {
+  e: Equipo;
+  hoy: string;
+  pay: (id: string) => void;
+}) {
+  const t = useTheme();
+  const [picked, select] = useState<string>();
+  const ordered = [...e.installments].sort((a, b) =>
+    a.dueDate.localeCompare(b.dueDate),
   );
-  const max = Math.max(1, Math.ceil(e.installments.length / 5));
-  const current = Math.min(p, max - 1);
+  const next = ordered.find((c) => c.remaining > 0);
+  if (!ordered.length)
+    return (
+      <Card>
+        <EquipoInfo e={e} />
+        <T>Sin cuotas registradas.</T>
+      </Card>
+    );
+  const last = ordered[ordered.length - 1];
+  const focus = next ?? last;
+  const min = mesDe(ordered[0].dueDate),
+    max = mesDe(last.dueDate);
+  const month =
+    picked && mesDe(picked) >= min && mesDe(picked) <= max
+      ? mesDe(picked)
+      : mesDe(focus.dueDate);
+  const m = calendario(ordered, month);
+  const marked = m.cells.filter((cell) => cell?.rows.length);
+  const selected =
+    marked.find((cell) => cell?.date === picked) ??
+    marked.find((cell) => cell?.date === focus.dueDate) ??
+    marked[0];
+  function arrow(dir: number) {
+    const Icon = dir < 0 ? ChevronLeft : ChevronRight;
+    const disabled = dir < 0 ? month === min : month === max;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={dir < 0 ? "Mes anterior" : "Mes siguiente"}
+        disabled={disabled}
+        onPress={() => {
+          const target = month + dir;
+          select(
+            target === mesDe(focus.dueDate)
+              ? focus.dueDate
+              : new Date(Date.UTC(Math.floor(target / 12), target % 12, 1))
+                  .toISOString()
+                  .slice(0, 10),
+          );
+        }}
+        style={{
+          padding: 10,
+          borderRadius: 15,
+          backgroundColor: t.tint,
+          opacity: disabled ? 0.35 : 1,
+        }}
+      >
+        <Icon color={t.blue} size={22} />
+      </Pressable>
+    );
+  }
+  const late = next && next.dueDate < hoy;
   return (
-    <Card>
+    <>
       <EquipoInfo e={e} />
-      {e.installments.slice(current * 5, current * 5 + 5).map((c) => (
-        <Fila key={c.sequence} c={c} hoy={hoy} detail />
-      ))}
-      {!e.installments.length && <T>Sin cuotas registradas.</T>}
-      {max > 1 && (
-        <View style={between}>
-          <Button
-            tone="soft"
-            disabled={!current}
-            label="Atrás"
-            icon={ChevronLeft}
-            onPress={() => page(current - 1)}
-          />
-          <T>
-            {current + 1} / {max}
-          </T>
-          <Button
-            tone="soft"
-            disabled={current + 1 === max}
-            label="Más"
-            icon={ChevronRight}
-            onPress={() => page(current + 1)}
-          />
-        </View>
+      {next ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Ir a la próxima cuota"
+          onPress={() => select(next.dueDate)}
+        >
+          <LinearGradient
+            colors={late ? ["#971D38", "#C52E47"] : ["#092976", "#155EE3"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{ borderRadius: 20, padding: 17, gap: 5 }}
+          >
+            <View style={between}>
+              <T bold color="white">
+                Próxima cuota
+              </T>
+              <View
+                style={{
+                  backgroundColor: "#FFFFFF26",
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  borderRadius: 20,
+                }}
+              >
+                <T bold size={12} color="white">
+                  {plazo(dias(next.dueDate, hoy))}
+                </T>
+              </View>
+            </View>
+            <View style={{ ...between, flexWrap: "wrap" }}>
+              <T size={24} bold color="white">
+                {dinero(next.remaining)}
+              </T>
+              <T color="white">{fecha(next.dueDate)}</T>
+            </View>
+          </LinearGradient>
+        </Pressable>
+      ) : (
+        <T bold color={t.green}>
+          Todas las cuotas están saldadas
+        </T>
       )}
-    </Card>
+      <Card style={{ padding: 12, gap: 12 }}>
+        <View style={between}>
+          {arrow(-1)}
+          <T bold size={19}>
+            {m.title}
+          </T>
+          {arrow(1)}
+        </View>
+        <View
+          style={{
+            ...between,
+            flexWrap: "wrap",
+            backgroundColor: t.bg,
+            padding: 10,
+            borderRadius: 13,
+          }}
+        >
+          <T color={t.sub} size={12}>
+            {m.paid} de {m.total} pagadas
+          </T>
+          <T color={t.ink} bold size={12}>
+            Por pagar {dinero(m.remaining)}
+          </T>
+        </View>
+        <View style={{ flexDirection: "row" }}>
+          {["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"].map((day) => (
+            <View key={day} style={{ flex: 1, alignItems: "center" }}>
+              <T bold size={12} color={t.sub}>
+                {day}
+              </T>
+            </View>
+          ))}
+        </View>
+        <View style={{ gap: 4 }}>
+          {Array.from({ length: m.cells.length / 7 }, (_, week) => (
+            <View key={week} style={{ flexDirection: "row", gap: 2 }}>
+              {m.cells.slice(week * 7, week * 7 + 7).map((cell, i) => {
+                if (!cell) return <View key={i} style={{ flex: 1 }} />;
+                const { date, d, rows, remaining, paid } = cell;
+                const active = selected?.date === date;
+                const due = next?.dueDate === date;
+                const done = !remaining,
+                  overdue = !done && date < hoy;
+                const bg = done
+                  ? t.mint
+                  : overdue
+                    ? t.rose
+                    : due
+                      ? "#1358DF"
+                      : t.tint;
+                const fg = done
+                  ? t.green
+                  : overdue
+                    ? t.red
+                    : due
+                      ? "white"
+                      : t.blue;
+                const status = done
+                  ? "Pagada"
+                  : overdue
+                    ? "Atrasada"
+                    : due
+                      ? "Próxima"
+                      : "Por pagar";
+                const amount = dinero(remaining || paid);
+                const style = {
+                  flex: 1,
+                  minHeight: 46,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 12,
+                } as const;
+                if (!rows.length)
+                  return (
+                    <View key={i} style={style}>
+                      <T
+                        color={date === hoy ? t.blue : t.sub}
+                        bold={date === hoy}
+                      >
+                        {d}
+                      </T>
+                    </View>
+                  );
+                return (
+                  <Pressable
+                    key={i}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={
+                      fecha(date) + ", " + status + ", " + amount
+                    }
+                    onPress={() => select(date)}
+                    style={{
+                      ...style,
+                      backgroundColor: bg,
+                      borderWidth: 2,
+                      borderColor: active
+                        ? due && !overdue
+                          ? t.ink
+                          : fg
+                        : "transparent",
+                    }}
+                  >
+                    <T
+                      bold
+                      size={15}
+                      color={fg}
+                      style={{
+                        textDecorationLine: done ? "line-through" : "none",
+                      }}
+                    >
+                      {d}
+                    </T>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={{
+                        fontFamily: "Extra",
+                        fontSize: 9,
+                        color: fg,
+                        maxWidth: "100%",
+                      }}
+                    >
+                      {amount.slice(4).replace(/\.00$/, "")}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+        <View
+          style={{
+            ...between,
+            justifyContent: "center",
+            flexWrap: "wrap",
+            gap: 9,
+          }}
+        >
+          {[
+            ["Próxima", "#1358DF"],
+            ["Por pagar", "#83B7FF"],
+            ["Pagada", t.green],
+            ["Atrasada", t.red],
+          ].map(([label, color]) => (
+            <View style={{ ...row, gap: 4 }} key={label}>
+              <View
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                  backgroundColor: color,
+                }}
+              />
+              <T size={11} color={t.sub}>
+                {label}
+              </T>
+            </View>
+          ))}
+        </View>
+        {selected ? (
+          selected.rows.map((c) => (
+            <Fila key={c.sequence} c={c} hoy={hoy} detail />
+          ))
+        ) : (
+          <T color={t.sub}>No hay cuotas este mes.</T>
+        )}
+        {next && selected?.date === next.dueDate && (
+          <Button label="Pagar próxima cuota" onPress={() => pay(e.id)} />
+        )}
+      </Card>
+    </>
   );
 }
 export function Pagar({

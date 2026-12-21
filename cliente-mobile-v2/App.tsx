@@ -36,7 +36,7 @@ const tabs = [
   ["Historial", ReceiptText],
   ["Perfil", UserRound],
 ] as const;
-type Page = (typeof tabs)[number][0] | "Todas las cuotas" | "Clave";
+type Page = (typeof tabs)[number][0] | "Calendario" | "Clave";
 export default function App() {
   const [fonts, fontError] = useFonts({
     Medium: Manrope_500Medium,
@@ -128,7 +128,7 @@ export default function App() {
     if (page === "Inicio") return false;
     if (!lock.current)
       go(
-        page === "Todas las cuotas"
+        page === "Calendario"
           ? "Cuotas"
           : page === "Clave"
             ? "Perfil"
@@ -234,7 +234,7 @@ export default function App() {
                     </View>
                   ) : (
                     <View style={{ ...between }}>
-                      {page === "Todas las cuotas" && (
+                      {page === "Calendario" && (
                         <Pressable
                           accessibilityLabel="Volver"
                           hitSlop={12}
@@ -331,11 +331,11 @@ export default function App() {
                       r={r}
                       hoy={hoy}
                       pay={pay}
-                      open={(loan) => go("Todas las cuotas", loan)}
+                      open={(loan) => go("Calendario", loan)}
                     />
-                  ) : page === "Todas las cuotas" ? (
+                  ) : page === "Calendario" ? (
                     e ? (
-                      <Todas e={e} hoy={hoy} />
+                      <Todas key={e.id} e={e} hoy={hoy} pay={pay} />
                     ) : (
                       <T>Equipo no disponible.</T>
                     )
@@ -366,7 +366,7 @@ export default function App() {
                     {tabs.map(([name, Icon]) => {
                       const selected =
                         page === name ||
-                        (page === "Todas las cuotas" && name === "Cuotas");
+                        (page === "Calendario" && name === "Cuotas");
                       const color = selected ? t.blue : t.sub;
                       return (
                         <Pressable
