@@ -9,6 +9,7 @@ import {
   pendientes,
   mensaje,
   dinero,
+  textoSobre,
 } from "./model.ts";
 test("fecha de negocio y cambio de año", () => {
   assert.equal(diaRD(new Date("2027-01-01T03:59Z")), "2026-12-31");
@@ -62,4 +63,11 @@ test("resumen del mes con abono, dos cuotas el mismo día y otro mes", () => {
   const m = calendario(rows, mesDe("2027-01-01"));
   assert.deepEqual([m.paid, m.total, m.remaining], [1, 2, 700]);
   assert.equal(m.cells.find((c) => c?.d === 16).rows.length, 2);
+});
+
+test("el texto del nivel es legible sobre su color", () => {
+  assert.equal(textoSobre("#B45309"), "#FFFFFF");
+  assert.equal(textoSobre("#E5E7EB"), "#1F2937");
+  assert.equal(textoSobre(undefined), "#FFFFFF");
+  assert.equal(textoSobre("rojo"), "#FFFFFF");
 });

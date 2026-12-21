@@ -27,28 +27,123 @@ import {
   mensaje,
   calendario,
   mesDe,
+  textoSobre,
 } from "./model";
 import { useTheme, Card, T, Button, row, between } from "./ui";
 export function Nivel({ r }: { r: Resumen }) {
   const l = r.profile?.level;
   const t = useTheme();
-  return l ? (
+  if (!l) return null;
+  const fondo = l.color ?? t.tint;
+  const texto = l.color ? textoSobre(l.color) : t.blue;
+  return (
     <View
+      accessibilityLabel={"Nivel " + l.name}
       style={{
         ...row,
         gap: 5,
-        backgroundColor: t.tint,
-        paddingHorizontal: 11,
+        backgroundColor: fondo,
+        paddingHorizontal: 12,
         paddingVertical: 7,
         borderRadius: 20,
       }}
     >
-      <Award size={18} color={t.blue} />
-      <T bold size={13} color={t.blue}>
-        Nivel {l.name}
+      <Award size={18} color={texto} />
+      <T bold size={13} color={texto}>
+        {l.name}
       </T>
     </View>
-  ) : null;
+  );
+}
+function MiNivel({ r }: { r: Resumen }) {
+  const l = r.profile?.level;
+  const t = useTheme();
+  if (!l) return null;
+  const celdas: [string, string][] = [];
+  if (l.creditLimit != null) celdas.push(["Línea de crédito", dinero(l.creditLimit)]);
+  celdas.push(["Crédito disponible", dinero(l.availableCredit)]);
+  if (l.minDownPaymentPercent != null)
+    celdas.push(["Inicial mínimo", l.minDownPaymentPercent + "%"]);
+  const n = l.next;
+  return (
+    <Card>
+      <View style={between}>
+        <T bold size={17}>
+          Mi nivel
+        </T>
+        <Nivel r={r} />
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 12 }}>
+        {celdas.map(([k, v]) => (
+          <View key={k} style={{ width: "50%", gap: 2 }}>
+            <T size={12} color={t.sub}>
+              {k}
+            </T>
+            <T bold size={16} color={k === "Crédito disponible" ? t.green : undefined}>
+              {v}
+            </T>
+          </View>
+        ))}
+      </View>
+      {l.allowedTerms && l.allowedTerms.length > 0 ? (
+        <T size={12} color={t.sub}>
+          Plazos disponibles: {l.allowedTerms.join(", ")} meses
+        </T>
+      ) : null}
+      {l.perks && l.perks.length > 0 ? (
+        <View style={{ gap: 6 }}>
+          <T bold size={12} color={t.sub}>
+            Beneficios
+          </T>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {l.perks.map((perk) => (
+              <View
+                key={perk}
+                style={{
+                  backgroundColor: t.tint,
+                  borderRadius: 14,
+                  paddingHorizontal: 11,
+                  paddingVertical: 5,
+                }}
+              >
+                <T size={12} color={t.blue}>
+                  {perk}
+                </T>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+      <View style={{ gap: 6, paddingTop: 12, borderTopWidth: 1, borderColor: t.line }}>
+        <T bold>{n ? "Camino a " + n.name : "Estás en el nivel más alto"}</T>
+        {n ? (
+          <>
+            <View
+              style={{ height: 8, borderRadius: 4, backgroundColor: t.line, overflow: "hidden" }}
+            >
+              <View
+                style={{
+                  height: 8,
+                  borderRadius: 4,
+                  width: Math.max(0, Math.min(100, Math.round(n.progressPercent))) + "%",
+                  backgroundColor: n.color,
+                }}
+              />
+            </View>
+            <T size={12} color={t.sub}>
+              {Math.round(n.progressPercent)}% · {n.name}: línea de {dinero(n.creditLimit)} e inicial de{" "}
+              {n.minDownPaymentPercent}%
+            </T>
+            {n.pending.map((item) => (
+              <T key={item} size={12} color={t.sub}>
+                • {item}
+              </T>
+            ))}
+          </>
+        ) : null}
+      </View>
+    </Card>
+  );
 }
 function EquipoInfo({ e }: { e: Equipo }) {
   const t = useTheme();
@@ -746,6 +841,7 @@ export function Perfil({
           <T>Desliza para volver a cargar tus datos.</T>
         )}
       </Card>
+      <MiNivel r={r} />
       <Button
         tone="soft"
         icon={LockKeyhole}

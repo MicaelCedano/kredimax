@@ -36,7 +36,23 @@ export type Resumen = {
     address: string | null;
     seller: string | null;
     since: string;
-    level: null | { name: string; availableCredit: number };
+    level: null | {
+      name: string;
+      color?: string;
+      availableCredit: number;
+      creditLimit?: number;
+      minDownPaymentPercent?: number;
+      allowedTerms?: number[];
+      perks?: string[];
+      next?: null | {
+        name: string;
+        color: string;
+        creditLimit: number;
+        minDownPaymentPercent: number;
+        progressPercent: number;
+        pending: string[];
+      };
+    };
   };
 };
 const formatter = new Intl.NumberFormat("en-US", {
@@ -125,4 +141,14 @@ export function mensaje(r: Resumen, e: Equipo, c: Cuota) {
     (e.contractNumber || "sin número (" + e.device + ")") +
     ". ¿Cómo puedo hacer el pago?"
   );
+}
+
+/** Color de texto legible sobre el color del nivel (el mismo que usa la web). */
+export function textoSobre(hex?: string) {
+  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return "#FFFFFF";
+  const n = Number.parseInt(hex.slice(1), 16);
+  const l =
+    (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) /
+    255;
+  return l > 0.62 ? "#1F2937" : "#FFFFFF";
 }
