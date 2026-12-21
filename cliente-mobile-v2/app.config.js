@@ -1,6 +1,6 @@
 module.exports = {
   expo: {
-    name: "KrediMax V2",
+    name: "KrediMax",
     slug: "kredimax-cliente-v2",
     version: "1.0.0",
     orientation: "portrait",

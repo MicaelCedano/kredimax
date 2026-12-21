@@ -1,4 +1,4 @@
-name: Android APK (Cliente V2)
+name: Android APK (Cliente)
 on: workflow_dispatch
 
 permissions:
@@ -55,5 +55,5 @@ jobs:
         run: |
           gh release create "cliente-v2-$BUILD" kredimax-cliente-v2.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
-            --title "KrediMax Cliente V2 · $BUILD" \
+            --title "KrediMax Cliente · $BUILD" \
             --notes "APK de prueba de la app principal de clientes. Se instala por separado de la versión anterior."

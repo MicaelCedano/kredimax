@@ -1,6 +1,6 @@
 ## App Android de clientes
 
-La aplicación principal de clientes es [KrediMax Cliente V2](cliente-mobile-v2/README.md). Haz los cambios de clientes en `cliente-mobile-v2/`. Conserva `cliente-mobile/` como versión anterior y `mobile/` como aplicación independiente.
+La aplicación principal de clientes es [KrediMax Cliente](cliente-mobile-v2/README.md). Haz los cambios de clientes en `cliente-mobile-v2/`. Conserva `cliente-mobile/` como versión anterior y `mobile/` como aplicación independiente.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

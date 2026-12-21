@@ -1,4 +1,4 @@
-name: Android APK (Cliente)
+name: Android APK (Cliente anterior)
 
 # Arma el APK de la app KrediMax para clientes en los servidores de GitHub (no hace falta cuenta de Expo).
 # Se ejecuta a mano: Actions > "Android APK (Cliente)" > Run workflow.
