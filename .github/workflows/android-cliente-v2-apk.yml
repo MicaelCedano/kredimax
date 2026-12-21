@@ -1,0 +1,59 @@
+name: Android APK (Cliente V2)
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: cliente-mobile-v2
+    env:
+      APP_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: cliente-mobile-v2/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx expo prebuild --platform android --no-install
+      - name: Compilar APK
+        working-directory: cliente-mobile-v2/android
+        run: ./gradlew assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk kredimax-cliente-v2.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cliente-v2
+          path: cliente-mobile-v2/kredimax-cliente-v2.apk
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cliente-v2
+      - name: Publicar APK de prueba
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          gh release create "cliente-v2-$BUILD" kredimax-cliente-v2.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "KrediMax Cliente V2 · $BUILD" \
+            --notes "APK de prueba de la app principal de clientes. Se instala por separado de la versión anterior."

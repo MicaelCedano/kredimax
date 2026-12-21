@@ -18,5 +18,5 @@
     }
   },
   "include": ["next-env.d.ts", ".next/types/**/*.ts", ".next/dev/types/**/*.ts", "**/*.ts", "**/*.tsx"],
-  "exclude": ["node_modules", "mobile", "cliente-mobile"]
+  "exclude": ["node_modules", "mobile", "cliente-mobile", "cliente-mobile-v2"]
 }
