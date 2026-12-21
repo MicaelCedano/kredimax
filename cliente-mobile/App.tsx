@@ -280,51 +280,75 @@ const monthNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Juli
 const dayLetters = ["L", "M", "M", "J", "V", "S", "D"];
 const shortMoney = (v: number) => v.toLocaleString("es-DO", { maximumFractionDigits: 0 });
 
+const isoOf = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+const daysUntil = (iso: string, today: string) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+const whenLabel = (n: number) => n < 0 ? `venció hace ${-n} ${n === -1 ? "día" : "días"}` : n === 0 ? "es hoy" : n === 1 ? "es mañana" : `en ${n} días`;
+
 /** Calendario mensual: cada cuota aparece en su día; las pagadas van tachadas y en verde. */
 function PaymentCalendar({ loans }: { loans: Loan[] }) {
   const items = loans.flatMap((loan) => loan.installments.map((row) => ({ ...row, device: loan.device })));
-  const firstOpen = items.filter((i) => i.state !== "paid").map((i) => i.dueDate.slice(0, 7)).sort()[0];
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santo_Domingo" });
-  const [month, setMonth] = useState(firstOpen ?? today.slice(0, 7));
-  const [picked, setPicked] = useState<string | null>(null);
+  const open = items.filter((i) => i.state !== "paid").sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const nextDate = open[0]?.dueDate ?? null;
+  const dates = items.map((i) => i.dueDate.slice(0, 7)).sort();
+  const first = dates[0], last = dates[dates.length - 1];
+  const startMonth = (nextDate ?? today).slice(0, 7);
+  const [month, setMonth] = useState(startMonth);
+  const [picked, setPicked] = useState<string | null>(nextDate);
   if (!items.length) return null;
   const [y, m] = month.split("-").map(Number);
-  const shift = (delta: number) => { const d = new Date(Date.UTC(y, m - 1 + delta, 1)); setMonth(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`); setPicked(null); };
+  const go = (target: string) => { setMonth(target); setPicked(null); };
+  const shift = (delta: number) => { const d = new Date(Date.UTC(y, m - 1 + delta, 1)); go(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`); };
   const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const cells: (number | null)[] = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
   const byDay = new Map<string, typeof items>();
   for (const i of items) if (i.dueDate.startsWith(month)) byDay.set(i.dueDate, [...(byDay.get(i.dueDate) ?? []), i]);
+  const monthItems = [...byDay.values()].flat();
+  const monthPaid = monthItems.filter((i) => i.state === "paid").length;
+  const monthDue = monthItems.filter((i) => i.state !== "paid").reduce((t, i) => t + i.remaining, 0);
   const tone = (list: typeof items) => list.every((i) => i.state === "paid") ? c.positive : list.some((i) => i.state === "overdue") ? c.danger : list.some((i) => i.state === "partial") ? c.warning : c.accent;
+  const soft = (color: string) => color === c.positive ? "#E8F5EC" : color === c.danger ? "#FDECEA" : color === c.warning ? c.warningSoft : c.accentSoft;
   const shown = picked ? byDay.get(picked) : undefined;
+  const nextRows = nextDate ? open.filter((i) => i.dueDate === nextDate) : [];
   return <Card>
-    <View style={s.rowBetween}>
-      <Pressable onPress={() => shift(-1)} hitSlop={12} accessibilityLabel="Mes anterior"><Text style={s.calArrow}>‹</Text></Pressable>
-      <Text style={s.section}>{monthNames[m - 1]} {y}</Text>
-      <Pressable onPress={() => shift(1)} hitSlop={12} accessibilityLabel="Mes siguiente"><Text style={s.calArrow}>›</Text></Pressable>
+    {nextDate && <Pressable onPress={() => { go(nextDate.slice(0, 7)); setPicked(nextDate); }} style={s.calNext} accessibilityRole="button" accessibilityLabel="Ir a la próxima cuota">
+      <Text style={{ color: c.secondary, fontSize: 12 }}>Próxima cuota · {whenLabel(daysUntil(nextDate, today))}</Text>
+      <Text style={{ fontSize: 18, fontWeight: "700", color: c.ink, marginTop: 2 }}>{day(nextDate)} · {money(nextRows.reduce((t, i) => t + i.remaining, 0))}</Text>
+    </Pressable>}
+    <View style={[s.rowBetween, { marginTop: 14 }]}>
+      <Pressable onPress={() => shift(-1)} disabled={month <= first} hitSlop={12} accessibilityLabel="Mes anterior"><Text style={[s.calArrow, month <= first && { opacity: 0.25 }]}>‹</Text></Pressable>
+      <View style={{ alignItems: "center" }}>
+        <Text style={s.section}>{monthNames[m - 1]} {y}</Text>
+        {month !== startMonth && <Pressable onPress={() => go(startMonth)} hitSlop={8}><Text style={[s.link, { fontSize: 12, marginTop: 2 }]}>{nextDate ? "Ir a la próxima cuota" : "Ir a hoy"}</Text></Pressable>}
+      </View>
+      <Pressable onPress={() => shift(1)} disabled={month >= last} hitSlop={12} accessibilityLabel="Mes siguiente"><Text style={[s.calArrow, month >= last && { opacity: 0.25 }]}>›</Text></Pressable>
     </View>
+    <Text style={[s.small, { textAlign: "center", marginTop: 2 }]}>{monthItems.length === 0 ? "Sin cuotas este mes" : `${monthItems.length} ${monthItems.length === 1 ? "cuota" : "cuotas"} este mes · ${monthPaid} ${monthPaid === 1 ? "pagada" : "pagadas"}${monthDue > 0 ? ` · por pagar ${money(monthDue)}` : ""}`}</Text>
     <View style={s.calWeek}>{dayLetters.map((l, i) => <Text key={i} style={s.calHead}>{l}</Text>)}</View>
     {Array.from({ length: cells.length / 7 }, (_, w) => <View key={w} style={s.calWeek}>
       {cells.slice(w * 7, w * 7 + 7).map((d, i) => {
         if (!d) return <View key={i} style={s.calCell} />;
-        const iso = `${month}-${String(d).padStart(2, "0")}`;
+        const iso = isoOf(y, m, d);
         const list = byDay.get(iso);
         const color = list ? tone(list) : null;
         const paid = !!list && list.every((x) => x.state === "paid");
+        const isNext = iso === nextDate;
         const amount = list ? list.reduce((t, x) => t + x.due, 0) : 0;
-        return <Pressable key={i} disabled={!list} onPress={() => setPicked(picked === iso ? null : iso)} style={[s.calCell, iso === today && s.calToday, picked === iso && s.calPicked]}>
-          <Text style={[s.calDay, color ? { color, fontWeight: "700" } : null, paid && { textDecorationLine: "line-through" }]}>{d}</Text>
-          {list && color && <Text style={[s.calAmount, { color }, paid && { textDecorationLine: "line-through" }]} numberOfLines={1}>{shortMoney(amount)}</Text>}
+        return <Pressable key={i} disabled={!list} onPress={() => setPicked(picked === iso ? null : iso)}
+          style={[s.calCell, color ? { backgroundColor: soft(color) } : null, isNext && { backgroundColor: c.accent }, iso === today && !list && s.calToday, picked === iso && { borderColor: isNext ? c.navy : (color ?? c.accent), borderWidth: 2 }]}>
+          <Text style={[s.calDay, color ? { color, fontWeight: "700" } : null, isNext && { color: "#FFFFFF" }, paid && { textDecorationLine: "line-through" }]}>{d}</Text>
+          {list && color && <Text style={[s.calAmount, { color: isNext ? "#FFFFFF" : color }, paid && { textDecorationLine: "line-through" }]} numberOfLines={1}>{paid ? "✓ " : ""}{shortMoney(amount)}</Text>}
         </Pressable>;
       })}
     </View>)}
-    <View style={[s.rowBetween, { marginTop: 12, justifyContent: "flex-start", gap: 14, flexWrap: "wrap" }]}>
-      {([["Por pagar", c.accent], ["Pagada", c.positive], ["Atrasada", c.danger]] as const).map(([label, color]) => <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color }} /><Text style={s.small}>{label}</Text></View>)}
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14, marginTop: 12 }}>
+      {([["Próxima", c.accent], ["Por pagar", "#B7D5F7"], ["Pagada", c.positive], ["Atrasada", c.danger]] as const).map(([label, color]) => <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}><View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color }} /><Text style={s.small}>{label}</Text></View>)}
     </View>
     {shown && <View style={{ marginTop: 10 }}>{shown.map((i) => <View key={`${i.device}-${i.sequence}`} style={s.row}>
       <View style={{ flex: 1 }}><Text style={{ fontWeight: "600", color: c.ink }}>{day(i.dueDate)}</Text><Text style={s.small}>{i.device} · Cuota {i.sequence}</Text></View>
-      <View style={{ alignItems: "flex-end" }}><Text style={[{ fontWeight: "700", color: c.ink }, i.state === "paid" && { textDecorationLine: "line-through", color: c.muted }]}>{money(i.due)}</Text><Text style={{ fontSize: 12, color: stateColor[i.state] }}>{i.state === "pending" ? "Por pagar" : stateLabel[i.state]}</Text></View>
+      <View style={{ alignItems: "flex-end" }}><Text style={[{ fontWeight: "700", color: c.ink }, i.state === "paid" && { textDecorationLine: "line-through", color: c.muted }]}>{money(i.due)}</Text><Text style={{ fontSize: 12, color: stateColor[i.state] }}>{i.state === "pending" ? "Por pagar" : stateLabel[i.state]}{i.state === "partial" ? ` · falta ${money(i.remaining)}` : ""}</Text></View>
     </View>)}</View>}
   </Card>;
 }
@@ -384,7 +408,8 @@ const s = StyleSheet.create({
   calArrow: { fontSize: 30, color: c.accent, paddingHorizontal: 10, lineHeight: 32 },
   calWeek: { flexDirection: "row", marginTop: 4 },
   calHead: { flex: 1, textAlign: "center", fontSize: 12, color: c.muted, fontWeight: "600", marginTop: 8 },
-  calCell: { flex: 1, height: 46, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: "transparent" },
+  calCell: { flex: 1, height: 48, margin: 1, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: "transparent" },
+  calNext: { backgroundColor: c.accentSoft, borderRadius: 12, padding: 12 },
   calToday: { borderColor: c.line, backgroundColor: c.canvas },
   calPicked: { borderColor: c.accent },
   calDay: { fontSize: 14, color: c.ink },
