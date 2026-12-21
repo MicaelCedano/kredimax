@@ -1,6 +1,6 @@
 # KrediMax Cliente V2
 
-Aplicación Android alternativa en Expo y TypeScript. Se instala como **KrediMax V2** con el identificador `com.kredimax.cliente.v2`.
+Esta es la **aplicación Android principal para clientes** de KrediMax. Los nuevos cambios se hacen en `cliente-mobile-v2/`. Se instala como **KrediMax V2** con el identificador `com.kredimax.cliente.v2`, independiente de la versión anterior.
 
 ## Desarrollo
 
@@ -17,15 +17,15 @@ La app consulta https://kredimax.com.do. Usa una cuenta de prueba autorizada. El
 
 ## Decisiones de producto
 
-- Inicio destaca la cuota pendiente más antigua entre todos los contratos sin mostrar la deuda total. Para pagar se propone únicamente el saldo de la cuota elegida.
+- Inicio muestra el calendario mensual de todos los equipos y destaca la cuota pendiente más antigua sin mostrar la deuda total. Para pagar se propone únicamente el saldo de la cuota elegida.
 - El calendario de cada equipo abre en la primera cuota sin saldar. Las flechas recorren los meses del contrato y al tocar una fecha marcada se ven sus cuotas.
 - WhatsApp abre el borrador con la cédula, el contrato y el saldo. El cliente confirma el envío en WhatsApp. Si no hay número de contrato se identifica el equipo.
 - Cada descarga o envío solicita un enlace nuevo con `POST /api/cliente/recibos/:id/enlace`. El navegador descarga el PDF. Para compartir se utiliza un archivo temporal y el selector de Android.
 - Las [capturas](./capturas) corresponden a la vista móvil de Expo Web con datos simulados. No se incluyen credenciales de prueba ni una API simulada en la aplicación.
 
-## APK para comparar
+## APK de prueba
 
-Después de incorporar el workflow a la rama principal, ejecuta **Android APK (Cliente V2)** manualmente en GitHub Actions. El resultado se guarda como artefacto y se publica con la etiqueta `cliente-v2-N` y `--latest=false`. La compilación utiliza la firma de prueba de la plantilla de Expo. Para distribución comercial configura una clave de firma propia.
+Ejecuta **Android APK (Cliente V2)** manualmente en GitHub Actions. El resultado se guarda como artefacto y se publica con la etiqueta `cliente-v2-N` y `--latest=false`. La compilación utiliza la firma de prueba de la plantilla de Expo. Para distribución comercial configura una clave de firma propia.
 
 ### Compilación local en Windows
 

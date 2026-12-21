@@ -48,7 +48,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: cliente-v2
-      - name: Publicar APK de comparación
+      - name: Publicar APK de prueba
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD: ${{ github.run_number }}
@@ -56,4 +56,4 @@ jobs:
           gh release create "cliente-v2-$BUILD" kredimax-cliente-v2.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "KrediMax Cliente V2 · $BUILD" \
-            --notes "Versión alternativa para comparar con la app actual. Se instala por separado."
+            --notes "APK de prueba de la app principal de clientes. Se instala por separado de la versión anterior."
