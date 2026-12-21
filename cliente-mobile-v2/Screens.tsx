@@ -352,6 +352,10 @@ function Calendario({
       </Card>
     );
   const focus = next ?? ordered[ordered.length - 1];
+  const creditTotal = ordered.reduce((n, c) => n + c.due, 0),
+    creditPaid = ordered.reduce((n, c) => n + Math.min(c.paid, c.due), 0);
+  const pct =
+    creditTotal > 0 ? Math.round((creditPaid * 100) / creditTotal) : 0;
   const selectedKey = picked ?? focus.equipo.id + "-" + focus.sequence;
   const selected = ordered.find(
     (c) => c.equipo.id + "-" + c.sequence === selectedKey,
@@ -406,6 +410,38 @@ function Calendario({
           Todas las cuotas están saldadas
         </T>
       )}
+      <View
+        accessibilityRole="progressbar"
+        accessibilityLabel={"Crédito pagado " + pct + " por ciento"}
+        accessibilityValue={{ min: 0, max: 100, now: pct }}
+        style={{ gap: 7, paddingHorizontal: 4 }}
+      >
+        <View style={between}>
+          <T bold size={13}>
+            Crédito pagado
+          </T>
+          <T bold size={15} color={t.blue}>
+            {pct}%
+          </T>
+        </View>
+        <View
+          style={{
+            height: 12,
+            borderRadius: 12,
+            backgroundColor: t.line,
+            overflow: "hidden",
+          }}
+        >
+          <View
+            style={{
+              height: 12,
+              borderRadius: 12,
+              width: (Math.max(pct, pct > 0 ? 3 : 0) + "%") as `${number}%`,
+              backgroundColor: t.green,
+            }}
+          />
+        </View>
+      </View>
       {equipos.map((equipo) => (
         <Card key={equipo.id} style={{ padding: 14, gap: 12 }}>
           {equipos.length > 1 || inicio ? (
