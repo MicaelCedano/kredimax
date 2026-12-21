@@ -354,20 +354,24 @@ function PaymentCalendar({ loans }: { loans: Loan[] }) {
 }
 
 function LoanCard({ loan }: { loan: Loan }) {
+  const [all, setAll] = useState(false);
+  const nextRow = loan.installments.find((row) => row.state !== "paid") ?? loan.installments[loan.installments.length - 1];
+  const rows = all ? loan.installments : nextRow ? [nextRow] : [];
   const pct = loan.total > 0 ? Math.min(100, Math.round((loan.paid / loan.total) * 100)) : 0;
   return <Card>
     <Text style={s.section}>{loan.device}</Text>
     <Text style={s.small}>{loan.contractNumber ? `Contrato ${loan.contractNumber} · ` : ""}{loan.status === "paid_off" ? "Pagado" : "Activo"}</Text>
     <View style={s.bar}><View style={[s.barFill, { width: `${pct}%` }]} /></View>
     <Text style={s.small}>{loan.paidCount} de {loan.installments.length} cuotas pagadas</Text>
-    <Text style={[s.small, { marginTop: 14, fontWeight: "700", color: c.secondary }]}>Calendario de pagos</Text>
-    {loan.installments.map((row) => { const paid = row.state === "paid"; const strike = paid ? { textDecorationLine: "line-through" as const, color: c.muted } : null; return <View key={row.sequence} style={s.row}>
+    <Text style={[s.small, { marginTop: 14, fontWeight: "700", color: c.secondary }]}>{all ? "Calendario de pagos" : loan.paidCount >= loan.installments.length ? "Última cuota" : "Próxima cuota"}</Text>
+    {rows.map((row) => { const paid = row.state === "paid"; const strike = paid ? { textDecorationLine: "line-through" as const, color: c.muted } : null; return <View key={row.sequence} style={s.row}>
       <View style={{ flex: 1 }}><Text style={[{ fontWeight: "600", color: c.ink }, strike]}>Cuota {row.sequence}</Text><Text style={[s.small, strike]}>{day(row.dueDate)}</Text></View>
       <View style={{ alignItems: "flex-end" }}>
         <Text style={[{ fontWeight: "600", color: c.ink }, strike]}>{money(row.due)}</Text>
         <Text style={{ fontSize: 12, color: stateColor[row.state] }}>{row.state === "pending" ? "" : stateLabel[row.state]}{row.state === "partial" ? ` · falta ${money(row.remaining)}` : ""}</Text>
       </View>
     </View>; })}
+    {loan.installments.length > 1 && <Pressable onPress={() => setAll(!all)} style={{ paddingVertical: 12 }} accessibilityRole="button"><Text style={s.link}>{all ? "Ocultar las demás cuotas" : `Ver las demás cuotas (${loan.installments.length - 1})`}</Text></Pressable>}
   </Card>;
 }
 
