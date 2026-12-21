@@ -17,7 +17,7 @@ La app consulta https://kredimax.com.do. Usa una cuenta de prueba autorizada. El
 
 ## Decisiones de producto
 
-- El balance incluye la mora que devuelve el servidor. Para pagar se propone únicamente el saldo de la cuota elegida. Inicio prioriza el vencimiento pendiente más antiguo entre todos los contratos.
+- Inicio destaca la cuota pendiente más antigua entre todos los contratos sin mostrar la deuda total. Para pagar se propone únicamente el saldo de la cuota elegida.
 - El detalle abre la página que contiene la primera cuota sin saldar y permite recorrer el plan de cinco en cinco.
 - WhatsApp abre el borrador con la cédula, el contrato y el saldo. El cliente confirma el envío en WhatsApp. Si no hay número de contrato se identifica el equipo.
 - Cada descarga o envío solicita un enlace nuevo con `POST /api/cliente/recibos/:id/enlace`. El navegador descarga el PDF. Para compartir se utiliza un archivo temporal y el selector de Android.

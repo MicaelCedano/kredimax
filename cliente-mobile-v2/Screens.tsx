@@ -102,20 +102,6 @@ export function Inicio({ r, hoy, pay, all }: { all: () => void } & Props) {
             }}
           />
         ))}
-        <View>
-          <T color="#DFECFF" size={15}>
-            Balance pendiente
-          </T>
-          <T color="white" size={35} bold>
-            {dinero(r.remaining)}
-          </T>
-          {r.lateFees > 0 && (
-            <T color="#E4EFFF" size={12}>
-              Incluye {dinero(r.lateFees)} de mora
-            </T>
-          )}
-        </View>
-        <View style={{ height: 1, backgroundColor: "#FFFFFF38" }} />
         {first ? (
           <>
             <View style={{ gap: 6 }}>
@@ -134,7 +120,7 @@ export function Inicio({ r, hoy, pay, all }: { all: () => void } & Props) {
                   </T>
                 </View>
               </View>
-              <T bold size={24} color="white">
+              <T bold size={32} color="white">
                 {dinero(first.c.remaining)}
               </T>
               <View style={{ ...row, gap: 6 }}>
