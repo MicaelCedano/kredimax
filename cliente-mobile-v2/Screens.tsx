@@ -1,0 +1,559 @@
+import { useState } from "react";
+import { View, Pressable } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Award from "lucide-react-native/icons/award";
+import CalendarDays from "lucide-react-native/icons/calendar-days";
+import ArrowRight from "lucide-react-native/icons/arrow-right";
+import Smartphone from "lucide-react-native/icons/smartphone";
+import CheckCircle2 from "lucide-react-native/icons/check-circle-2";
+import MessageCircle from "lucide-react-native/icons/message-circle";
+import Download from "lucide-react-native/icons/download";
+import Share2 from "lucide-react-native/icons/share-2";
+import ReceiptText from "lucide-react-native/icons/receipt-text";
+import LockKeyhole from "lucide-react-native/icons/lock-keyhole";
+import LogOut from "lucide-react-native/icons/log-out";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import {
+  type Equipo,
+  type Resumen,
+  type Cuota,
+  type Pago,
+  pendientes,
+  dinero,
+  plazo,
+  fecha,
+  dias,
+  mensaje,
+} from "./model";
+import { useTheme, Card, T, Button, row, between } from "./ui";
+export function Nivel({ r }: { r: Resumen }) {
+  const l = r.profile?.level;
+  const t = useTheme();
+  return l ? (
+    <View
+      style={{
+        ...row,
+        gap: 5,
+        backgroundColor: t.tint,
+        paddingHorizontal: 11,
+        paddingVertical: 7,
+        borderRadius: 20,
+      }}
+    >
+      <Award size={18} color={t.blue} />
+      <T bold size={13} color={t.blue}>
+        Nivel {l.name}
+      </T>
+    </View>
+  ) : null;
+}
+function EquipoInfo({ e }: { e: Equipo }) {
+  const t = useTheme();
+  return (
+    <View style={row}>
+      <View style={{ padding: 11, borderRadius: 15, backgroundColor: t.tint }}>
+        <Smartphone color={t.blue} size={24} />
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <T size={16} bold>
+          {e.device}
+        </T>
+        <T size={13} color={t.sub}>
+          {e.contractNumber
+            ? "Contrato " + e.contractNumber
+            : "Sin número de contrato"}
+        </T>
+      </View>
+    </View>
+  );
+}
+type Props = { r: Resumen; hoy: string; pay: (id: string) => void };
+export function Inicio({ r, hoy, pay, all }: { all: () => void } & Props) {
+  const t = useTheme();
+  const first = pendientes(r.loans)[0];
+  const n = first ? dias(first.c.dueDate, hoy) : 0;
+  return (
+    <>
+      <View style={between}>
+        <T size={27} bold style={{ flexShrink: 1 }}>
+          Hola, {r.name.trim().split(/\s/)[0]}
+        </T>
+        <Nivel r={r} />
+      </View>
+      <LinearGradient
+        colors={["#092976", "#1051D3", "#1872ED"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ borderRadius: 26, padding: 21, gap: 16, overflow: "hidden" }}
+      >
+        {[180, 240, 300].map((s) => (
+          <View
+            key={s}
+            style={{
+              position: "absolute",
+              width: s,
+              height: s,
+              borderRadius: s,
+              borderWidth: 18,
+              borderColor: "#FFFFFF0D",
+              right: 28 - s / 2,
+              top: 8 - s / 2,
+            }}
+          />
+        ))}
+        <View>
+          <T color="#DFECFF" size={15}>
+            Balance pendiente
+          </T>
+          <T color="white" size={35} bold>
+            {dinero(r.remaining)}
+          </T>
+          {r.lateFees > 0 && (
+            <T color="#E4EFFF" size={12}>
+              Incluye {dinero(r.lateFees)} de mora
+            </T>
+          )}
+        </View>
+        <View style={{ height: 1, backgroundColor: "#FFFFFF38" }} />
+        {first ? (
+          <>
+            <View style={{ gap: 6 }}>
+              <View style={between}>
+                <T color="#DFECFF">Próxima cuota</T>
+                <View
+                  style={{
+                    borderRadius: 20,
+                    backgroundColor: n < 0 ? "#FFE6EA" : "#DAF1FF",
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                  }}
+                >
+                  <T bold size={12} color={n < 0 ? "#AE1230" : "#093985"}>
+                    {plazo(n)}
+                  </T>
+                </View>
+              </View>
+              <T bold size={24} color="white">
+                {dinero(first.c.remaining)}
+              </T>
+              <View style={{ ...row, gap: 6 }}>
+                <CalendarDays color="#DFECFF" size={16} />
+                <T color="white" size={13} style={{ flexShrink: 1 }}>
+                  {fecha(first.c.dueDate)} · {first.e.device}
+                </T>
+              </View>
+            </View>
+            <Button
+              tone="white"
+              label="Pagar cuota"
+              icon={ArrowRight}
+              onPress={() => pay(first.e.id)}
+            />
+          </>
+        ) : (
+          <T color="white" bold>
+            Sin cuotas pendientes
+          </T>
+        )}
+      </LinearGradient>
+      <View style={between}>
+        <T size={19} bold>
+          Mis equipos
+        </T>
+        <Pressable
+          accessibilityRole="button"
+          onPress={all}
+          hitSlop={10}
+          style={{ ...row, gap: 3 }}
+        >
+          <T color={t.blue} bold size={13}>
+            Ver cuotas
+          </T>
+          <ChevronRight size={16} color={t.blue} />
+        </Pressable>
+      </View>
+      {!r.loans.length && (
+        <T color={t.sub}>Aún no tienes equipos registrados.</T>
+      )}
+      {r.loans.map((e) => {
+        const pct = Math.min(
+          100,
+          Math.round((e.paidCount * 100) / Math.max(1, e.installmentCount)),
+        );
+        return (
+          <Card key={e.id}>
+            <EquipoInfo e={e} />
+            <View style={{ gap: 8 }}>
+              <View style={between}>
+                <T size={13} color={t.sub}>
+                  {e.paidCount} de {e.installmentCount} cuotas pagadas
+                </T>
+                <T bold color={t.blue}>
+                  {pct}%
+                </T>
+              </View>
+              <View
+                style={{ backgroundColor: t.tint, height: 8, borderRadius: 8 }}
+              >
+                <View
+                  style={{
+                    backgroundColor: t.blue,
+                    width: (pct + "%") as `${number}%`,
+                    height: 8,
+                    borderRadius: 8,
+                  }}
+                />
+              </View>
+            </View>
+          </Card>
+        );
+      })}
+    </>
+  );
+}
+function Fila({
+  c,
+  hoy,
+  detail = false,
+}: {
+  c: Cuota;
+  hoy: string;
+  detail?: boolean;
+}) {
+  const t = useTheme(),
+    n = dias(c.dueDate, hoy),
+    paid = c.remaining === 0;
+  const color = paid ? t.green : n < 0 ? t.red : t.blue;
+  return (
+    <View
+      style={{
+        ...between,
+        paddingVertical: 9,
+        borderTopWidth: 1,
+        borderColor: t.line,
+      }}
+    >
+      <View style={{ gap: 5, flex: 1 }}>
+        <T bold>Cuota {c.sequence}</T>
+        <T color={t.sub} size={13}>
+          {fecha(c.dueDate)}
+        </T>
+      </View>
+      <View style={{ alignItems: "flex-end", gap: 4 }}>
+        <T bold size={16} color={color}>
+          {dinero(paid ? c.paid : c.remaining)}
+        </T>
+        <T size={12} bold color={color}>
+          {paid
+            ? c.paid < c.due
+              ? "Saldada"
+              : "Pagada"
+            : n < 0
+              ? plazo(n)
+              : detail
+                ? c.paid
+                  ? "Pago parcial"
+                  : "Por pagar"
+                : plazo(n)}
+        </T>
+      </View>
+    </View>
+  );
+}
+export function Cuotas({
+  r,
+  hoy,
+  pay,
+  open,
+}: Props & { open: (id: string) => void }) {
+  return (
+    <>
+      {!r.loans.length && <T>No tienes cuotas registradas.</T>}
+      {r.loans.map((e) => {
+        const next = pendientes([e])[0];
+        return (
+          <Card key={e.id}>
+            <EquipoInfo e={e} />
+            {next ? (
+              <>
+                <Fila c={next.c} hoy={hoy} />
+                <Button label="Pagar cuota" onPress={() => pay(e.id)} />
+              </>
+            ) : (
+              <T>Sin cuotas pendientes</T>
+            )}
+            <Button
+              label="Ver todas las cuotas"
+              tone="soft"
+              icon={CalendarDays}
+              onPress={() => open(e.id)}
+            />
+          </Card>
+        );
+      })}
+    </>
+  );
+}
+export function Todas({ e, hoy }: { e: Equipo; hoy: string }) {
+  const [p, page] = useState(() =>
+    Math.max(
+      0,
+      Math.floor(e.installments.findIndex((c) => c.remaining > 0) / 5),
+    ),
+  );
+  const max = Math.max(1, Math.ceil(e.installments.length / 5));
+  const current = Math.min(p, max - 1);
+  return (
+    <Card>
+      <EquipoInfo e={e} />
+      {e.installments.slice(current * 5, current * 5 + 5).map((c) => (
+        <Fila key={c.sequence} c={c} hoy={hoy} detail />
+      ))}
+      {!e.installments.length && <T>Sin cuotas registradas.</T>}
+      {max > 1 && (
+        <View style={between}>
+          <Button
+            tone="soft"
+            disabled={!current}
+            label="Atrás"
+            icon={ChevronLeft}
+            onPress={() => page(current - 1)}
+          />
+          <T>
+            {current + 1} / {max}
+          </T>
+          <Button
+            tone="soft"
+            disabled={current + 1 === max}
+            label="Más"
+            icon={ChevronRight}
+            onPress={() => page(current + 1)}
+          />
+        </View>
+      )}
+    </Card>
+  );
+}
+export function Pagar({
+  r,
+  hoy,
+  id,
+  select,
+  send,
+}: Omit<Props, "pay"> & {
+  id?: string;
+  select: (id: string) => void;
+  send: (text: string) => void;
+}) {
+  const t = useTheme();
+  const options = r.loans
+    .flatMap((e) => pendientes([e]).slice(0, 1))
+    .sort((a, b) => a.c.dueDate.localeCompare(b.c.dueDate));
+  const choice = options.find((o) => o.e.id === id) ?? options[0];
+  if (!choice)
+    return (
+      <T>
+        No tienes cuotas pendientes.
+        {r.lateFees > 0
+          ? " Consulta tu mora con KrediMax al " + r.pay.display + "."
+          : ""}
+      </T>
+    );
+  const text = mensaje(r, choice.e, choice.c);
+  return (
+    <>
+      <T color={t.sub}>Selecciona el equipo que quieres pagar.</T>
+      {options.map(({ e, c }) => (
+        <Pressable
+          key={e.id}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: e === choice.e }}
+          onPress={() => select(e.id)}
+        >
+          <Card
+            style={{
+              borderColor: e === choice.e ? t.blue : t.line,
+              borderWidth: 2,
+              gap: 10,
+            }}
+          >
+            <View style={between}>
+              <View style={{ flex: 1 }}>
+                <EquipoInfo e={e} />
+              </View>
+              {e === choice.e && <CheckCircle2 color={t.blue} />}
+            </View>
+            <Fila c={c} hoy={hoy} />
+          </Card>
+        </Pressable>
+      ))}
+      <Card>
+        <T bold size={16}>
+          Mensaje para WhatsApp
+        </T>
+        {r.profile?.cedula ? (
+          <>
+            <T color={t.sub} style={{ lineHeight: 22 }}>
+              {text}
+            </T>
+            <Button
+              label="Abrir WhatsApp"
+              icon={MessageCircle}
+              onPress={() => send(text)}
+            />
+            <T size={12} color={t.sub} style={{ textAlign: "center" }}>
+              Revisa y envía el mensaje al {r.pay.display}
+            </T>
+          </>
+        ) : (
+          <T color={t.red}>
+            No pudimos obtener tu cédula. Desliza hacia abajo para actualizar.
+          </T>
+        )}
+      </Card>
+    </>
+  );
+}
+const methods: Record<string, string> = {
+  cash: "Efectivo",
+  bank_transfer: "Transferencia bancaria",
+  card: "Tarjeta",
+  other: "Otro",
+  unspecified: "Sin especificar",
+};
+export function Historial({
+  r,
+  download,
+  active,
+}: {
+  r: Resumen;
+  download: (p: Pago, share: boolean) => void;
+  active: string;
+}) {
+  const t = useTheme();
+  const [limit, more] = useState(8);
+  return (
+    <>
+      {!r.payments.length && <T>Aún no hay pagos registrados.</T>}
+      {r.payments.slice(0, limit).map((p) => (
+        <Card key={p.id}>
+          <View style={row}>
+            <View
+              style={{ backgroundColor: t.mint, borderRadius: 14, padding: 10 }}
+            >
+              <ReceiptText color={t.green} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <T bold size={19}>
+                {dinero(p.amount)}
+              </T>
+              <T size={13} color={t.sub}>
+                {fecha(p.receivedAt)} · {methods[p.method] ?? "Pago"}
+              </T>
+            </View>
+          </View>
+          <T color={t.sub} size={13}>
+            Recibo {p.receipt || "digital"}
+          </T>
+          <View style={row}>
+            {[false, true].map((s) => (
+              <View style={{ flex: 1 }} key={String(s)}>
+                <Button
+                  label={s ? "Compartir" : "Descargar PDF"}
+                  tone="soft"
+                  busy={active === p.id + s}
+                  disabled={!!active}
+                  icon={s ? Share2 : Download}
+                  onPress={() => download(p, s)}
+                />
+              </View>
+            ))}
+          </View>
+        </Card>
+      ))}
+      {limit < r.payments.length && (
+        <Button
+          label="Ver más pagos"
+          tone="soft"
+          onPress={() => more(limit + 8)}
+        />
+      )}
+    </>
+  );
+}
+export function Perfil({
+  r,
+  change,
+  logout,
+}: {
+  r: Resumen;
+  change: () => void;
+  logout: () => void;
+}) {
+  const t = useTheme(),
+    p = r.profile;
+  return (
+    <>
+      <Card>
+        <View style={{ alignItems: "center", gap: 8 }}>
+          <View
+            style={{ backgroundColor: t.tint, borderRadius: 40, padding: 18 }}
+          >
+            <T size={22} bold color={t.blue}>
+              {r.name
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w[0])
+                .join("")}
+            </T>
+          </View>
+          <T bold size={20}>
+            {r.name}
+          </T>
+          <Nivel r={r} />
+        </View>
+        {p ? (
+          [
+            ["Cédula", p.cedula],
+            ["Teléfono", p.phone],
+            ["Dirección", p.address],
+            ["Cliente desde", fecha(p.since)],
+            ["Asesor", p.seller],
+          ].map(([k, v]) =>
+            v ? (
+              <View
+                key={k}
+                style={{
+                  ...between,
+                  paddingTop: 12,
+                  borderTopWidth: 1,
+                  borderColor: t.line,
+                }}
+              >
+                <T color={t.sub}>{k}</T>
+                <T bold style={{ textAlign: "right", flex: 1 }}>
+                  {v}
+                </T>
+              </View>
+            ) : null,
+          )
+        ) : (
+          <T>Desliza para volver a cargar tus datos.</T>
+        )}
+      </Card>
+      <Button
+        tone="soft"
+        icon={LockKeyhole}
+        label="Cambiar clave"
+        onPress={change}
+      />
+      <Button
+        tone="danger"
+        icon={LogOut}
+        label="Cerrar sesión"
+        onPress={logout}
+      />
+    </>
+  );
+}

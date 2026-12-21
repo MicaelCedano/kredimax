@@ -1,0 +1,28 @@
+# KrediMax Cliente V2
+
+Aplicación Android alternativa en Expo y TypeScript. Se instala como **KrediMax V2** con el identificador `com.kredimax.cliente.v2`.
+
+## Desarrollo
+
+Usa Node 24, Java 17 y Android SDK. Desde esta carpeta ejecuta lo siguiente.
+
+```sh
+npm ci
+npm test
+npm run typecheck
+npm run android
+```
+
+La app consulta https://kredimax.com.do. Usa una cuenta de prueba autorizada. El token se conserva en SecureStore en Android. Las claves solo se usan durante el acceso y el cambio de clave. La vista web de Expo sirve para revisar la interfaz y mantiene la sesión en memoria.
+
+## Decisiones de producto
+
+- El balance incluye la mora que devuelve el servidor. Para pagar se propone únicamente el saldo de la cuota elegida. Inicio prioriza el vencimiento pendiente más antiguo entre todos los contratos.
+- El detalle abre la página que contiene la primera cuota sin saldar y permite recorrer el plan de cinco en cinco.
+- WhatsApp abre el borrador con la cédula, el contrato y el saldo. El cliente confirma el envío en WhatsApp. Si no hay número de contrato se identifica el equipo.
+- Cada descarga o envío solicita un enlace nuevo con `POST /api/cliente/recibos/:id/enlace`. El navegador descarga el PDF. Para compartir se utiliza un archivo temporal y el selector de Android.
+- Las [capturas](./capturas) corresponden a la vista móvil de Expo Web con datos simulados. No se incluyen credenciales de prueba ni una API simulada en la aplicación.
+
+## APK para comparar
+
+Después de incorporar el workflow a la rama principal, ejecuta **Android APK (Cliente V2)** manualmente en GitHub Actions. El resultado se guarda como artefacto y se publica con la etiqueta `cliente-v2-N` y `--latest=false`. La compilación utiliza la firma de prueba de la plantilla de Expo. Para distribución comercial configura una clave de firma propia.

@@ -1,0 +1,89 @@
+export type Cuota = {
+  sequence: number;
+  dueDate: string;
+  due: number;
+  paid: number;
+  remaining: number;
+  state: "paid" | "pending" | "overdue" | "partial";
+};
+export type Equipo = {
+  id: string;
+  device: string;
+  contractNumber: string | null;
+  installments: Cuota[];
+  paidCount: number;
+  installmentCount: number;
+  remaining: number;
+};
+export type Pago = {
+  id: string;
+  amount: number;
+  receivedAt: string;
+  method: string;
+  receipt: string | null;
+};
+export type Resumen = {
+  name: string;
+  remaining: number;
+  lateFees: number;
+  loans: Equipo[];
+  payments: Pago[];
+  pay: { whatsapp: string; display: string };
+  profile: null | {
+    name: string;
+    cedula: string;
+    phone: string | null;
+    address: string | null;
+    seller: string | null;
+    since: string;
+    level: null | { name: string; availableCredit: number };
+  };
+};
+const formatter = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+export const dinero = (n: number) => "RD$ " + formatter.format(n);
+const meses = "ene feb mar abr may jun jul ago sep oct nov dic".split(" ");
+// República Dominicana permanece en UTC−4 todo el año.
+export const diaRD = (now = new Date()) =>
+  new Date(now.getTime() - 14400000).toISOString().slice(0, 10);
+export function fecha(iso: string) {
+  const [a, m, d] = (iso.length > 10 ? diaRD(new Date(iso)) : iso).split("-");
+  return Number(d) + " " + meses[Number(m) - 1] + " " + a;
+}
+export const dias = (iso: string, hoy: string) =>
+  (Date.parse(iso) - Date.parse(hoy)) / 86400000;
+export function plazo(n: number) {
+  return n === 0
+    ? "Vence hoy"
+    : n === 1
+      ? "Vence mañana"
+      : n > 0
+        ? "Faltan " + n + " días"
+        : n === -1
+          ? "1 día de atraso"
+          : -n + " días de atraso";
+}
+export function pendientes(loans: Equipo[]) {
+  return loans
+    .flatMap((e) =>
+      e.installments.filter((c) => c.remaining > 0).map((c) => ({ e, c })),
+    )
+    .sort((a, b) => a.c.dueDate.localeCompare(b.c.dueDate));
+}
+export function mensaje(r: Resumen, e: Equipo, c: Cuota) {
+  return (
+    "Hola, soy " +
+    r.name +
+    ". Mi cédula es " +
+    r.profile?.cedula +
+    ". Quiero pagar " +
+    dinero(c.remaining) +
+    " por la cuota " +
+    c.sequence +
+    " del contrato " +
+    (e.contractNumber || "sin número (" + e.device + ")") +
+    ". ¿Cómo puedo hacer el pago?"
+  );
+}
