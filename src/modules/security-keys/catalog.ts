@@ -29,6 +29,7 @@ export const sensitiveActionLabel = (action: string) => labels[action] ?? "Acci�
 const REQUIRED = /SECURITY_KEY_REQUIRED:([a-z_]+\.[a-z_]+)/;
 const STATE_PREFIX = "security-key-required:";
 export const SECURITY_KEY_CANCELLED = "security-key-cancelled";
+export const LAST_ADMIN_KEY_MESSAGE = "Es el único administrador con llave de seguridad y la exigencia está activa. Registra antes la llave de otro administrador o apaga la exigencia.";
 export const SECURITY_KEY_CANCELLED_MESSAGE = "No se confirmó con la llave de seguridad, así que no se hizo ningún cambio.";
 
 /** Estado para el formulario si la base rechazó la acción por falta de llave; null si el error es otro. */

@@ -14,6 +14,7 @@ Una llave física FIDO2 confirma las acciones sensibles. El inicio de sesión no
 - El servidor verifica la firma y deja una autorización de un solo uso, válida 2 minutos para esa persona y esa acción.
 - Los triggers de `drizzle/0127_security_keys.sql` la exigen y la gastan en la misma transacción, así que llamar a la API de datos directamente no la salta. Dos acciones se exigen en la acción del servidor, con `authorize_sensitive_action`: crear usuarios (usa la credencial del servidor) y saldar (para la base es un pago normal por el total).
 - Con la exigencia activa, cambiarla, registrar otra llave o eliminar una también pide la llave. Una persona sin llave no puede registrar la primera por su cuenta: un administrador apaga la exigencia un momento.
+- Con la exigencia activa siempre debe quedar un administrador activo con llave: no se puede borrar su última llave (`0127`) ni suspenderlo, eliminarlo o cambiarle el rol (`0128`).
 - La app Android de administración recibe un aviso para aprobar desde el navegador del teléfono, que sí lee la llave por NFC o USB.
 - Para agregar o quitar acciones posibles: `src/modules/security-keys/catalog.ts` y la restricción de la tabla `security_key_policies`.
 

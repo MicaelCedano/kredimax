@@ -34,7 +34,7 @@ export async function updateMembership(_previousState: TenantActionState, formDa
     p_branch_id: parsed.data.branchId || null,
     p_status: parsed.data.status,
   });
-  if (error) return { state: securityKeyState(error) ?? (error.code === "23514" ? "scope-required" : error.message.includes("FORBIDDEN") ? "forbidden" : "save-error") };
+  if (error) return { state: securityKeyState(error) ?? (error.code === "23514" ? "scope-required" : error.message.includes("FORBIDDEN") ? "forbidden" : error.message.includes("LAST_ADMIN_KEY") ? "last-admin-key" : "save-error") };
   revalidatePath("/usuarios");
   revalidatePath("/");
   redirect("/usuarios?estado=actualizado");

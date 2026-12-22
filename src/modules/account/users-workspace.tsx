@@ -11,7 +11,7 @@ import { UserDrawer } from "@/modules/account/user-drawer";
 import { updateMembership } from "@/modules/tenant/actions";
 import { deleteTenantUser } from "@/modules/account/actions";
 import { withSecurityKey } from "@/modules/security-keys/client";
-import { SECURITY_KEY_CANCELLED_MESSAGE } from "@/modules/security-keys/catalog";
+import { LAST_ADMIN_KEY_MESSAGE, SECURITY_KEY_CANCELLED_MESSAGE } from "@/modules/security-keys/catalog";
 
 export type DirectoryMember = { id: string; user_id: string; full_name: string; email: string | null; branch_id: string | null; role: string; status: string };
 type Branch = { id: string; name: string; active: boolean };
@@ -25,6 +25,7 @@ const securedDelete = withSecurityKey(deleteTenantUser);
 
 const editMessages: Record<string, string> = {
   "security-key-cancelled": SECURITY_KEY_CANCELLED_MESSAGE,
+  "last-admin-key": LAST_ADMIN_KEY_MESSAGE,
   invalid: "Revisa el rol, la sucursal y el estado.",
   "scope-required": "Los roles operativos requieren una sucursal.",
   forbidden: "No tienes permiso para modificar este usuario.",
@@ -58,6 +59,7 @@ function MembershipEditForm({ member, branches, onCancel }: { member: DirectoryM
 
 const deleteMessages: Record<string, string> = {
   "security-key-cancelled": SECURITY_KEY_CANCELLED_MESSAGE,
+  "last-admin-key": LAST_ADMIN_KEY_MESSAGE,
   forbidden: "No tienes permiso para eliminar usuarios.",
   self: "No puedes eliminar tu propia cuenta.",
   "last-admin": "No puedes eliminar al último administrador activo.",

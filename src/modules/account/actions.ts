@@ -131,7 +131,7 @@ export async function deleteTenantUser(_previous: AccountActionState, form: Form
   }
   if (wasActive) {
     const suspended=await setStatus("suspended");
-    if (suspended.error) return {state:securityKeyState(suspended.error) ?? (suspended.error.message.includes("FORBIDDEN") ? "forbidden" : "last-admin")};
+    if (suspended.error) return {state:securityKeyState(suspended.error) ?? (suspended.error.message.includes("FORBIDDEN") ? "forbidden" : suspended.error.message.includes("LAST_ADMIN_KEY") ? "last-admin-key" : "last-admin")};
   }
   if ((others.count ?? 0)>0) {
     // The account also works for other companies: only remove access to this one.
