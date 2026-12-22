@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getTenantAccess } from "@/lib/security/tenant-access";
+import { securityKeyState } from "@/modules/security-keys/catalog";
 
 const schema = z.object({
   membershipId: z.string().uuid(),
@@ -33,7 +34,7 @@ export async function updateMembership(_previousState: TenantActionState, formDa
     p_branch_id: parsed.data.branchId || null,
     p_status: parsed.data.status,
   });
-  if (error) return { state: error.code === "23514" ? "scope-required" : error.message.includes("FORBIDDEN") ? "forbidden" : "save-error" };
+  if (error) return { state: securityKeyState(error) ?? (error.code === "23514" ? "scope-required" : error.message.includes("FORBIDDEN") ? "forbidden" : "save-error") };
   revalidatePath("/usuarios");
   revalidatePath("/");
   redirect("/usuarios?estado=actualizado");

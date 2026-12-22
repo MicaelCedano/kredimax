@@ -7,6 +7,7 @@ import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient, isUserProvisioningConfigured } from "@/lib/supabase/admin";
 import { getTenantAccess } from "@/lib/security/tenant-access";
+import { securityKeyState } from "@/modules/security-keys/catalog";
 
 export type AccountActionState = { state: string } | null;
 const value = (form: FormData, name: string) => typeof form.get(name) === "string" ? String(form.get(name)) : "";
@@ -70,6 +71,9 @@ export async function createTenantUser(_previous: AccountActionState, form: Form
     if (!branch.data) return {state:"invalid-branch"};
   }
   if (!isUserProvisioningConfigured()) return {state:"not-configured"};
+  // El alta usa la credencial del servidor, que la base no asocia a nadie: la llave se exige antes.
+  const authorized=await access.supabase.rpc("authorize_sensitive_action",{p_tenant_id:access.membership.tenant_id,p_action:"users.manage"});
+  if (authorized.error) return {state:securityKeyState(authorized.error) ?? "unavailable"};
   const admin=createSupabaseAdminClient();
   const rawEmailInput = value(form, "email").trim();
   const metadata: Record<string, string> = { full_name: parsed.data.fullName };
@@ -111,19 +115,32 @@ export async function deleteTenantUser(_previous: AccountActionState, form: Form
   if (others.error) return {state:"unavailable"};
   // Suspending goes through the locked RPC, which atomically refuses to remove the last active administrator.
   const setStatus=(status:string)=>access.supabase.rpc("manage_tenant_membership",{p_membership_id:target.data!.id,p_role:target.data!.role,p_branch_id:target.data!.branch_id,p_status:status});
+  const restore=async()=>{
+    const restored=await setStatus("active");
+    // Con la llave exigida, la autorización ya se gastó al suspender: el servidor deshace su propio paso.
+    if (!securityKeyState(restored.error)) return;
+    const undone=await admin.from("tenant_memberships").update({status:"active"}).eq("id",target.data!.id);
+    if (!undone.error) await admin.from("audit_logs").insert({tenant_id:access.membership.tenant_id,actor_id:access.userId,action:"membership.updated",entity_type:"tenant_membership",entity_id:target.data!.id,
+      metadata:{targetUser:target.data!.user_id,before:{status:"suspended"},after:{status:"active"},reason:"delete_not_completed"}});
+  };
   const wasActive=target.data.status==="active";
+  if (!wasActive) {
+    // Sin suspensión previa, nada en la base pediría la llave: se exige aquí.
+    const authorized=await access.supabase.rpc("authorize_sensitive_action",{p_tenant_id:access.membership.tenant_id,p_action:"users.manage"});
+    if (authorized.error) return {state:securityKeyState(authorized.error) ?? "unavailable"};
+  }
   if (wasActive) {
     const suspended=await setStatus("suspended");
-    if (suspended.error) return {state:suspended.error.message.includes("FORBIDDEN") ? "forbidden" : "last-admin"};
+    if (suspended.error) return {state:securityKeyState(suspended.error) ?? (suspended.error.message.includes("FORBIDDEN") ? "forbidden" : "last-admin")};
   }
   if ((others.count ?? 0)>0) {
     // The account also works for other companies: only remove access to this one.
     const removed=await admin.from("tenant_memberships").delete().eq("id",target.data.id);
-    if (removed.error) { if (wasActive) await setStatus("active"); return {state:"unavailable"}; }
+    if (removed.error) { if (wasActive) await restore(); return {state:"unavailable"}; }
   } else {
     // Accounts that own financial history are protected by foreign keys: the delete fails and nothing is lost.
     const removed=await admin.auth.admin.deleteUser(target.data.user_id);
-    if (removed.error) { if (wasActive) await setStatus("active"); return {state:"has-history"}; }
+    if (removed.error) { if (wasActive) await restore(); return {state:"has-history"}; }
   }
   revalidatePath("/usuarios");
   redirect("/usuarios?estado=eliminado");

@@ -24,7 +24,7 @@ const label = "block text-xs font-semibold text-secondary";
 
 export function LevelForm({ level, nextSort }: { level?: LevelRow; nextSort?: number }) {
   const terms = level?.allowedTerms ?? [...LEVEL_TERM_CHOICES];
-  return <PreservedActionForm action={saveCustomerLevel} className="space-y-4" messages={LEVEL_MESSAGES}>
+  return <PreservedActionForm secured action={saveCustomerLevel} className="space-y-4" messages={LEVEL_MESSAGES}>
     <input type="hidden" name="levelId" value={level?.id ?? ""}/>
     <div className="grid gap-3 sm:grid-cols-3">
       <label className={label}>Nombre<input required name="name" minLength={2} maxLength={40} defaultValue={level?.name ?? ""} className={input}/></label>
@@ -48,7 +48,7 @@ export function LevelForm({ level, nextSort }: { level?: LevelRow; nextSort?: nu
 export function LevelOrderControls({ level, first, last }: { level: LevelRow; first: boolean; last: boolean }) {
   return <div className="flex items-center gap-1">
     {([["up", ArrowUp, first, "Subir"], ["down", ArrowDown, last, "Bajar"]] as const).map(([direction, Icon, disabled, name]) =>
-      <PreservedActionForm key={direction} action={reorderLevels} messages={LEVEL_MESSAGES}>
+      <PreservedActionForm secured key={direction} action={reorderLevels} messages={LEVEL_MESSAGES}>
         <input type="hidden" name="levelId" value={level.id}/><input type="hidden" name="direction" value={direction}/>
         <button type="submit" disabled={disabled} aria-label={`${name} ${level.name} en la jerarquía`} className="grid size-8 place-items-center rounded-lg border border-line text-secondary hover:bg-subtle disabled:opacity-40"><Icon size={15}/></button>
       </PreservedActionForm>)}
@@ -56,7 +56,7 @@ export function LevelOrderControls({ level, first, last }: { level: LevelRow; fi
 }
 
 export function DeleteLevelForm({ level }: { level: LevelRow }) {
-  return <PreservedActionForm action={deleteCustomerLevel} messages={LEVEL_MESSAGES}>
+  return <PreservedActionForm secured action={deleteCustomerLevel} messages={LEVEL_MESSAGES}>
     <input type="hidden" name="levelId" value={level.id}/>
     <SubmitButton className="inline-flex items-center gap-1.5 rounded-lg border border-danger-line px-3 py-2 text-xs font-semibold text-danger hover:bg-danger-soft"><Trash2 size={14}/>Eliminar nivel</SubmitButton>
   </PreservedActionForm>;

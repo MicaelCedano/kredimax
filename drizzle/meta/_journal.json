@@ -855,6 +855,13 @@
       "when": 1797829200000,
       "tag": "0126_customer_email",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797977700000,
+      "tag": "0127_security_keys",
+      "breakpoints": true
     }
   ]
 }

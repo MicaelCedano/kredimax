@@ -3,7 +3,7 @@ import { PanelHeading } from "@/components/ui/panel-heading";
 import { MoneyInput } from "@/components/forms/money-input";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ChevronRight, Clock, MessageCircle, Medal, Settings2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ChevronRight, Clock, KeyRound, MessageCircle, Medal, Settings2, ShieldCheck } from "lucide-react";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
 import { AppearanceControl } from "@/components/ui/appearance-control";
@@ -37,6 +37,7 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
     <div className="mb-6"><p className="text-xs font-semibold uppercase tracking-[.14em] text-accent">Administración · KrediMax</p><h1 className="mt-1 text-[26px] font-bold tracking-[-.6px] text-ink">Configuración financiera y políticas crediticias</h1><p className="mt-1 text-sm text-muted">Todos los cambios realizados por administradores quedan registrados en el historial de auditoría.</p></div>
     <section className="km-panel mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-4 p-5"><div><h2 className="text-base font-semibold text-ink">Apariencia</h2><p className="mt-1 text-sm text-muted">Elige cómo se ve KrediMax en este dispositivo.</p></div><AppearanceControl expanded/></section>
     <Link href="/configuracion/niveles" className="km-panel mb-6 flex max-w-6xl items-center justify-between gap-4 p-5 hover:bg-subtle/60"><span className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent"><Medal size={20} aria-hidden/></span><span><span className="block text-base font-semibold text-ink">Programa de niveles de clientes</span><span className="mt-0.5 block text-sm text-muted">Bronce, Plata, Oro y Diamante: inicial mínimo, límite de crédito, plazos y reglas de ascenso.</span></span></span><ChevronRight size={18} className="shrink-0 text-muted" aria-hidden/></Link>
+    <Link href="/perfil/llaves" className="km-panel mb-6 flex max-w-6xl items-center justify-between gap-4 p-5 hover:bg-subtle/60"><span className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent"><KeyRound size={20} aria-hidden/></span><span><span className="block text-base font-semibold text-ink">Llaves de seguridad</span><span className="mt-0.5 block text-sm text-muted">Registra tu YubiKey y elige qué acciones sensibles la piden.</span></span></span><ChevronRight size={18} className="shrink-0 text-muted" aria-hidden/></Link>
     {estado === "guardada" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">Los valores predeterminados de financiamiento quedaron guardados y auditados.</p>}
     {estado === "politica-guardada" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">Las políticas de evaluación crediticia interna quedaron guardadas y auditadas.</p>}
     {estado === "mora-guardada" && <p role="status" className="mb-4 rounded-lg border border-positive-line bg-positive-soft px-4 py-3 text-sm text-positive">La configuración de mora quedó guardada y auditada.</p>}
@@ -46,7 +47,7 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
       <div className="grid max-w-6xl gap-6 xl:grid-cols-2">
         <section className="km-panel rounded-xl border border-line bg-surface p-5 sm:p-7">
           <PanelHeading title="Parámetros estándar de financiamiento" description="Inicial mínima, interés anual simple, gastos legales y plazos permitidos (DOP)." icon={Settings2} inset="settings"/>
-          <PreservedActionForm action={saveFinancingSettings} className="space-y-5" messages={{
+          <PreservedActionForm secured action={saveFinancingSettings} className="space-y-5" messages={{
             "settings-invalid": "Revisa porcentajes, montos y plazos. Tus valores siguen en el formulario.",
             "settings-save-error": "No se pudieron guardar los valores. Tus datos siguen en el formulario; vuelve a intentar.",
             forbidden: "Tu rol no puede cambiar estos valores.",
@@ -61,7 +62,7 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
 
         <section className="km-panel rounded-xl border border-line bg-surface p-5 sm:p-7">
           <PanelHeading title="Políticas de evaluación crediticia interna" description="Ponderaciones del score (0–100), umbrales de riesgo y reglas de capacidad mensual." icon={ShieldCheck} inset="settings"/>
-          <PreservedActionForm action={saveCreditPolicySettings} className="space-y-5" messages={{
+          <PreservedActionForm secured action={saveCreditPolicySettings} className="space-y-5" messages={{
             "policy-invalid": "Revisa las ponderaciones (deben sumar 100), los umbrales de riesgo y los porcentajes ingresados.",
             "policy-save-error": "No se pudo guardar la política crediticia; intenta nuevamente.",
             forbidden: "Solo un administrador puede modificar las políticas crediticias.",
@@ -104,7 +105,7 @@ export default async function FinancingSettingsPage({ searchParams }: { searchPa
         </section>
         <section className="km-panel rounded-xl border border-line bg-surface p-5 sm:p-7 xl:col-span-2">
           <PanelHeading title="Mora por atraso (cláusula 7 del contrato)" description="Pasados los días de gracia, cada día de atraso (una sola mora por préstamo, acumulada) cobra un porcentaje del monto financiado (0.25% diario = RD$25 por cada RD$10,000). También puedes usar un cargo único sobre la cuota." icon={Clock} inset="settings"/>
-          <PreservedActionForm action={saveLateFeeSettings} className="space-y-5" messages={{
+          <PreservedActionForm secured action={saveLateFeeSettings} className="space-y-5" messages={{
             "late-fee-invalid": "Revisa el porcentaje (0 a 100) y los días de gracia (0 a 365).",
             "late-fee-save-error": "No se pudo guardar la configuración de mora; intenta nuevamente.",
             forbidden: "Solo un administrador puede cambiar la mora.",

@@ -5,6 +5,7 @@ import { newFinancingTerms } from "@/modules/financing/term-policy";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getTenantAccess } from "@/lib/security/tenant-access";
+import { securityKeyState } from "@/modules/security-keys/catalog";
 import { computeAndPersistCustomerEvaluation } from "@/modules/credit-evaluation/service";
 import { DEFAULT_CREDIT_POLICY_SETTINGS } from "@/modules/credit-evaluation/engine";
 
@@ -163,7 +164,7 @@ export async function saveCreditPolicySettings(
     { onConflict: "tenant_id" },
   );
 
-  if (error) return { state: "policy-save-error" };
+  if (error) return { state: securityKeyState(error) ?? "policy-save-error" };
 
   revalidatePath("/configuracion");
   revalidatePath("/clientes");

@@ -36,6 +36,8 @@
     "db:test:concurrency": "node scripts/run-local-financial-test.mjs --concurrency-only"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.118.0",
     "drizzle-orm": "0.45.4",
