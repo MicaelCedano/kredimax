@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getTenantAccess } from "@/lib/security/tenant-access";
+import { securityKeyState } from "@/modules/security-keys/catalog";
 import { LEVEL_ICONS, LEVEL_TERM_CHOICES } from "./terms";
 
 export type LevelActionState = { state: string } | null;
@@ -30,6 +31,8 @@ const ERROR_STATES: Record<string, string> = {
 };
 
 function levelErrorState(message: string | undefined) {
+  const required = securityKeyState({ message });
+  if (required) return required;
   const key = Object.keys(ERROR_STATES).find((code) => message?.includes(code));
   return key ? ERROR_STATES[key] : "save-error";
 }

@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { useActionState, useEffect, useMemo, useRef, type FormEvent, type ReactNode } from "react";
 import { snapshotFormData, type PreservedValues } from "@/components/forms/preserved-values";
 import { Feedback } from "@/components/ui/feedback";
+import { SECURITY_KEY_CANCELLED, SECURITY_KEY_CANCELLED_MESSAGE } from "@/modules/security-keys/catalog";
+import { withSecurityKey } from "@/modules/security-keys/client";
 
 export type PreservedFormState = { state: string } | null;
 export type PreservedFormAction = (previousState: PreservedFormState, formData: FormData) => Promise<PreservedFormState>;
@@ -13,15 +15,18 @@ type Props = {
   children: ReactNode;
   messages: Record<string, string>;
   preserveFields?: string[];
+  /** La acción puede pedir la llave de seguridad (si la empresa activó la exigencia). */
+  secured?: boolean;
 };
 
-export function PreservedActionForm({ action, className, children, messages, preserveFields }: Props) {
-  const [state, formAction, pending] = useActionState(action, null);
+export function PreservedActionForm({ action, className, children, messages, preserveFields, secured = false }: Props) {
+  const guarded = useMemo(() => secured ? withSecurityKey(action) : action, [action, secured]);
+  const [state, formAction, pending] = useActionState(guarded, null);
   const { formRef, preserve } = usePreservedFormValues(state, preserveFields);
 
   return <form ref={formRef} action={formAction} onSubmit={(event) => { if (pending) { event.preventDefault(); return; } preserve(event); }} className={className} aria-busy={pending}>
     {children}
-    {state?.state && <Feedback tone="error">{messages[state.state] ?? "No se pudo guardar. Tus datos siguen en el formulario; revisa los campos e inténtalo otra vez."}</Feedback>}
+    {state?.state && <Feedback tone="error">{messages[state.state] ?? (state.state === SECURITY_KEY_CANCELLED ? SECURITY_KEY_CANCELLED_MESSAGE : null) ?? "No se pudo guardar. Tus datos siguen en el formulario; revisa los campos e inténtalo otra vez."}</Feedback>}
   </form>;
 }
 

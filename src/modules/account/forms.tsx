@@ -6,9 +6,14 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { Eye, EyeOff, KeyRound, Save, ShieldCheck, UserPlus } from "lucide-react";
 import { usePreservedFormValues } from "@/components/forms/preserved-action-form";
 import { changeOwnPassword, createTenantUser, updateOwnProfile } from "@/modules/account/actions";
+import { SECURITY_KEY_CANCELLED_MESSAGE } from "@/modules/security-keys/catalog";
+import { withSecurityKey } from "@/modules/security-keys/client";
 import { tenantRoles } from "@/modules/account/roles";
 
+const securedCreate = withSecurityKey(createTenantUser);
+
 const messages: Record<string,string> = {
+  "security-key-cancelled":SECURITY_KEY_CANCELLED_MESSAGE,
   "invalid-name":"Escribe un nombre entre 2 y 200 caracteres.","save-error":"No se pudo guardar el nombre. Intenta de nuevo.",
   "invalid-password":"Las contraseñas nuevas deben coincidir y tener entre 12 y 256 caracteres.","same-password":"La contraseña nueva debe ser diferente de la actual.",
   "current-password-invalid":"La contraseña actual no es correcta.","password-save-error":"No se pudo cambiar la contraseña. Intenta de nuevo.",
@@ -55,7 +60,7 @@ function InitialPasswordField({ label, name, minLength = 6 }: { label: string; n
 }
 
 export function CreateUserForm({branches,defaultBranchId,onCancel}:{branches:{id:string;name:string}[];defaultBranchId:string;onCancel:()=>void}) {
-  const [state,action,pending]=useActionState(createTenantUser,null);
+  const [state,action,pending]=useActionState(securedCreate,null);
   const [role, setRole] = useState("sales");
   const [branchId, setBranchId] = useState(defaultBranchId);
   const isAdmin = role === "tenant_admin";

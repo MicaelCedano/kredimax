@@ -8,12 +8,17 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { usePreservedFormValues } from "@/components/forms/preserved-action-form";
 import { recordLoanPayment } from "@/modules/payments/actions";
 import { ActionDialog } from "@/components/ui/action-dialog";
+import { withSecurityKey } from "@/modules/security-keys/client";
+import { SECURITY_KEY_CANCELLED_MESSAGE } from "@/modules/security-keys/catalog";
 import { formatDop } from "@/lib/format-money";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { BUSINESS_TIME_ZONE, isoDateInTimeZone } from "@/lib/business-date";
 import { isCapitalPaymentDay } from "@/modules/payments/capital-reduction";
 
+const securedPayment = withSecurityKey(recordLoanPayment);
+
 const messages: Record<string, string> = {
+  "security-key-cancelled": SECURITY_KEY_CANCELLED_MESSAGE,
   "evidence-required": "Adjunta el voucher de transferencia o la foto del recibo firmado para efectivo.",
   "signed-receipt-required": "Confirma que la foto muestra el recibo firmado por el cliente.",
   "evidence-invalid": "Selecciona una imagen JPG, PNG o WebP válida y legible de hasta 8 MB.",
@@ -66,7 +71,7 @@ export function SettleDebtDialog({ customerName, ...props }: PaymentFormProps & 
 }
 
 export function PaymentForm({ loanId, balance, paymentLimit, idempotencyKey, amount, paymentMethod, reference, expanded = false, settle = false }: PaymentFormProps) {
-  const [state, action, pending] = useActionState(recordLoanPayment, null);
+  const [state, action, pending] = useActionState(settle ? securedPayment : recordLoanPayment, null);
   const [method, setMethod] = useState(paymentMethod ?? "cash");
   const { formRef, preserve } = usePreservedFormValues(state);
   const inputClass = expanded ? "km-input mt-2 w-full" : "w-full min-w-0 rounded border border-field-border px-2 py-2 md:w-24 md:py-1.5";

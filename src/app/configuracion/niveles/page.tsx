@@ -38,7 +38,7 @@ export default async function LevelProgramPage({ searchParams }: { searchParams:
       <div className="grid max-w-6xl gap-6">
         <section className="km-panel rounded-xl border border-line bg-surface p-5 sm:p-7">
           <PanelHeading title="Reglas del programa" description="Activa o desactiva el programa y decide cuándo se sube o se baja de nivel." icon={Medal} inset="settings"/>
-          <PreservedActionForm action={saveLevelProgramSettings} className="space-y-5" messages={LEVEL_MESSAGES}>
+          <PreservedActionForm secured action={saveLevelProgramSettings} className="space-y-5" messages={LEVEL_MESSAGES}>
             <label className="flex items-start gap-3 rounded-lg border border-accent-line bg-accent-soft p-3 text-xs leading-5 text-accent"><input type="checkbox" name="enabled" defaultChecked={program.settings.enabled} className="mt-0.5 accent-blue-700"/><span><b>Programa de niveles activo.</b><br/>Si lo desactivas, las solicitudes vuelven a usar el inicial y los plazos estándar de Parámetros de financiamiento.</span></label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="flex items-center gap-2 rounded-lg border border-line p-3 text-xs font-semibold text-secondary"><input type="checkbox" name="autoPromote" defaultChecked={program.settings.autoPromote} className="accent-blue-700"/>Subir de nivel automáticamente</label>

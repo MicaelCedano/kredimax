@@ -9,6 +9,17 @@ export type TenantMembership = {
 };
 
 export async function getTenantAccess(permission: string) {
+  const session = await getSession();
+  return session.ok ? resolveTenantAccess(session.supabase, session.userId, session.selectedTenantId, permission) : session;
+}
+
+/** Membresía activa sin exigir un permiso: para lo que cada usuario administra de sí mismo. */
+export async function getMemberAccess() {
+  const session = await getSession();
+  return session.ok ? resolveMembership(session.supabase, session.userId, session.selectedTenantId) : session;
+}
+
+async function getSession() {
   let supabase;
   try { supabase = await createSupabaseServerClient(); }
   catch { return { ok: false as const, reason: "unavailable" as const }; }
@@ -17,11 +28,36 @@ export async function getTenantAccess(permission: string) {
   if (!userId) return { ok: false as const, reason: "unauthenticated" as const };
 
   const selectedTenantId = (await cookies()).get("kredimax_tenant")?.value;
-  return resolveTenantAccess(supabase, userId, selectedTenantId, permission);
+  return { ok: true as const, supabase, userId, selectedTenantId };
 }
 
 /** Valida membresía, empresa activa y permiso. Compartido por la web (cookies) y la app móvil (Bearer). */
 export async function resolveTenantAccess(supabase: SupabaseClient, userId: string, selectedTenantId: string | undefined, permission: string) {
+  const member = await resolveMembership(supabase, userId, selectedTenantId);
+  if (!member.ok) return member;
+  const { membership } = member;
+  const [{ data: roleRow, error: roleError }, { data: permissionRow, error: permissionError }] = await Promise.all([
+    supabase.from("roles").select("id").eq("key", membership.role).maybeSingle(),
+    supabase.from("permissions").select("id").eq("key", permission).maybeSingle(),
+  ]);
+
+  if (roleError || permissionError) return { ok: false as const, reason: "unavailable" as const };
+  if (!roleRow || !permissionRow) return { ok: false as const, reason: "forbidden" as const };
+
+  const { data: grant, error: grantError } = await supabase
+    .from("role_permissions")
+    .select("role_id")
+    .eq("role_id", roleRow.id)
+    .eq("permission_id", permissionRow.id)
+    .maybeSingle();
+
+  if (grantError) return { ok: false as const, reason: "unavailable" as const };
+  if (!grant) return { ok: false as const, reason: "forbidden" as const };
+
+  return { ok: true as const, supabase, userId, membership };
+}
+
+async function resolveMembership(supabase: SupabaseClient, userId: string, selectedTenantId: string | undefined) {
   let membership: TenantMembership | null = null;
   if (selectedTenantId) {
     const { data, error } = await supabase
@@ -49,23 +85,5 @@ export async function resolveTenantAccess(supabase: SupabaseClient, userId: stri
   const { data: tenant, error: tenantError } = await supabase.from("tenants").select("status").eq("id", membership.tenant_id).maybeSingle();
   if (tenantError) return { ok: false as const, reason: "unavailable" as const };
   if (!tenant || tenant.status !== "active") return { ok: false as const, reason: "tenant-suspended" as const };
-  const [{ data: roleRow, error: roleError }, { data: permissionRow, error: permissionError }] = await Promise.all([
-    supabase.from("roles").select("id").eq("key", membership.role).maybeSingle(),
-    supabase.from("permissions").select("id").eq("key", permission).maybeSingle(),
-  ]);
-
-  if (roleError || permissionError) return { ok: false as const, reason: "unavailable" as const };
-  if (!roleRow || !permissionRow) return { ok: false as const, reason: "forbidden" as const };
-
-  const { data: grant, error: grantError } = await supabase
-    .from("role_permissions")
-    .select("role_id")
-    .eq("role_id", roleRow.id)
-    .eq("permission_id", permissionRow.id)
-    .maybeSingle();
-
-  if (grantError) return { ok: false as const, reason: "unavailable" as const };
-  if (!grant) return { ok: false as const, reason: "forbidden" as const };
-
   return { ok: true as const, supabase, userId, membership };
 }

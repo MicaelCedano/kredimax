@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { securityKeyState } from "@/modules/security-keys/catalog";
 import { hasAdvisoryRecovery, parseMoneyToCents } from "@/modules/financing/calculator";
 
 export type ReviewDecision = "approved" | "rejected" | "documents_requested";
@@ -14,7 +15,7 @@ export type ReviewInput = {
 
 export type ReviewOutcome =
   | "ok" | "not-found" | "review-invalid" | "review-note-required" | "additional-charge-approval-required"
-  | "recovery-review-required" | "device-not-in-inventory" | "review-error";
+  | "recovery-review-required" | "device-not-in-inventory" | "security-key-required" | "review-error";
 
 /**
  * Reglas de la decisión sobre una solicitud. La usan la web (server action) y la app móvil,
@@ -45,6 +46,6 @@ export async function reviewApplication(supabase: SupabaseClient, tenantId: stri
     p_additional_charge_basis: input.additionalChargeBasis || null,
     p_additional_charge_attested: input.additionalChargeAttested,
   });
-  if (error) return error.message.includes("DEVICE_NOT_IN_INVENTORY") ? "device-not-in-inventory" : error.message.includes("ADDITIONAL_CHARGE") ? "additional-charge-approval-required" : "review-error";
+  if (error) return securityKeyState(error) ? "security-key-required" : error.message.includes("DEVICE_NOT_IN_INVENTORY") ? "device-not-in-inventory" : error.message.includes("ADDITIONAL_CHARGE") ? "additional-charge-approval-required" : "review-error";
   return "ok";
 }

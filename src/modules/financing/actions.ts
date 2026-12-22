@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { getTenantAccess } from "@/lib/security/tenant-access";
+import { securityKeyRequired, securityKeyState } from "@/modules/security-keys/catalog";
 import { PaymentEvidenceError, readPaymentEvidence } from "@/modules/payments/evidence";
 import { calculateFinancingQuote, DEFAULT_FINANCING_SETTINGS, hasAdvisoryRecovery, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
 import { PRODUCT_CATEGORY_VALUES, identifierValidationMessage, storageLabel } from "@/modules/catalog/categories";
@@ -658,7 +659,7 @@ export async function saveFinancingSettings(_previousState: CreditApplicationAct
     updated_by: access.userId,
     updated_at: new Date().toISOString(),
   }, { onConflict: "tenant_id" });
-  if (error) return { state: "settings-save-error" };
+  if (error) return { state: securityKeyState(error) ?? "settings-save-error" };
   revalidatePath("/configuracion");
   revalidatePath("/solicitudes/nueva");
   redirect("/configuracion?estado=guardada");
@@ -695,7 +696,7 @@ export async function saveLateFeeSettings(_previousState: CreditApplicationActio
     updated_by: access.userId,
     updated_at: new Date().toISOString(),
   }, { onConflict: "tenant_id" });
-  if (error) return { state: "late-fee-save-error" };
+  if (error) return { state: securityKeyState(error) ?? "late-fee-save-error" };
   revalidatePath("/configuracion");
   revalidatePath("/cobros");
   redirect("/configuracion?estado=mora-guardada");
@@ -731,6 +732,7 @@ export async function reviewCreditApplication(_previousState: ReviewCreditApplic
     additionalChargeBasis: parsed.data.additionalChargeBasis,
     additionalChargeAttested: parsed.data.additionalChargeAttested === "on",
   });
+  if (outcome === "security-key-required") return { state: securityKeyRequired("applications.approve") };
   if (outcome !== "ok") return { state: outcome };
   revalidatePath("/solicitudes");
   if (parsed.data.decision === "approved") revalidatePath("/mdm");

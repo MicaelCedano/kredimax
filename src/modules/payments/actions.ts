@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getTenantAccess } from "@/lib/security/tenant-access";
+import { securityKeyState } from "@/modules/security-keys/catalog";
 import { parseMoneyToCents } from "@/modules/financing/calculator";
 import { computeAndPersistCustomerEvaluation } from "@/modules/credit-evaluation/service";
 import { PaymentEvidenceError, readPaymentEvidence } from "@/modules/payments/evidence";
@@ -61,6 +62,11 @@ export async function recordLoanPayment(_previousState: PaymentActionState, form
   let evidence;
   try { evidence = await readPaymentEvidence(formData, parsed.data.paymentMethod); }
   catch (error) { return { state: error instanceof PaymentEvidenceError ? error.code : "evidence-invalid" }; }
+  if (formData.get("settle") === "1" && !existingPayment) {
+    // Para la base es un pago normal por el total: la llave se exige aquí, con todo lo demás ya validado.
+    const { error: keyError } = await access.supabase.rpc("authorize_sensitive_action", { p_tenant_id: access.membership.tenant_id, p_action: "payments.settle" });
+    if (keyError) return { state: securityKeyState(keyError) ?? "save-error" };
+  }
   const capitalCents = parsed.data.capitalAmount ? parseMoneyToCents(parsed.data.capitalAmount) : 0n;
   const withCapital = capitalCents > 0n;
   const paymentArgs = {
@@ -126,7 +132,7 @@ export async function reverseLoanPayment(_previousState: PaymentActionState, for
   const parsed = reversalSchema.safeParse({ paymentId: String(formData.get("paymentId") ?? ""), reason: String(formData.get("reason") ?? "") });
   if (!parsed.success) return { state: "reversal-invalid" };
   const { error } = await access.supabase.rpc("reverse_loan_payment", { p_payment_id: parsed.data.paymentId, p_reason: parsed.data.reason });
-  if (error) return { state: error.message.includes("CASH_ALREADY_CLOSED") ? "cash-closed" : error.message.includes("FORBIDDEN") ? "forbidden" : "reversal-error" };
+  if (error) return { state: securityKeyState(error) ?? (error.message.includes("CASH_ALREADY_CLOSED") ? "cash-closed" : error.message.includes("FORBIDDEN") ? "forbidden" : "reversal-error") };
 
   try {
     const { data: payment } = await access.supabase
@@ -172,7 +178,7 @@ export async function waiveLateFee(_previousState: PaymentActionState, formData:
   const parsed = waiveSchema.safeParse({ lateFeeId: String(formData.get("lateFeeId") ?? ""), reason: String(formData.get("reason") ?? "") });
   if (!parsed.success) return { state: "waive-invalid" };
   const { error } = await access.supabase.rpc("waive_late_fee", { p_late_fee_id: parsed.data.lateFeeId, p_reason: parsed.data.reason });
-  if (error) return { state: error.message.includes("FORBIDDEN") ? "forbidden" : error.message.includes("NOT_OPEN") ? "waive-closed" : "waive-error" };
+  if (error) return { state: securityKeyState(error) ?? (error.message.includes("FORBIDDEN") ? "forbidden" : error.message.includes("NOT_OPEN") ? "waive-closed" : "waive-error") };
   revalidatePath("/cobros");
   revalidatePath("/financiamientos");
   revalidatePath("/auditoria");

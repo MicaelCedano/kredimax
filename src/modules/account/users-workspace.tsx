@@ -10,6 +10,8 @@ import { accountRoles } from "@/modules/account/roles";
 import { UserDrawer } from "@/modules/account/user-drawer";
 import { updateMembership } from "@/modules/tenant/actions";
 import { deleteTenantUser } from "@/modules/account/actions";
+import { withSecurityKey } from "@/modules/security-keys/client";
+import { LAST_ADMIN_KEY_MESSAGE, SECURITY_KEY_CANCELLED_MESSAGE } from "@/modules/security-keys/catalog";
 
 export type DirectoryMember = { id: string; user_id: string; full_name: string; email: string | null; branch_id: string | null; role: string; status: string };
 type Branch = { id: string; name: string; active: boolean };
@@ -18,7 +20,12 @@ type WorkspaceProps = {
   currentUserId: string; defaultBranchId: string; directoryError: boolean; branchError: boolean;
 };
 
+const securedUpdate = withSecurityKey(updateMembership);
+const securedDelete = withSecurityKey(deleteTenantUser);
+
 const editMessages: Record<string, string> = {
+  "security-key-cancelled": SECURITY_KEY_CANCELLED_MESSAGE,
+  "last-admin-key": LAST_ADMIN_KEY_MESSAGE,
   invalid: "Revisa el rol, la sucursal y el estado.",
   "scope-required": "Los roles operativos requieren una sucursal.",
   forbidden: "No tienes permiso para modificar este usuario.",
@@ -34,7 +41,7 @@ function displayLoginIdentifier(email: string | null) {
 }
 
 function MembershipEditForm({ member, branches, onCancel }: { member: DirectoryMember; branches: Branch[]; onCancel: () => void }) {
-  const [state, action, pending] = useActionState(updateMembership, null);
+  const [state, action, pending] = useActionState(securedUpdate, null);
   const { formRef, preserve } = usePreservedFormValues(state, ["role", "branchId", "status"]);
   return <form ref={formRef} action={action} onSubmit={preserve} data-pending={pending} className="flex min-h-0 flex-1 flex-col">
     <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-6 sm:px-7">
@@ -51,6 +58,8 @@ function MembershipEditForm({ member, branches, onCancel }: { member: DirectoryM
 }
 
 const deleteMessages: Record<string, string> = {
+  "security-key-cancelled": SECURITY_KEY_CANCELLED_MESSAGE,
+  "last-admin-key": LAST_ADMIN_KEY_MESSAGE,
   forbidden: "No tienes permiso para eliminar usuarios.",
   self: "No puedes eliminar tu propia cuenta.",
   "last-admin": "No puedes eliminar al último administrador activo.",
@@ -59,7 +68,7 @@ const deleteMessages: Record<string, string> = {
 };
 
 function DeleteUserForm({ member }: { member: DirectoryMember }) {
-  const [state, action, pending] = useActionState(deleteTenantUser, null);
+  const [state, action, pending] = useActionState(securedDelete, null);
   return <form action={action} onSubmit={event => { if (!window.confirm(`¿Eliminar a ${member.full_name}? Perderá el acceso y esta acción no se puede deshacer.`)) event.preventDefault(); }} className="border-t border-line px-5 py-4 sm:px-7">
     <input type="hidden" name="membershipId" value={member.id}/>
     {state && <p role="alert" className="mb-3 rounded-xl border border-danger-line bg-danger-soft p-3 text-sm leading-6 text-danger">{deleteMessages[state.state] ?? "No se pudo eliminar el usuario. Intenta de nuevo."}</p>}
