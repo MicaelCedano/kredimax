@@ -13,6 +13,7 @@ export function configureApi(options: { session: Session | null; serverUrl: stri
   session = options.session; serverUrl = options.serverUrl; onExpired = options.onExpired;
 }
 export function setServerUrl(url: string) { serverUrl = url; }
+export const webUrl = (path: string) => `${serverUrl}${path}`;
 export async function bootstrap() { session = await loadSession(); serverUrl = await loadServerUrl(); return { session, serverUrl }; }
 
 async function raw(path: string, init: { method?: string; body?: unknown; token?: string | null; tenant?: string | null }) {
@@ -84,24 +85,37 @@ export const registerPushToken = (token: string) => authed<{ ok: true }>("/api/m
 export type ApplicationSummary = {
   id: string; status: string; createdAt: string; sellerName: string | null; customerName: string; device: string;
   salePrice: string | null; installment: string | null; frequency: string | null; installmentCount: number | null;
+  variableInstallments?: boolean; adjustmentRequiresApproval?: boolean;
 };
+export type ApplicationBoard = {
+  items: ApplicationSummary[]; pendingCount: number; history: ApplicationSummary[]; historyCount: number; historyPage: number; historyPages: number;
+  isAdmin: boolean; sellers: { id: string; name: string }[];
+};
+export type ScheduleRow = { sequence: number; dueDate: string; amount: string; principal: string; interest: string; legalExpenses: string; proposedAdjustment: string };
 export type ApplicationDetail = {
   id: string; status: string; createdAt: string; sellerName: string | null; reviewNotes: string | null;
   canReview: boolean; needsChargeReview: boolean; webOnlyReason: string | null;
-  customer: { name: string; identityNumber: string | null; phone: string | null; address: string | null; workAddress: string | null; employer: string | null; monthlyIncome: string | number | null; reference: { name: string; phone: string | null; relationship: string | null } | null };
-  device: { brand: string | null; model: string | null; condition: string | null; imei: string | null; serialNumber: string | null };
-  financing: { salePrice: string | null; downPayment: string | null; downPaymentPercent: string | null; principal: string | null; annualRatePercent: string | null; installment: string | null; frequency: string | null; installmentCount: number | null; termMonths: number | null; totalCustomerPays: string | null; firstInstallmentDate: string | null; finalDueDate: string | null; proposedAdjustment: string | null };
+  customer: { name: string; identityNumber: string | null; phone: string | null; address: string | null; workAddress: string | null; employer: string | null; monthlyIncome: string | number | null; socialMedia: string | null; homeLocation: string | null; referenceText: string | null };
+  device: { brand: string | null; model: string | null; condition: string | null; imei: string | null; serialNumber: string | null; inventoryBranch: string | null };
+  income: { label: string; documents: { label: string; state: string }[] } | null;
+  documentConsentAt: string | null; additionalCharge: string | null; loan: { status: string; deliveredAt: string | null } | null; overdueInstallments: number;
+  financing: {
+    salePrice: string | null; downPayment: string | null; downPaymentPercent: string | null; principal: string | null; annualRatePercent: string | null; installment: string | null; frequency: string | null; installmentCount: number | null; termMonths: number | null; totalCustomerPays: string | null; firstInstallmentDate: string | null; finalDueDate: string | null; proposedAdjustment: string | null;
+    baseInterest: string | null; legalExpenses: string | null; roundedUp: boolean; adjustmentRequired: boolean; isPreview: boolean; contractMissing: boolean; schedule: ScheduleRow[];
+    recovery: { level: boolean; balanced: boolean; enabled: boolean; met: boolean; target: string; amount: string };
+  };
   evaluation: null | {
     status: string; totalScore: number | null; riskLevel: string; riskLabel: string; monthlyPaymentCapacity: string; recommendedMaxSalePrice: string;
     recommendedDownPayment: string; recommendedTermMonths: number; missingFields: string[]; positiveDrivers: string[]; negativeDrivers: string[];
     comparison: null | { exceedsSalePriceLimit: boolean; exceedsMonthlyCapacity: boolean; monthlyEquivalentInstallment: string; capacityUtilizationPercent: number; requiresManualReview: boolean; alerts: string[]; recommendationText: string };
   };
   documents: { id: string; type: string; label: string; contentType: string | null; createdAt: string }[];
-  events: { id: string; type: string; notes: string | null; createdAt: string }[];
+  events: { id: string; type: string; fromStatus: string | null; toStatus: string | null; notes: string | null; createdAt: string }[];
 };
 export type ReviewPayload = { decision: "approved" | "rejected" | "documents_requested"; notes: string; additionalChargeCategory?: string; additionalChargeBasis?: string; additionalChargeAttested?: boolean };
 
 export const fetchApplications = () => authed<{ items: ApplicationSummary[] }>("/api/movil/solicitudes").then((data) => data.items);
+export const fetchBoard = (page: number, seller: string) => authed<ApplicationBoard>(`/api/movil/solicitudes?vista=completa&pagina=${page}${seller ? `&vendedor=${seller}` : ""}`);
 export const fetchApplication = (id: string) => authed<ApplicationDetail>(`/api/movil/solicitudes/${id}`);
 export const reviewApplication = (id: string, payload: ReviewPayload) => authed<{ ok: true }>(`/api/movil/solicitudes/${id}/revision`, { method: "POST", body: payload });
 
@@ -114,7 +128,14 @@ export function documentImageSource(applicationId: string, docId: string) {
 }
 
 export type EarningsSeries = { today: string; hourNow: number; hours: { h: number; profit: number }[]; days: { d: string; profit: number }[] };
+export type LevelStats = {
+  enabled: boolean;
+  levels?: { id: string; name: string; color: string; icon: string; active: boolean; customers: number; financedCapital: string; activeLoans: number; completedLoans: number; overdueCustomers: number; delinquencyRate: number; onTimePercent: number | null }[];
+  promotions30?: number; demotions30?: number; completedLoans?: number;
+  recent?: { at: string; kind: string; from: string | null; to: string; customer: string }[];
+};
 export type Summary = {
+  company: string; branch: string; applications: number; downPayments: number; installmentPayments: number; levelStats: LevelStats | null;
   earnings: EarningsSeries;
   invested: number; todayProfit: number; periodProfit: number; days: { d: string; profit: number }[];
   activeBalance: number; received: number; overdueBalance: number; collectionRate: number;

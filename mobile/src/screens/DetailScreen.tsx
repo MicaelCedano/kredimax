@@ -1,22 +1,26 @@
-import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
-import { ApiError, documentImageSource, fetchApplication, reviewApplication, type ApplicationDetail, type ReviewPayload } from "../api";
-import { dateOnly, dateTime, eventLabels, frequencyLabel, money } from "../format";
-import { colors } from "../theme";
-import { Button, Card, Notice, Pill, Row } from "../ui";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ApiError, documentImageSource, fetchApplication, reviewApplication, type ApplicationDetail, type ReviewPayload, type ScheduleRow } from "../api";
+import { dateOnly, dateTime, dayOf, eventLabels, frequencyLabel, longDay, money, statusLabels } from "../format";
+import { AlertTriangle, ArrowLeft, ArrowUpRight, CheckCircle2, ClipboardCheck, FileClock, ShieldCheck, Smartphone, UserRound } from "../icons";
+import { openWeb } from "../Shell";
+import { themed, useTheme } from "../theme";
+import { Button, CustomerLabel, Field, Input, Line, Notice, PageTitle, Panel, SectionTitle, StatusBadge } from "../ui";
 
 type Decision = ReviewPayload["decision"];
 const decisionText: Record<Decision, { title: string; confirm: string; kind: "positive" | "danger" | "primary"; noteRequired: boolean; hint: string }> = {
-  approved: { title: "Aprobar solicitud", confirm: "Sí, aprobar", kind: "positive", noteRequired: false, hint: "Nota (opcional)" },
-  rejected: { title: "Rechazar solicitud", confirm: "Rechazar", kind: "danger", noteRequired: true, hint: "Motivo del rechazo (obligatorio)" },
-  documents_requested: { title: "Pedir documentos", confirm: "Pedir documentos", kind: "primary", noteRequired: true, hint: "¿Qué documentos faltan? (obligatorio)" },
+  approved: { title: "Aprobar solicitud", confirm: "Aprobar", kind: "positive", noteRequired: false, hint: "Registra las razones de aprobación o excepción (opcional)" },
+  rejected: { title: "Rechazar solicitud", confirm: "Rechazar", kind: "danger", noteRequired: true, hint: "Escribe el motivo del rechazo" },
+  documents_requested: { title: "Solicitar documentación", confirm: "Solicitar documentación", kind: "primary", noteRequired: true, hint: "¿Qué documentos faltan?" },
 };
+const documentTypes = [["cedula", "Cédula de identidad"], ["carta_trabajo", "Carta de trabajo"], ["contrato_firmado", "Contrato firmado"]] as const;
 
-function riskTone(level: string): "ok" | "warn" | "bad" | "info" {
-  return level === "low" || level === "moderate_low" ? "ok" : level === "review_required" ? "warn" : level === "high" ? "bad" : "info";
-}
-
-export function DetailScreen({ id, onBack, onDone }: { id: string; onBack: () => void; onDone: (message: string) => void }) {
+/** Mismas secciones y orden que la ficha /solicitudes/[id] de la web. */
+export function DetailScreen({ id, onBack, onDone, embedded }: { id: string; onBack: () => void; onDone: (message: string) => void; embedded?: boolean }) {
+  const s = useStyles();
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
   const [data, setData] = useState<ApplicationDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [decision, setDecision] = useState<Decision | null>(null);
@@ -29,125 +33,248 @@ export function DetailScreen({ id, onBack, onDone }: { id: string; onBack: () =>
   useEffect(() => { load(); }, [load]);
 
   const f = data?.financing;
-  const ev = data?.evaluation;
   return (
-    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <View style={s.header}>
-        <Pressable onPress={onBack} hitSlop={12}><Text style={s.back}>‹ Volver</Text></Pressable>
-        <Text style={s.title} numberOfLines={1}>{data?.customer.name ?? "Solicitud"}</Text>
-      </View>
-      {!data && !error ? <ActivityIndicator style={{ marginTop: 48 }} color={colors.accent} size="large" /> : null}
-      {error && !data ? <View style={{ padding: 16 }}><Notice tone="bad" text={error} /><Button label="Reintentar" onPress={load} /></View> : null}
-      {data && f ? (
-        <>
-          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
-            {data.webOnlyReason && data.canReview ? <Notice text={data.webOnlyReason} /> : null}
-            {!data.canReview ? <Notice tone="ok" text={data.status === "approved" ? "Esta solicitud ya fue aprobada." : data.status === "rejected" ? "Esta solicitud ya fue rechazada." : "No puedes decidir esta solicitud."} /> : null}
+    <View style={{ flex: 1, backgroundColor: c.canvas }}>
+      <ScrollView contentContainerStyle={[s.content, { paddingBottom: data?.canReview ? 24 : embedded ? 124 : 32 + insets.bottom }]}>
+        <Pressable accessibilityRole="button" onPress={onBack} hitSlop={12} style={s.back}><ArrowLeft size={15} color={c.accent} /><Text style={s.link}>Volver a solicitudes</Text></Pressable>
+        {!data && !error ? <ActivityIndicator style={{ marginTop: 48 }} color={c.accent} size="large" /> : null}
+        {error && !data ? <><Notice text={error} /><Button label="Reintentar" onPress={load} /></> : null}
+        {data && f ? <>
+          <View style={{ gap: 12 }}>
+            <PageTitle title={data.customer.name} description={`Solicitud ${data.id.slice(0, 8).toUpperCase()} · Creada ${longDay(data.createdAt)}`} />
+            <View style={{ flexDirection: "row" }}><StatusBadge status={data.status} label={statusLabels[data.status] ?? data.status} /></View>
+            <Text style={s.small}>Vendedor que registró la solicitud: <Text style={{ fontWeight: "600", color: c.secondary }}>{data.sellerName ?? "Usuario registrado"}</Text></Text>
+          </View>
+          {data.webOnlyReason && data.canReview ? <Notice text={data.webOnlyReason} /> : null}
 
-            <Card title="Financiamiento">
-              <Row label="Precio de venta" value={money(f.salePrice)} strong />
-              <Row label="Inicial" value={`${money(f.downPayment)}${f.downPaymentPercent ? ` (${f.downPaymentPercent}%)` : ""}`} />
-              <Row label="A financiar" value={money(f.principal)} />
-              <Row label="Cuota" value={`${money(f.installment)} ${frequencyLabel(f.frequency)}`} strong />
-              <Row label="Cantidad de cuotas" value={f.installmentCount ? String(f.installmentCount) : null} />
-              <Row label="Plazo" value={f.termMonths ? `${f.termMonths} meses` : null} />
-              <Row label="Total a pagar" value={money(f.totalCustomerPays)} />
-              <Row label="Primera cuota" value={dateOnly(f.firstInstallmentDate)} />
-              <Row label="Última cuota" value={dateOnly(f.finalDueDate)} />
-              {f.proposedAdjustment && Number(f.proposedAdjustment) > 0 ? <Row label="Ajuste propuesto" value={money(f.proposedAdjustment)} /> : null}
-            </Card>
+          <Panel flush>
+            <View style={s.section}>
+              <SectionTitle icon={UserRound}>Cliente</SectionTitle>
+              <CustomerLabel name={data.customer.name} />
+              <View style={{ gap: 16 }}>
+                <Field label="Documento" value={data.customer.identityNumber} />
+                <Field label="Teléfono" value={data.customer.phone} />
+                <Field label="Redes sociales" value={data.customer.socialMedia ?? "No registradas"} />
+                <Field label="Dirección" value={data.customer.address ?? "No registrada"} />
+                <Field label="Ubicación de la casa" value={data.customer.homeLocation ?? "No registrada"} />
+                <Field label="Dirección del trabajo" value={data.customer.workAddress ?? "No registrada"} />
+                <Field label="Empleo / empresa" value={data.customer.employer} />
+                <Field label="Ingreso mensual" value={data.customer.monthlyIncome !== null ? money(data.customer.monthlyIncome) : null} />
+                <Field label="Referencia personal" value={data.customer.referenceText ?? "No registrada"} />
+              </View>
+            </View>
+            <View style={[s.section, s.divider]}>
+              <SectionTitle icon={Smartphone}>Equipo</SectionTitle>
+              <View>
+                <Text style={s.small}>{data.device.brand}</Text>
+                <Text style={s.model}>{data.device.model ?? "Sin modelo"}</Text>
+                <View style={s.condition}><Text style={{ fontSize: 13, color: c.secondary }}>{data.device.condition === "used" ? "Usado" : "Nuevo"}</Text></View>
+              </View>
+              <Field label="IMEI" value={data.device.imei} mono />
+              {data.device.serialNumber ? <Field label="Serie" value={data.device.serialNumber} mono /> : null}
+              <Field label="Sucursal de origen" value={data.device.inventoryBranch ?? "No registrada"} />
+              <View><Text style={s.small}>Precio de venta</Text><Text style={s.price}>{money(f.salePrice)}</Text></View>
+            </View>
+          </Panel>
 
-            {ev ? (
-              <Card title="Evaluación interna">
-                <View style={s.scoreRow}>
-                  <Text style={s.score}>{ev.totalScore !== null ? `${ev.totalScore}/100` : "Sin calificar"}</Text>
-                  <Pill text={ev.riskLabel} tone={riskTone(ev.riskLevel)} />
-                </View>
-                <Row label="Capacidad mensual" value={money(ev.monthlyPaymentCapacity)} />
-                <Row label="Cuota equivalente mensual" value={money(ev.comparison?.monthlyEquivalentInstallment)} />
-                {ev.comparison ? <Row label="Uso de la capacidad" value={`${ev.comparison.capacityUtilizationPercent}%`} /> : null}
-                <Row label="Precio máx. recomendado" value={money(ev.recommendedMaxSalePrice)} />
-                <Row label="Inicial recomendada" value={money(ev.recommendedDownPayment)} />
-                {ev.comparison?.alerts.map((alert) => <Notice key={alert} text={alert} />)}
-                {ev.comparison?.recommendationText ? <Text style={s.recommendation}>{ev.comparison.recommendationText}</Text> : null}
-                {ev.positiveDrivers.length ? <Text style={[s.drivers, { color: colors.positive }]}>+ {ev.positiveDrivers.join("\n+ ")}</Text> : null}
-                {ev.negativeDrivers.length ? <Text style={[s.drivers, { color: colors.danger }]}>− {ev.negativeDrivers.join("\n− ")}</Text> : null}
-                {ev.missingFields.length ? <Text style={s.missing}>Faltan datos: {ev.missingFields.join(", ")}</Text> : null}
-              </Card>
-            ) : null}
-
-            <Card title="Cliente">
-              <Row label="Cédula" value={data.customer.identityNumber} />
-              <Row label="Teléfono" value={data.customer.phone} />
-              <Row label="Dirección" value={data.customer.address} />
-              <Row label="Trabajo" value={data.customer.employer} />
-              <Row label="Dirección del trabajo" value={data.customer.workAddress} />
-              <Row label="Ingreso mensual" value={data.customer.monthlyIncome !== null ? money(data.customer.monthlyIncome) : null} />
-              {data.customer.reference ? <Row label="Referencia" value={[data.customer.reference.relationship, data.customer.reference.name, data.customer.reference.phone].filter(Boolean).join(" · ")} /> : null}
-            </Card>
-
-            <Card title="Equipo">
-              <Row label="Equipo" value={[data.device.brand, data.device.model].filter(Boolean).join(" ")} strong />
-              <Row label="Condición" value={data.device.condition} />
-              <Row label="IMEI" value={data.device.imei} />
-              <Row label="Serie" value={data.device.serialNumber} />
-            </Card>
-
-            <Card title="Documentos">
-              {data.documents.length === 0 ? <Text style={s.noDocs}>Esta solicitud no tiene documentos subidos.</Text> : (
-                <View style={s.docGrid}>
-                  {data.documents.map((doc) => {
+          <Panel>
+            <SectionTitle>Documentos del cliente</SectionTitle>
+            <Text style={[s.small, { marginTop: 8 }]}>{data.documentConsentAt ? `Consentimiento del cliente registrado el ${dayOf(data.documentConsentAt)}.` : "Aún no hay consentimiento registrado para esta solicitud."}</Text>
+            {documentTypes.map(([type, label], index) => {
+              const rows = data.documents.filter((doc) => doc.type === type);
+              return (
+                <View key={type} style={[{ paddingVertical: 14 }, index > 0 && s.divider]}>
+                  <Text style={s.strong}>{label}</Text>
+                  {rows.length ? <View style={s.docGrid}>{rows.map((doc) => {
                     const isImage = doc.contentType?.startsWith("image/");
                     return (
-                      <View key={doc.id} style={s.docItem}>
-                        {isImage ? (
-                          <Pressable onPress={() => setPreview({ docId: doc.id, label: doc.label })} accessibilityLabel={`Ver ${doc.label}`}>
-                            <Image source={documentImageSource(data.id, doc.id)} style={s.thumb} resizeMode="cover" />
-                          </Pressable>
-                        ) : (
-                          <View style={[s.thumb, s.pdfThumb]}><Text style={s.pdfText}>PDF</Text></View>
-                        )}
-                        <Text style={s.docLabel} numberOfLines={2}>{doc.label}</Text>
-                        {!isImage ? <Text style={s.docHint}>Ábrelo desde la web</Text> : null}
+                      <View key={doc.id} style={{ width: 112 }}>
+                        <Pressable accessibilityRole="button" accessibilityLabel={isImage ? `Ver ${doc.label}` : `Abrir ${doc.label} en la web`} onPress={() => isImage ? setPreview({ docId: doc.id, label: doc.label }) : openWeb(`/solicitudes/${data.id}`)}>
+                          {isImage ? <Image source={documentImageSource(data.id, doc.id)} style={s.thumb} resizeMode="cover" /> : <View style={[s.thumb, s.pdf]}><Text style={{ fontWeight: "700", color: c.muted }}>PDF</Text><Text style={s.tiny}>Abrir en la web</Text></View>}
+                        </Pressable>
+                        <Text style={[s.tiny, { marginTop: 6 }]}>Subido el {dayOf(doc.createdAt)}</Text>
                       </View>
                     );
-                  })}
+                  })}</View> : <Text style={[s.small, { marginTop: 4 }]}>Sin archivo.</Text>}
                 </View>
-              )}
-            </Card>
+              );
+            })}
+          </Panel>
 
-            <Card title="Historial">
-              <Row label="Vendedor" value={data.sellerName} />
-              {data.events.map((event) => <Row key={event.id} label={dateTime(event.createdAt)} value={`${eventLabels[event.type] ?? event.type}${event.notes ? `\n${event.notes}` : ""}`} />)}
-            </Card>
-          </ScrollView>
-
-          {data.canReview ? (
-            <View style={s.actions}>
-              <View style={{ flex: 1 }}><Button label="Rechazar" kind="danger" onPress={() => setDecision("rejected")} /></View>
-              <View style={{ flex: 1.4 }}><Button label="Aprobar" kind="positive" disabled={Boolean(data.webOnlyReason)} onPress={() => setDecision("approved")} /></View>
-            </View>
+          {data.income ? (
+            <Panel>
+              <SectionTitle>Fuente de ingresos</SectionTitle>
+              <Text style={[s.fieldText, { marginTop: 8 }]}>{data.income.label}</Text>
+              {data.income.documents.map((doc) => <View key={doc.label} style={{ marginTop: 12 }}><Line label={doc.label} value={doc.state} /></View>)}
+            </Panel>
           ) : null}
-          {data.canReview ? <Pressable onPress={() => setDecision("documents_requested")} style={s.docsLink}><Text style={{ color: colors.accent, fontWeight: "700" }}>Pedir documentos</Text></Pressable> : null}
-        </>
+
+          <EvaluationPanel data={data} />
+          <SchedulePanel rows={f.schedule} caption={`Condiciones guardadas · ${f.termMonths ?? "—"} meses · ${f.frequency === "fortnightly" ? "Quincenal" : "Mensual"}`} />
+
+          <Panel>
+            <View style={{ marginBottom: 16 }}><SectionTitle icon={FileClock}>Historial de evaluación</SectionTitle></View>
+            {data.events.length ? data.events.map((event, index) => {
+              const tone = event.toStatus === "rejected" ? c.danger : event.toStatus === "approved" ? c.positive : c.accent;
+              const last = index === data.events.length - 1;
+              return (
+                <View key={event.id} style={s.event}>
+                  <View style={s.track}><View style={[s.dot, { borderColor: tone }]} />{!last ? <View style={s.rail} /> : null}</View>
+                  <View style={{ flex: 1, paddingBottom: last ? 0 : 22 }}>
+                    <Text style={s.strong}>{eventLabels[event.type] ?? "Actualización de solicitud"}</Text>
+                    <Text style={s.small}>{dateTime(event.createdAt)}</Text>
+                    {event.fromStatus ? <Text style={[s.tiny, { marginTop: 4 }]}>{statusLabels[event.fromStatus] ?? event.fromStatus} → {statusLabels[event.toStatus ?? ""] ?? event.toStatus}</Text> : null}
+                    {event.notes ? <Text style={[s.fieldText, { marginTop: 4 }]}>{event.notes}</Text> : null}
+                  </View>
+                </View>
+              );
+            }) : <Text style={s.small}>Sin movimientos registrados.</Text>}
+          </Panel>
+
+          <QuotePanel data={data} />
+
+          {data.reviewNotes ? <Panel><Text style={s.strong}>Nota de revisión</Text><Text style={[s.fieldText, { marginTop: 8 }]}>{data.reviewNotes}</Text>{data.additionalCharge ? <Text style={[s.tiny, { marginTop: 8 }]}>Cargo adicional aprobado: {data.additionalCharge}</Text> : null}</Panel> : null}
+          {data.canReview ? (
+            <Panel>
+              <SectionTitle icon={ClipboardCheck}>Decisión de evaluación</SectionTitle>
+              <Text style={[s.small, { marginTop: 8, marginBottom: 14 }]}>La puntuación automática es una recomendación interna. La decisión final corresponde al personal autorizado y debe quedar justificada.</Text>
+              <Button kind="secondary" label="Solicitar documentación" onPress={() => setDecision("documents_requested")} />
+            </Panel>
+          ) : null}
+          {data.status === "approved" ? (
+            <Panel style={data.loan?.status === "active" ? { backgroundColor: c.positiveSoft, borderColor: c.positiveLine } : undefined}>
+              <Text style={[s.strong, data.loan?.status === "active" && { color: c.positive }]}>{data.loan?.status === "active" ? "Préstamo activo" : "Formalización y activación"}</Text>
+              <Text style={[s.small, { marginTop: 8 }, data.loan?.status === "active" && { color: c.positive }]}>{data.loan?.status === "active" ? `Inicial registrado · Entrega ${data.loan.deliveredAt ? dateOnly(data.loan.deliveredAt) : "—"}` : data.loan && data.loan.status !== "approved" ? "Este financiamiento ya no está pendiente de entrega." : "El préstamo aprobado requiere pago del inicial, contrato firmado y entrega antes de aceptar cobros."}</Text>
+              {data.loan?.status === "approved" ? <View style={{ marginTop: 14 }}><Button iconRight={ArrowUpRight} label="Preparar entrega en la web" onPress={() => openWeb(`/solicitudes/${data.id}/entrega`)} /></View> : null}
+            </Panel>
+          ) : null}
+        </> : null}
+      </ScrollView>
+
+      {data?.canReview ? (
+        <View style={[s.actions, { paddingBottom: embedded ? 96 + insets.bottom : 12 + insets.bottom }]}>
+          <View style={{ flex: 1 }}><Button label="Rechazar" kind="danger" onPress={() => setDecision("rejected")} /></View>
+          <View style={{ flex: 1.4 }}><Button label="Aprobar" kind="positive" disabled={Boolean(data.webOnlyReason)} onPress={() => setDecision("approved")} /></View>
+        </View>
       ) : null}
       {preview && data ? (
-        <Modal transparent animationType="fade" onRequestClose={() => setPreview(null)}>
+        <Modal transparent animationType="fade" onRequestClose={() => setPreview(null)} statusBarTranslucent navigationBarTranslucent>
           <Pressable style={s.viewer} onPress={() => setPreview(null)}>
             <Text style={s.viewerTitle}>{preview.label}</Text>
-            <Image source={documentImageSource(data.id, preview.docId)} style={s.viewerImage} resizeMode="contain" />
+            <Image source={documentImageSource(data.id, preview.docId)} style={{ width: "100%", height: "78%" }} resizeMode="contain" />
             <Text style={s.viewerClose}>Toca para cerrar</Text>
           </Pressable>
         </Modal>
       ) : null}
-      {decision && data ? <DecisionSheet id={id} decision={decision} needsCharge={data.needsChargeReview} onCancel={() => setDecision(null)} onDone={onDone} /> : null}
+      {decision && data ? <DecisionSheet id={id} decision={decision} adjustment={data.needsChargeReview ? f?.proposedAdjustment ?? null : null} onCancel={() => setDecision(null)} onDone={onDone} /> : null}
     </View>
   );
 }
 
-function DecisionSheet({ id, decision, needsCharge, onCancel, onDone }: { id: string; decision: Decision; needsCharge: boolean; onCancel: () => void; onDone: (message: string) => void }) {
+function EvaluationPanel({ data }: { data: ApplicationDetail }) {
+  const s = useStyles();
+  const { c } = useTheme();
+  const ev = data.evaluation;
+  if (!ev) return null;
+  const alerts = ev.comparison?.requiresManualReview ? ev.comparison.alerts : null;
+  const metric = (label: string, value: string, foot: string, accent?: boolean): ReactNode => (
+    <View style={s.metric}><Text style={s.metricLabel}>{label}</Text><Text style={[s.metricValue, accent && { color: c.accent }]}>{value}</Text><Text style={s.tiny}>{foot}</Text></View>
+  );
+  return (
+    <Panel>
+      <SectionTitle icon={ShieldCheck}>Evaluación crediticia interna y capacidad</SectionTitle>
+      <View style={{ gap: 12, marginVertical: 16 }}>
+        {metric("Score interno", ev.totalScore !== null ? `${ev.totalScore}/100` : "Sin calificar", ev.riskLabel)}
+        {metric("Capacidad mensual", money(ev.monthlyPaymentCapacity), `Cuota equiv. sol.: ${money(ev.comparison?.monthlyEquivalentInstallment)}`)}
+        {metric("Precio máx. sugerido", money(ev.recommendedMaxSalePrice), `Solicitado: ${money(data.financing.salePrice)}`, true)}
+        {metric("Impacto en capacidad", `${ev.comparison?.capacityUtilizationPercent ?? 0}%`, `Mora activa: ${data.overdueInstallments} cuotas`)}
+      </View>
+      {alerts ? (
+        <View style={[s.callout, { backgroundColor: c.warningSoft, borderColor: c.warningLine }]}>
+          <View style={s.calloutTop}><AlertTriangle size={14} color={c.warning} /><Text style={[s.calloutText, { fontWeight: "700", color: c.warning }]}>Alerta de capacidad / riesgo — Requiere revisión manual justificada</Text></View>
+          {alerts.map((alert) => <Text key={alert} style={[s.calloutText, { flex: 0, color: c.warning }]}>• {alert}</Text>)}
+        </View>
+      ) : (
+        <View style={[s.callout, s.calloutTop, { backgroundColor: c.positiveSoft, borderColor: c.positiveLine }]}><CheckCircle2 size={15} color={c.positive} /><Text style={[s.calloutText, { color: c.positive }]}>El precio del equipo ({money(data.financing.salePrice)}) y la cuota solicitada se encuentran dentro del límite orientativo del cliente.</Text></View>
+      )}
+      {ev.positiveDrivers.length ? <Text style={[s.drivers, { color: c.positive }]}>+ {ev.positiveDrivers.join("\n+ ")}</Text> : null}
+      {ev.negativeDrivers.length ? <Text style={[s.drivers, { color: c.danger }]}>− {ev.negativeDrivers.join("\n− ")}</Text> : null}
+      {ev.missingFields.length ? <Text style={[s.drivers, { color: c.warning }]}>Faltan datos: {ev.missingFields.join(", ")}</Text> : null}
+    </Panel>
+  );
+}
+
+function SchedulePanel({ rows, caption }: { rows: ScheduleRow[]; caption: string }) {
+  const s = useStyles();
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <Panel>
+      <SectionTitle>Cronograma de cuotas</SectionTitle>
+      <Text style={[s.tiny, { marginTop: 4, marginBottom: 8 }]}>{caption}</Text>
+      {rows.map((row, index) => (
+        <View key={row.sequence} style={[{ paddingVertical: 14 }, index > 0 && s.divider]}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open === row.sequence }} onPress={() => setOpen(open === row.sequence ? null : row.sequence)} style={s.quota}>
+            <View><Text style={[s.strong, { fontWeight: "700" }]}>Cuota {row.sequence}</Text><Text style={[s.small, { marginTop: 4 }]}>{dateOnly(row.dueDate)}</Text></View>
+            <View style={{ alignItems: "flex-end" }}><Text style={s.quotaAmount}>{money(row.amount)}</Text><Text style={[s.tiny, s.quotaLink]}>{open === row.sequence ? "Ocultar detalle" : "Ver detalle"}</Text></View>
+          </Pressable>
+          {open === row.sequence ? <View style={s.quotaDetail}><Line label="Capital" value={money(row.principal)} /><Line label="Interés" value={money(row.interest)} /><Line label="Gastos" value={money(row.legalExpenses)} /><Line label="Ajuste" value={money(row.proposedAdjustment)} /></View> : null}
+        </View>
+      ))}
+    </Panel>
+  );
+}
+
+/** Tarjeta de la cuota (recuadro azul oscuro) con el desglose y la recuperación. */
+function QuotePanel({ data }: { data: ApplicationDetail }) {
+  const s = useStyles();
+  const { c } = useTheme();
+  const f = data.financing;
+  const groups: { first: number; last: number; amount: string }[] = [];
+  for (const row of f.schedule) {
+    const previous = groups[groups.length - 1];
+    if (previous?.amount === row.amount) previous.last = row.sequence;
+    else groups.push({ first: row.sequence, last: row.sequence, amount: row.amount });
+  }
+  const variable = groups.length > 1;
+  const r = f.recovery;
+  return (
+    <Panel flush>
+      <View style={s.quoteTop}>
+        <Text style={s.quoteLabel}>{variable ? "Cuota inicial por tramos" : f.adjustmentRequired ? "Cuota fija propuesta" : "Cuota fija"}</Text>
+        <Text style={s.quoteValue}>{money(f.installment)}</Text>
+        <Text style={s.quoteText}>{f.installmentCount ?? "—"} cuotas · {f.frequency === "fortnightly" ? "Quincenal" : "Mensual"}</Text>
+      </View>
+      <View style={{ padding: 20, gap: 12 }}>
+        {variable ? (
+          <View style={[s.callout, { backgroundColor: c.accentSoft, borderColor: c.accentLine }]}>
+            <Text style={[s.calloutText, { flex: 0, fontWeight: "600", color: c.accent }]}>Cuotas {frequencyLabel(f.frequency)}es</Text>
+            {groups.map((group) => <View key={group.first} style={s.quota}><Text style={[s.calloutText, { color: c.accent }]}>{group.first === group.last ? `Cuota ${group.first}` : `Cuotas ${group.first}–${group.last}`}</Text><Text style={{ fontSize: 13, fontWeight: "700", color: c.accent }}>{money(group.amount)}</Text></View>)}
+          </View>
+        ) : null}
+        <Line label={`Inicial (${f.downPaymentPercent ?? "—"}%)`} value={money(f.downPayment)} />
+        <Line label="Capital financiado" value={money(f.principal)} />
+        <Line label={`Interés simple (${f.annualRatePercent ?? "—"}%)`} value={money(f.baseInterest)} />
+        <Line label="Gastos legales" value={money(f.legalExpenses)} />
+        {f.roundedUp ? <Line label="Ajuste por redondeo de cuotas" value={money(f.proposedAdjustment)} /> : null}
+        <View style={[s.divider, { paddingTop: 12 }]}><Line strong label="Total estimado al cliente" value={money(f.totalCustomerPays)} /></View>
+        <View style={s.recovery}>
+          <Line strong label={r.level ? "Recuperación · primeros 6 meses" : "Recuperación histórica · mitad del plazo"} value={r.level ? "Orientativa" : r.enabled ? r.met ? "Cumple" : "Revisar" : "Referencia"} />
+          <Line label="Inicial y cuotas previstas" value={money(r.amount)} />
+          {r.enabled ? <Text style={s.tiny}>Referencia del equipo: {money(r.target)}</Text> : null}
+        </View>
+        {f.adjustmentRequired ? <Notice text={`Ajuste propuesto ${money(f.proposedAdjustment)}: separado de interés y gastos; requiere categoría comercial, soporte contractual y aprobación expresa.`} /> : null}
+        <Text style={s.tiny}>{f.isPreview ? "Estimación si se aprueba hoy. Fechas definitivas al aprobar. " : ""}{f.contractMissing ? "No se pudo cargar el contrato; se muestra la cotización original. " : ""}Primera cuota: {dateOnly(f.firstInstallmentDate)} · Vencimiento final: {dateOnly(f.finalDueDate)}</Text>
+      </View>
+    </Panel>
+  );
+}
+
+function DecisionSheet({ id, decision, adjustment, onCancel, onDone }: { id: string; decision: Decision; adjustment: string | null; onCancel: () => void; onDone: (message: string) => void }) {
+  const s = useStyles();
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
   const text = decisionText[decision];
-  const askCharge = decision === "approved" && needsCharge;
+  const askCharge = decision === "approved" && adjustment !== null;
   const [notes, setNotes] = useState("");
   const [category, setCategory] = useState("");
   const [basis, setBasis] = useState("");
@@ -156,65 +283,78 @@ function DecisionSheet({ id, decision, needsCharge, onCancel, onDone }: { id: st
   const [error, setError] = useState<string | null>(null);
 
   async function confirm() {
-    if (text.noteRequired && !notes.trim()) { setError("Escribe una nota."); return; }
-    if (askCharge && (!category.trim() || !basis.trim() || !attested)) { setError("El ajuste propuesto necesita categoría, soporte y tu confirmación."); return; }
+    if (text.noteRequired && !notes.trim()) { setError("Escribe un motivo para rechazar o solicitar documentos."); return; }
+    if (askCharge && (!category.trim() || !basis.trim() || !attested)) { setError("Completa la aprobación y soporte del cargo adicional."); return; }
     setBusy(true); setError(null);
     try {
       await reviewApplication(id, { decision, notes: notes.trim(), ...(askCharge ? { additionalChargeCategory: category.trim(), additionalChargeBasis: basis.trim(), additionalChargeAttested: attested } : {}) });
-      onDone(decision === "approved" ? "Solicitud aprobada." : decision === "rejected" ? "Solicitud rechazada." : "Documentación solicitada.");
+      onDone(decision === "approved" ? "La solicitud se aprobó y el cronograma contractual quedó generado." : decision === "rejected" ? "La solicitud fue rechazada y la decisión quedó registrada." : "La documentación quedó solicitada y se registró en el historial.");
     } catch (e) { setError(e instanceof ApiError ? e.message : "No se pudo registrar la decisión."); setBusy(false); }
   }
 
   return (
-    <Modal transparent animationType="slide" onRequestClose={onCancel}>
-      <KeyboardAvoidingView style={s.backdrop} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <Pressable style={{ flex: 1 }} onPress={busy ? undefined : onCancel} />
-        <ScrollView style={s.sheet} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20 }}>
+    <Modal transparent animationType="slide" onRequestClose={busy ? () => undefined : onCancel} statusBarTranslucent navigationBarTranslucent>
+      <KeyboardAvoidingView style={s.backdrop} behavior="padding">
+        <Pressable accessibilityLabel="Cerrar" style={{ flex: 1 }} onPress={busy ? undefined : onCancel} />
+        <ScrollView style={s.sheet} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, paddingBottom: 24 + insets.bottom, gap: 14 }}>
           <Text style={s.sheetTitle}>{text.title}</Text>
-          {error ? <Notice tone="bad" text={error} /> : null}
-          <TextInput style={[s.input, { minHeight: 90, textAlignVertical: "top" }]} multiline value={notes} onChangeText={setNotes} placeholder={text.hint} maxLength={2000} />
-          {askCharge ? (
-            <>
-              <TextInput style={s.input} value={category} onChangeText={setCategory} placeholder="Categoría del ajuste" maxLength={100} />
-              <TextInput style={[s.input, { minHeight: 70, textAlignVertical: "top" }]} multiline value={basis} onChangeText={setBasis} placeholder="Soporte contractual del ajuste" maxLength={1000} />
-              <View style={s.attest}><Switch value={attested} onValueChange={setAttested} /><Text style={{ flex: 1, color: colors.secondary, fontSize: 14 }}>Confirmo expresamente el ajuste adicional.</Text></View>
-            </>
-          ) : null}
-          <View style={{ height: 8 }} />
+          {error ? <Notice text={error} /> : null}
+          <Input label="Nota / justificación de la decisión" multiline value={notes} onChangeText={setNotes} placeholder={text.hint} maxLength={2000} style={{ minHeight: 96, textAlignVertical: "top" }} />
+          {askCharge ? <>
+            <Notice text={`Ajuste propuesto: ${money(adjustment)}. Para aprobarlo, confirma una categoría comercial y su soporte contractual.`} />
+            <Input label="Categoría comercial *" value={category} onChangeText={setCategory} maxLength={100} />
+            <Input label="Soporte contractual *" multiline value={basis} onChangeText={setBasis} maxLength={1000} style={{ minHeight: 76, textAlignVertical: "top" }} />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Switch value={attested} onValueChange={setAttested} trackColor={{ true: c.action, false: c.field }} /><Text style={[s.fieldText, { flex: 1 }]}>Confirmo expresamente el ajuste adicional.</Text></View>
+          </> : null}
           <Button label={text.confirm} kind={text.kind} onPress={confirm} busy={busy} />
-          <Button label="Cancelar" kind="ghost" onPress={onCancel} disabled={busy} />
+          <Button label="Cancelar" kind="secondary" onPress={onCancel} disabled={busy} />
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
-const s = StyleSheet.create({
-  header: { backgroundColor: colors.navy, paddingTop: 52, paddingBottom: 14, paddingHorizontal: 16 },
-  back: { color: "#BFD3F2", fontSize: 16, fontWeight: "700", marginBottom: 4 },
-  title: { color: "#fff", fontSize: 22, fontWeight: "800" },
-  scoreRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
-  score: { fontSize: 26, fontWeight: "800", color: colors.ink },
-  recommendation: { color: colors.secondary, fontSize: 13, lineHeight: 19, marginTop: 4 },
-  drivers: { fontSize: 13, lineHeight: 19, marginTop: 8 },
-  missing: { fontSize: 13, color: colors.warning, marginTop: 8 },
-  actions: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingTop: 12, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line },
-  noDocs: { color: colors.muted, fontSize: 14 },
-  docGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  docItem: { width: 104 },
-  thumb: { width: 104, height: 104, borderRadius: 12, backgroundColor: colors.canvas, borderWidth: 1, borderColor: colors.line },
-  pdfThumb: { alignItems: "center", justifyContent: "center" },
-  pdfText: { fontSize: 18, fontWeight: "800", color: colors.muted },
-  docLabel: { fontSize: 12, fontWeight: "700", color: colors.ink, marginTop: 6 },
-  docHint: { fontSize: 11, color: colors.muted },
-  viewer: { flex: 1, backgroundColor: "rgba(0,0,0,0.92)", alignItems: "center", justifyContent: "center", padding: 12 },
-  viewerTitle: { color: "#fff", fontSize: 16, fontWeight: "800", marginBottom: 12 },
-  viewerImage: { width: "100%", height: "78%" },
-  viewerClose: { color: "#BFD3F2", fontSize: 13, marginTop: 12 },
-  docsLink: { alignItems: "center", paddingVertical: 12, backgroundColor: colors.surface },
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)" },
-  sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "85%", flexGrow: 0 },
-  sheetTitle: { fontSize: 20, fontWeight: "800", color: colors.ink, marginBottom: 12 },
-  input: { borderWidth: 1, borderColor: "#C7C7CC", borderRadius: 12, padding: 12, fontSize: 16, color: colors.ink, marginBottom: 10 },
-  attest: { flexDirection: "row", alignItems: "center", gap: 10 },
-});
+const useStyles = themed((c) => ({
+  content: { padding: 16, paddingTop: 20, gap: 20 },
+  back: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" },
+  link: { fontSize: 13, fontWeight: "600", color: c.accent },
+  small: { fontSize: 13, lineHeight: 20, color: c.muted },
+  tiny: { fontSize: 11, lineHeight: 17, color: c.muted },
+  strong: { fontSize: 14, lineHeight: 20, fontWeight: "600", color: c.ink },
+  fieldText: { fontSize: 14, lineHeight: 21, color: c.secondary },
+  section: { padding: 20, gap: 18 },
+  divider: { borderTopWidth: 1, borderTopColor: c.line },
+  model: { marginTop: 4, fontSize: 18, lineHeight: 26, fontWeight: "600", color: c.ink },
+  condition: { alignSelf: "flex-start", marginTop: 8, borderRadius: 6, backgroundColor: c.soft, paddingHorizontal: 10, paddingVertical: 4 },
+  price: { marginTop: 4, fontSize: 20, lineHeight: 28, fontWeight: "700", letterSpacing: -0.6, color: c.ink },
+  docGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 10 },
+  thumb: { width: 112, height: 112, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.subtle },
+  pdf: { alignItems: "center", justifyContent: "center", gap: 4 },
+  metric: { borderWidth: 1, borderColor: c.line, borderRadius: 8, backgroundColor: c.subtle, padding: 12 },
+  metricLabel: { fontSize: 11, fontWeight: "600", letterSpacing: 0.9, textTransform: "uppercase", color: c.muted },
+  metricValue: { marginTop: 4, fontSize: 18, lineHeight: 26, fontWeight: "800", letterSpacing: -0.5, color: c.ink },
+  callout: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 6 },
+  calloutTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  calloutText: { flex: 1, fontSize: 13, lineHeight: 20 },
+  drivers: { marginTop: 12, fontSize: 13, lineHeight: 20 },
+  quota: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  quotaAmount: { fontSize: 14, fontWeight: "700", letterSpacing: -0.4, color: c.accent },
+  quotaLink: { marginTop: 4, color: c.accent },
+  quotaDetail: { marginTop: 14, borderRadius: 12, backgroundColor: c.subtle, padding: 12, gap: 8 },
+  event: { flexDirection: "row", gap: 14 },
+  track: { width: 14, alignItems: "center" },
+  dot: { width: 14, height: 14, marginTop: 3, borderRadius: 7, borderWidth: 3, backgroundColor: c.surface },
+  rail: { flex: 1, width: 1, backgroundColor: c.line },
+  quoteTop: { backgroundColor: "#09203D", padding: 20 },
+  quoteLabel: { fontSize: 11, fontWeight: "600", letterSpacing: 1.5, textTransform: "uppercase", color: "#BEDBFF" },
+  quoteValue: { marginTop: 8, fontSize: 24, lineHeight: 32, fontWeight: "700", color: "#FFFFFF" },
+  quoteText: { marginTop: 4, fontSize: 13, color: "#DBEAFE" },
+  recovery: { borderWidth: 1, borderColor: c.line, borderRadius: 8, backgroundColor: c.subtle, padding: 12, gap: 6 },
+  actions: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line },
+  viewer: { flex: 1, alignItems: "center", justifyContent: "center", padding: 12, backgroundColor: "rgba(0,0,0,0.92)" },
+  viewerTitle: { marginBottom: 12, fontSize: 16, fontWeight: "700", color: "#FFFFFF" },
+  viewerClose: { marginTop: 12, fontSize: 13, color: "#DBEAFE" },
+  backdrop: { flex: 1, backgroundColor: "rgba(5,15,32,0.42)" },
+  sheet: { flexGrow: 0, maxHeight: "85%", borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: c.surface },
+  sheetTitle: { fontSize: 20, lineHeight: 28, fontWeight: "700", letterSpacing: -0.4, color: c.ink },
+}));

@@ -1,5 +1,6 @@
 import { getMobileAccess, mobileAccessError, mobileJson } from "@/lib/mobile/access.server";
 import { isoDateInTimeZone } from "@/lib/business-date";
+import type { LevelStats } from "@/modules/levels/data.server";
 
 export const runtime = "nodejs";
 
@@ -8,7 +9,7 @@ type Summary = Record<string, unknown> & {
   recent?: { title: string; detail: string; date: string; amount: string | number | null }[];
 };
 type Extras = {
-  invested?: string;
+  invested?: string; downPayments?: string; installmentPayments?: string;
   earnings?: { d: string; profit: string }[];
   hours?: { h: number; profit: string }[];
   overdueCustomers?: number; overdueOne?: number; overdueTwo?: number; overdueThreePlus?: number;
@@ -27,9 +28,14 @@ export async function GET(request: Request) {
   if (!access.ok) return mobileAccessError(access.reason);
   const tenantId = access.membership.tenant_id;
   const today = isoDateInTimeZone(new Date());
-  const [summaryResult, extrasResult] = await Promise.all([
+  const [summaryResult, extrasResult, tenantResult, branchResult, levelResult] = await Promise.all([
     access.supabase.rpc("tenant_dashboard_summary", { p_tenant_id: tenantId, p_from_date: addDays(today, -30), p_to_date: today }),
     access.supabase.rpc("tenant_dashboard_extras", { p_tenant_id: tenantId }),
+    access.supabase.from("tenants").select("name").eq("id", tenantId).maybeSingle(),
+    access.membership.role !== "tenant_admin" && access.membership.branch_id
+      ? access.supabase.from("branches").select("name").eq("id", access.membership.branch_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    access.supabase.rpc("tenant_level_stats", { p_tenant_id: tenantId }),
   ]);
   if (summaryResult.error || !summaryResult.data || typeof summaryResult.data !== "object" || extrasResult.error || !extrasResult.data || typeof extrasResult.data !== "object") {
     return mobileJson({ error: "No se pudo cargar el resumen." }, 503);
@@ -51,8 +57,14 @@ export async function GET(request: Request) {
     days: (extras.earnings ?? []).filter((row) => row && typeof row.d === "string").map((row) => ({ d: row.d, profit: num(row.profit) })),
   };
   return mobileJson({
+    company: tenantResult.data?.name ?? "Empresa",
+    branch: branchResult.data?.name ?? "Todas las sucursales",
     earnings,
     invested: num(extras.invested),
+    downPayments: num(extras.downPayments),
+    installmentPayments: num(extras.installmentPayments),
+    applications: num(summary.applications),
+    levelStats: !levelResult.error && levelResult.data && typeof levelResult.data === "object" ? (levelResult.data as LevelStats) : null,
     todayProfit: days[days.length - 1].profit,
     periodProfit: Math.round(days.reduce((sum, day) => sum + day.profit, 0) * 100) / 100,
     days,

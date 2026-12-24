@@ -5,11 +5,12 @@ const hasGoogleServices = fs.existsSync(`${__dirname}/google-services.json`);
 
 module.exports = {
   expo: {
-    name: "Kredimax",
+    name: "KrediMax",
     slug: "kredimax-solicitudes",
     version: "1.0.0",
     orientation: "default",
     icon: "./assets/icon.png",
+    userInterfaceStyle: "automatic",
     android: {
       package: "com.kredimax.solicitudes",
       versionCode: Number(process.env.APP_BUILD) || 1,
