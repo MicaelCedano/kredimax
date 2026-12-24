@@ -1,7 +1,11 @@
-# Kredimax Solicitudes (app Android)
+# KrediMax administración (app Android)
+
+El aspecto y los textos son los mismos de la web en el teléfono: colores y modo oscuro en `src/theme.tsx`
+(copiados de `src/app/globals.css`), piezas en `src/ui.tsx`, barra y menú en `src/Shell.tsx`. Si cambia el diseño de la web, se cambia aquí también.
+Las secciones que la app no tiene (Clientes, Cobros, etc.) se abren en el navegador desde «Más».
 
 App pequeña para el administrador: recibe un aviso cuando llega una solicitud de financiamiento nueva,
-muestra la lista de pendientes con su evaluación y permite **aprobar, rechazar o pedir documentos**.
+muestra las solicitudes pendientes y evaluadas y permite **aprobar, rechazar o pedir documentos**.
 
 - Las pantallas van dentro del APK; solo viajan los datos (por eso responde rápido).
 - Habla únicamente con el servidor Kredimax (`/api/movil/*`), con el mismo usuario, permisos

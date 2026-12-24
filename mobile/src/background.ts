@@ -40,7 +40,7 @@ TaskManager.defineTask(CHECK_TASK, async () => {
       await Notifications.scheduleNotificationAsync({
         content: fresh.length === 1
           ? { title: "Nueva solicitud de financiamiento", body: [first.customerName, first.device, money(first.salePrice)].join(" · "), data: { applicationId: first.id } }
-          : { title: `${fresh.length} solicitudes nuevas`, body: "Abre Kredimax para revisarlas." },
+          : { title: `${fresh.length} solicitudes nuevas`, body: "Abre KrediMax para revisarlas." },
         trigger: { channelId: CHANNEL_ID },
       });
       await markSeen(fresh);

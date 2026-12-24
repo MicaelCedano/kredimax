@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, BackHandler, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, BackHandler, Text, View, useWindowDimensions } from "react-native";
 import * as Notifications from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { bootstrap, configureApi, logout } from "./src/api";
 import { resetSeen, stopBackgroundChecks } from "./src/background";
 import { applicationIdFrom, enablePush } from "./src/push";
@@ -12,14 +13,22 @@ import { DetailScreen } from "./src/screens/DetailScreen";
 import { clearListCache, ListScreen } from "./src/screens/ListScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import type { Session } from "./src/storage";
-import { colors } from "./src/theme";
+import { BottomNav, MoreMenu, Topbar, type Tab } from "./src/Shell";
+import { ThemeProvider, useTheme } from "./src/theme";
 
 export default function App() {
+  return <SafeAreaProvider><ThemeProvider><Main /></ThemeProvider></SafeAreaProvider>;
+}
+
+function Main() {
+  const { c, dark } = useTheme();
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [serverUrl, setServerUrlState] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"home" | "requests">("home");
+  const [tab, setTab] = useState<Tab>("home");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [company, setCompany] = useState("KrediMax");
   const [pushState, setPushState] = useState("unavailable");
   const pushToken = useRef<string | null>(null);
   const { width } = useWindowDimensions();
@@ -42,54 +51,46 @@ export default function App() {
   useEffect(() => {
     if (!lastResponse || !session) return;
     // Aviso de una sola solicitud: abre esa solicitud. Aviso agrupado (varias nuevas): abre la lista.
-    setTab("requests"); setOpenId(applicationIdFrom(lastResponse));
+    setMenuOpen(false); setTab("requests"); setOpenId(applicationIdFrom(lastResponse));
   }, [lastResponse, session]);
 
+  // Atrás: de la ficha a la lista, y de Solicitudes a Inicio, antes de salir de la app.
   useEffect(() => {
-    if (!openId || wide) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => { setOpenId(null); return true; });
+    if (!session || (tab === "home" && !openId)) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { if (openId) setOpenId(null); else setTab("home"); return true; });
     return () => sub.remove();
-  }, [openId, wide]);
+  }, [session, openId, tab]);
 
   const signOut = useCallback(() => {
-    Alert.alert("Cerrar sesión", "¿Quieres salir de Kredimax en este teléfono?", [
+    Alert.alert("Cerrar sesión", "¿Quieres salir de KrediMax en este teléfono?", [
       { text: "Cancelar", style: "cancel" },
       { text: "Salir", style: "destructive", onPress: async () => { await logout(pushToken.current); await stopBackgroundChecks(); await resetSeen(); clearListCache(); clearHomeCache(); setSession(null); refreshEarningsWidget(); setOpenId(null); } },
     ]);
   }, []);
 
-  if (!ready) return <View style={{ flex: 1, justifyContent: "center", backgroundColor: colors.navy }}><ActivityIndicator color="#fff" size="large" /></View>;
+  const selectTab = useCallback((next: Tab) => { setOpenId(null); setTab(next); }, []);
+  const done = (message: string) => { setOpenId(null); Alert.alert("Listo", message); };
+
+  if (!ready) return <View style={{ flex: 1, justifyContent: "center", backgroundColor: c.canvas }}><ActivityIndicator color={c.accent} size="large" /></View>;
+  if (!session) return <><StatusBar style={dark ? "light" : "dark"} /><LoginScreen initialServer={serverUrl} onLoggedIn={(next) => { setTab("home"); setSession(next); }} /></>;
+  const openMenu = () => setMenuOpen(true);
+  const list = <ListScreen pushState={pushState} onOpen={setOpenId} selectedId={wide ? openId : null} />;
+  const detail = openId ? <DetailScreen key={openId} id={openId} embedded={wide} onBack={() => setOpenId(null)} onDone={done} /> : null;
   return (
-    <>
-      <StatusBar style="light" />
-      {!session ? <LoginScreen initialServer={serverUrl} onLoggedIn={setSession} />
-        : openId && !wide ? <DetailScreen key={openId} id={openId} onBack={() => setOpenId(null)} onDone={(message) => { setOpenId(null); Alert.alert("Listo", message); }} />
-        : (
-          <View style={{ flex: 1 }}>
-            <UpdateBanner />
-            <View style={{ flex: 1 }}>
-              {tab === "home" ? <HomeScreen name={session.name} onLogout={signOut} wide={wide} /> : wide ? (
-                <View style={{ flex: 1, flexDirection: "row" }}>
-                  <View style={{ flex: 2, borderRightWidth: 1, borderRightColor: colors.line }}>
-                    <ListScreen name={session.name} pushState={pushState} onOpen={setOpenId} onLogout={signOut} selectedId={openId} />
-                  </View>
-                  <View style={{ flex: 3 }}>
-                    {openId
-                      ? <DetailScreen key={openId} id={openId} onBack={() => setOpenId(null)} onDone={(message) => { setOpenId(null); Alert.alert("Listo", message); }} />
-                      : <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.canvas }}><Text style={{ color: colors.muted, fontSize: 16 }}>Elige una solicitud para ver el detalle</Text></View>}
-                  </View>
-                </View>
-              ) : <ListScreen name={session.name} pushState={pushState} onOpen={setOpenId} onLogout={signOut} />}
-            </View>
-            <View style={{ flexDirection: "row", backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line, paddingBottom: 12 }}>
-              {([["home", "Inicio"], ["requests", "Solicitudes"]] as const).map(([key, label]) => (
-                <Pressable key={key} onPress={() => setTab(key)} style={{ flex: 1, paddingVertical: 14, alignItems: "center" }}>
-                  <Text style={{ fontSize: 15, fontWeight: "800", color: tab === key ? colors.accent : colors.muted }}>{label}</Text>
-                </Pressable>
-              ))}
-            </View>
+    <View style={{ flex: 1, backgroundColor: c.canvas }}>
+      <StatusBar style={dark ? "light" : "dark"} />
+      <Topbar name={session.name} onMenu={openMenu} onLogout={signOut} />
+      <UpdateBanner />
+      <View style={{ flex: 1 }}>
+        {tab === "home" ? <HomeScreen onRequests={() => selectTab("requests")} onCompany={setCompany} wide={wide} /> : wide ? (
+          <View style={{ flex: 1, flexDirection: "row" }}>
+            <View style={{ flex: 2, borderRightWidth: 1, borderRightColor: c.line }}>{list}</View>
+            <View style={{ flex: 3 }}>{detail ?? <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><Text style={{ color: c.muted, fontSize: 14 }}>Elige una solicitud para ver el detalle</Text></View>}</View>
           </View>
-        )}
-    </>
+        ) : detail ?? list}
+        {wide || !openId ? <BottomNav tab={tab} onTab={selectTab} menuOpen={menuOpen} onMenu={openMenu} /> : null}
+      </View>
+      <MoreMenu visible={menuOpen} session={session} company={company} tab={tab} onTab={selectTab} onClose={() => setMenuOpen(false)} onLogout={signOut} />
+    </View>
   );
 }

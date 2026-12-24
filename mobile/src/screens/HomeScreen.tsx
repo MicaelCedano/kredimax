@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { ApiError, fetchSummary, type Summary } from "../api";
-import { dateOnly, dateTime, money } from "../format";
-import { colors } from "../theme";
-import { Card, Notice } from "../ui";
+import { count, dateOnly, money, shortDateTime } from "../format";
+import { Activity, ArrowRight, Banknote, CircleAlert, ClipboardList, CreditCard, Plus, Smartphone, Users, type LucideIcon } from "../icons";
+import { NAV_SPACE, openWeb } from "../Shell";
+import { themed, useTheme } from "../theme";
+import { Button, CustomerLabel, EmptyState, Line, Notice, PageTitle, Panel, Progress, SectionTitle, StatCard } from "../ui";
 import { EarningsCard } from "./EarningsCard";
+import { LevelsPanel } from "./LevelsPanel";
 
 let cache: Summary | null = null;
 let generation = 0; // sube al cerrar sesión: una respuesta que llega tarde no debe volver a llenar el caché
 export function clearHomeCache() { cache = null; generation += 1; }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "bad" }) {
-  return <View style={s.stat}><Text style={s.statLabel}>{label}</Text><Text style={[s.statValue, tone === "bad" && { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text></View>;
-}
-
-export function HomeScreen({ name, onLogout, wide }: { name: string; onLogout: () => void; wide?: boolean }) {
+/** Mismo contenido y orden que src/components/dashboard/dashboard.tsx en la web. */
+export function HomeScreen({ onRequests, onCompany, wide }: { onRequests: () => void; onCompany: (name: string) => void; wide?: boolean }) {
+  const s = useStyles();
+  const { c } = useTheme();
   const [data, setData] = useState<Summary | null>(cache);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -28,11 +30,11 @@ export function HomeScreen({ name, onLogout, wide }: { name: string; onLogout: (
     try {
       const fresh = await fetchSummary();
       if (started !== generation) return;
-      cache = fresh; setData(fresh); setError(null);
+      cache = fresh; setData(fresh); setError(null); onCompany(fresh.company);
     }
-    catch (e) { setError(e instanceof ApiError ? (e.status === 403 ? "Tu rol no tiene acceso al resumen." : e.message) : "No se pudo cargar el resumen."); }
+    catch (e) { setError(e instanceof ApiError ? (e.status === 403 ? "Tu rol no tiene permiso para consultar el resumen financiero." : e.message) : "No se pudo cargar el resumen."); }
     finally { loading.current = false; setRefreshing(false); }
-  }, []);
+  }, [onCompany]);
 
   useEffect(() => {
     load();
@@ -41,86 +43,131 @@ export function HomeScreen({ name, onLogout, wide }: { name: string; onLogout: (
     return () => { clearInterval(timer); sub.remove(); };
   }, [load]);
 
+  if (data === null && !error) return <View style={s.screen}><ActivityIndicator style={{ marginTop: 48 }} color={c.accent} size="large" /></View>;
   const late = data?.overdueClients;
+  const clients = (value: number) => `${count(value)} ${value === 1 ? "cliente" : "clientes"}`;
   return (
-    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <View style={s.header}>
-        <View style={{ flex: 1 }}><Text style={s.title}>Inicio</Text><Text style={s.sub}>{name}</Text></View>
-        <Pressable onPress={onLogout} hitSlop={12}><Text style={s.logout}>Salir</Text></Pressable>
-      </View>
-      {data === null && !error ? <ActivityIndicator style={{ marginTop: 48 }} color={colors.accent} size="large" /> : (
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[colors.accent]} />}>
-          {error ? <Notice tone="bad" text={error} /> : null}
-          {data ? (
-            <View style={wide ? { flexDirection: "row", gap: 12, alignItems: "flex-start" } : undefined}>
-              <View style={wide ? { flex: 1 } : undefined}>
-              <Card title="Ganancias">
-                <EarningsCard invested={data.invested} earnings={data.earnings} />
-              </Card>
-              <Card title="Cartera">
-                <View style={s.statsRow}>
-                  <Stat label="Por cobrar" value={money(data.activeBalance)} />
-                  <Stat label="Vencido" value={money(data.overdueBalance)} tone={data.overdueBalance > 0 ? "bad" : undefined} />
-                </View>
-                <View style={[s.statsRow, { marginTop: 12 }]}>
-                  <Stat label="Cobrado en total" value={money(data.received)} />
-                  <Stat label="% de cobro" value={`${Math.round(data.collectionRate)}%`} />
-                </View>
-                <View style={[s.statsRow, { marginTop: 12 }]}>
-                  <Stat label="Clientes" value={String(data.customers)} />
-                  <Stat label="Financiamientos activos" value={String(data.activeLoans)} />
-                </View>
-              </Card>
-              <Card title="Clientes atrasados">
-                {late && late.total > 0 ? (
-                  <View style={s.statsRow}>
-                    <Stat label="1 cuota" value={String(late.one)} />
-                    <Stat label="2 cuotas" value={String(late.two)} />
-                    <Stat label="3 o más" value={String(late.threePlus)} tone="bad" />
-                  </View>
-                ) : <Text style={s.empty}>Nadie está atrasado. 🎉</Text>}
-              </Card>
+    <ScrollView style={s.screen} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.action]} progressBackgroundColor={c.surface} />}>
+      <PageTitle title="Resumen de cartera" description={data ? `${data.company} · ${data.branch}` : undefined} />
+      <View style={{ alignSelf: "flex-start", marginBottom: 8 }}><Button icon={Plus} label="Nueva solicitud" onPress={() => openWeb("/solicitudes/nueva")} /></View>
+      {error ? <Notice tone="warning" text={error} /> : null}
+      {data ? <>
+        <View style={wide ? s.pair : s.stack}>
+          <View style={wide ? s.half : undefined}><StatCard featured title="Capital invertido" value={money(data.invested)} icon={Banknote} /></View>
+          <View style={wide ? s.half : undefined}><StatCard title="Cobros de cuotas" value={money(data.installmentPayments)} icon={CreditCard} /></View>
+        </View>
+        <View style={s.pair}>
+          <StatCard compact title="Pagos iniciales" value={money(data.downPayments)} icon={CreditCard} />
+          <StatCard compact title="Clientes" value={count(data.customers)} icon={Users} />
+          {wide ? <StatCard compact title="Financiamientos activos" value={count(data.activeLoans)} icon={Smartphone} /> : null}
+        </View>
+        {!wide ? <View style={s.pair}><StatCard compact title="Financiamientos activos" value={count(data.activeLoans)} icon={Smartphone} /><View style={{ flex: 1, paddingHorizontal: 21 }} /></View> : null}
+
+        <View style={wide ? s.pair : s.stack}>
+          <Panel style={wide ? s.half : undefined}>
+            <View style={{ marginBottom: 16 }}><SectionTitle right={<Text style={s.small}>DOP</Text>}>Ganancias</SectionTitle></View>
+            <EarningsCard invested={data.invested} earnings={data.earnings} />
+          </Panel>
+          <Panel style={wide ? s.half : undefined}>
+            <SectionTitle right={<CircleAlert size={19} color={c.danger} />}>Cuotas vencidas</SectionTitle>
+            <View style={s.overdue}>
+              <View style={{ flex: 0.7 }}>
+                <Text style={s.overdueBig}>{count(data.overdueInstallments)}</Text><Text style={s.small}>Cuotas vencidas</Text>
+                <Text style={[s.overdueMid, { marginTop: 16 }]}>{count(late?.total ?? 0)}</Text><Text style={s.small}>Clientes atrasados</Text>
               </View>
-              <View style={wide ? { flex: 1 } : undefined}>
-              <Card title="Próximos cobros · 7 días">
-                {data.upcoming.length ? data.upcoming.map((row, index) => (
-                  <View key={`${row.dueDate}-${index}`} style={[s.item, index > 0 && s.itemBorder]}>
-                    <View style={{ flex: 1 }}><Text style={s.itemTitle} numberOfLines={1}>{row.customer}</Text><Text style={s.itemSub} numberOfLines={1}>{row.device} · {dateOnly(row.dueDate)}</Text></View>
-                    <Text style={s.itemAmount}>{money(row.amount)}</Text>
-                  </View>
-                )) : <Text style={s.empty}>No hay cuotas que venzan esta semana.</Text>}
-              </Card>
-              <Card title="Actividad reciente">
-                {data.recent.length ? data.recent.map((row, index) => (
-                  <View key={`${row.date}-${index}`} style={[s.item, index > 0 && s.itemBorder]}>
-                    <View style={{ flex: 1 }}><Text style={s.itemTitle} numberOfLines={1}>{row.title}</Text><Text style={s.itemSub} numberOfLines={2}>{row.detail}</Text><Text style={s.itemMeta}>{dateTime(row.date)}</Text></View>
-                    {row.amount !== null ? <Text style={[s.itemAmount, { color: colors.positive }]}>{money(row.amount)}</Text> : null}
-                  </View>
-                )) : <Text style={s.empty}>Todavía no hay actividad.</Text>}
-              </Card>
-              </View>
+              <View style={s.overdueRight}><Text style={s.overdueMid} numberOfLines={1} adjustsFontSizeToFit>{money(data.overdueBalance)}</Text><Text style={[s.small, { marginTop: 6 }]}>Saldo vencido</Text></View>
             </View>
-          ) : null}
-        </ScrollView>
-      )}
-    </View>
+            <View style={{ gap: 8, marginBottom: 20 }}>
+              <Line label="1 cuota vencida" value={clients(late?.one ?? 0)} />
+              <Line label="2 cuotas vencidas" value={clients(late?.two ?? 0)} />
+              <Line label="3 o más cuotas vencidas" value={clients(late?.threePlus ?? 0)} />
+            </View>
+            <View style={s.rate}>
+              <Line label="Tasa de cuotas pagadas este mes" value={`${data.collectionRate}%`} />
+              <View style={{ marginTop: 12 }}><Progress percent={data.collectionRate} label="Tasa de cuotas pagadas este mes" /></View>
+            </View>
+            <Pressable accessibilityRole="link" onPress={() => openWeb("/cobros")} style={s.more} hitSlop={8}><Text style={s.link}>Ir a cobros</Text><ArrowRight size={14} color={c.accent} /></Pressable>
+          </Panel>
+        </View>
+
+        {data.levelStats ? <LevelsPanel stats={data.levelStats} /> : null}
+
+        <View style={wide ? s.pair : s.stack}>
+          <Panel style={wide ? s.half : undefined}>
+            <SectionTitle right={<Text accessibilityRole="link" onPress={() => openWeb("/cobros")} style={s.link}>Ver todas</Text>}>Próximas cuotas</SectionTitle>
+            <Text style={[s.small, { marginTop: 4 }]}>Vencen en los próximos siete días</Text>
+            {data.upcoming.length ? data.upcoming.map((row, index) => (
+              <View key={`${row.dueDate}-${index}`} style={[s.row, index > 0 && s.divider]}>
+                <CustomerLabel name={row.customer} />
+                <Text style={[s.small, { marginTop: 8 }]}>{row.device}</Text>
+                <View style={s.rowBottom}><Text style={s.small}>{dateOnly(row.dueDate)}</Text><Text style={s.amount}>{money(row.amount)}</Text></View>
+              </View>
+            )) : <EmptyState title="No hay cuotas próximas" description="Aquí verás las cuotas que vencen en los próximos siete días." />}
+          </Panel>
+          <Panel style={wide ? s.half : undefined}>
+            <SectionTitle right={<Activity size={18} color={c.muted} />}>Actividad reciente</SectionTitle>
+            <Text style={[s.small, { marginTop: 4 }]}>Últimos cobros y solicitudes</Text>
+            {data.recent.length ? data.recent.map((row, index) => {
+              const paid = row.amount !== null;
+              const Icon = paid ? CreditCard : Activity;
+              return (
+                <View key={`${row.date}-${index}`} style={[s.activity, index > 0 && s.divider]}>
+                  <View style={[s.activityIcon, { backgroundColor: paid ? c.positiveSoft : c.accentSoft }]}><Icon size={17} color={paid ? c.positive : c.accent} /></View>
+                  <View style={{ flex: 1 }}><Text style={s.activityTitle}>{row.title}</Text><Text style={s.small}>{row.detail}</Text><Text style={s.meta}>{shortDateTime(row.date)}</Text></View>
+                  {paid ? <Text style={[s.activityTitle, { color: c.positive }]}>{money(row.amount)}</Text> : null}
+                </View>
+              );
+            }) : <EmptyState title="No hay actividad para mostrar" description="Los cobros y las solicitudes aparecerán aquí cuando se registren." />}
+          </Panel>
+        </View>
+
+        <Panel>
+          <View style={{ marginBottom: 16 }}><SectionTitle>Accesos rápidos</SectionTitle></View>
+          <View style={wide ? s.pair : { gap: 12 }}>
+            <Shortcut icon={ClipboardList} title="Solicitudes" text={`${count(data.applications)} registradas en tu alcance`} onPress={onRequests} />
+            <Shortcut icon={Users} title="Clientes" text="Consultar expedientes e historial" onPress={() => openWeb("/clientes")} />
+          </View>
+        </Panel>
+      </> : null}
+    </ScrollView>
   );
 }
 
-const s = StyleSheet.create({
-  header: { backgroundColor: colors.navy, paddingTop: 52, paddingBottom: 16, paddingHorizontal: 16, flexDirection: "row", alignItems: "center" },
-  title: { color: "#fff", fontSize: 22, fontWeight: "800" },
-  sub: { color: "#BFD3F2", fontSize: 13, marginTop: 2 },
-  logout: { color: "#fff", fontSize: 15, fontWeight: "700" },
-  statsRow: { flexDirection: "row", gap: 12 },
-  stat: { flex: 1 },
-  statLabel: { fontSize: 12, color: colors.muted },
-  statValue: { fontSize: 17, fontWeight: "800", color: colors.ink, marginTop: 2 },
-  item: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10 },
-  itemBorder: { borderTopWidth: 1, borderTopColor: colors.line },
-  itemTitle: { fontSize: 15, fontWeight: "700", color: colors.ink },
-  itemSub: { fontSize: 13, color: colors.muted, marginTop: 2 },
-  itemMeta: { fontSize: 11, color: colors.muted, marginTop: 2 },
-  itemAmount: { fontSize: 15, fontWeight: "800", color: colors.ink },
-  empty: { fontSize: 14, color: colors.muted },
-});
+function Shortcut({ icon: Icon, title, text, onPress }: { icon: LucideIcon; title: string; text: string; onPress: () => void }) {
+  const s = useStyles();
+  const { c } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.shortcut, pressed && { backgroundColor: c.accentSoft, borderColor: c.accentLine }]}>
+      <View style={s.shortcutIcon}><Icon size={20} color={c.accent} /></View>
+      <View style={{ flex: 1 }}><Text style={s.shortcutTitle}>{title}</Text><Text style={s.small}>{text}</Text></View>
+      <ArrowRight size={17} color={c.muted} />
+    </Pressable>
+  );
+}
+
+const useStyles = themed((c) => ({
+  screen: { flex: 1, backgroundColor: c.canvas },
+  content: { padding: 16, paddingTop: 24, paddingBottom: NAV_SPACE + 24, gap: 16 },
+  stack: { gap: 16 },
+  pair: { flexDirection: "row", gap: 16, alignItems: "stretch" },
+  half: { flex: 1 },
+  small: { fontSize: 13, lineHeight: 19, color: c.muted },
+  link: { fontSize: 13, fontWeight: "600", color: c.accent },
+  overdue: { flexDirection: "row", gap: 16, marginVertical: 24 },
+  overdueRight: { flex: 1, borderLeftWidth: 1, borderLeftColor: c.line, paddingLeft: 16 },
+  overdueBig: { fontSize: 36, lineHeight: 42, fontWeight: "700", letterSpacing: -1, color: c.danger },
+  overdueMid: { fontSize: 23, lineHeight: 30, fontWeight: "700", letterSpacing: -0.8, color: c.danger },
+  rate: { borderTopWidth: 1, borderTopColor: c.line, paddingTop: 20 },
+  more: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 22, alignSelf: "flex-start" },
+  divider: { borderTopWidth: 1, borderTopColor: c.line },
+  row: { paddingVertical: 16 },
+  rowBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 10 },
+  amount: { fontSize: 14, fontWeight: "700", letterSpacing: -0.4, color: c.ink },
+  activity: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 16 },
+  activityIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  activityTitle: { fontSize: 13, lineHeight: 19, fontWeight: "600", color: c.ink },
+  meta: { marginTop: 4, fontSize: 11, color: c.muted },
+  shortcut: { flex: 1, minHeight: 80, flexDirection: "row", alignItems: "center", gap: 14, borderWidth: 1, borderColor: c.line, borderRadius: 14, padding: 16 },
+  shortcutIcon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: c.accentSoft },
+  shortcutTitle: { fontSize: 14, lineHeight: 20, fontWeight: "600", color: c.ink },
+}));

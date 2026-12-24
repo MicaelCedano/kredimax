@@ -1,17 +1,19 @@
 import { z } from "zod";
 import { mobileClient, mobileJson } from "@/lib/mobile/access.server";
 import { resolveTenantAccess } from "@/lib/security/tenant-access";
+import { resolveLoginEmail } from "@/lib/auth/login-email";
 
 export const runtime = "nodejs";
-const schema = z.object({ email: z.string().trim().email().max(254), password: z.string().min(1).max(256) });
+const schema = z.object({ email: z.string().trim().min(1).max(254), password: z.string().min(1).max(256) });
 
 export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return mobileJson({ error: "Escribe tu correo y contraseña." }, 400);
+  const email = parsed.success ? resolveLoginEmail(parsed.data.email) : null;
+  if (!parsed.success || !email || email.length > 254) return mobileJson({ error: "Escribe un usuario o correo y una contraseña válidos." }, 400);
   let client;
   try { client = mobileClient(); } catch { return mobileJson({ error: "El servidor no está configurado." }, 503); }
-  const { data, error } = await client.auth.signInWithPassword(parsed.data);
-  if (error || !data.session || !data.user) return mobileJson({ error: "Correo o contraseña incorrectos." }, 401);
+  const { data, error } = await client.auth.signInWithPassword({ email, password: parsed.data.password });
+  if (error || !data.session || !data.user) return mobileJson({ error: "No se pudo iniciar sesión. Verifica tus datos e inténtalo otra vez." }, 401);
 
   const authed = mobileClient(data.session.access_token);
   const { data: memberships } = await authed.from("tenant_memberships").select("tenant_id,role,branch_id").eq("user_id", data.user.id).eq("status", "active");

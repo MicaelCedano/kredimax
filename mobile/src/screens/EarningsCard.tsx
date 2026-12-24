@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { StyleSheet, Text, View, Pressable, type GestureResponderEvent } from "react-native";
+import { Text, View, Pressable, type GestureResponderEvent } from "react-native";
 import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import type { EarningsSeries } from "../api";
-import { money } from "../format";
-import { colors } from "../theme";
+import { dayMonth, money } from "../format";
+import { themed, useTheme } from "../theme";
 
 // Misma lógica que la gráfica del inicio web (src/components/dashboard/earnings-chart.tsx).
 const RANGES = [
@@ -19,14 +19,14 @@ const RANGES = [
 const DAY = 86_400_000;
 const toTime = (d: string) => Date.parse(`${d}T12:00:00Z`);
 const toDate = (t: number) => new Date(t).toISOString().slice(0, 10);
-const months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const dateText = (d: string) => `${Number(d.slice(8, 10))} ${months[Number(d.slice(5, 7)) - 1]}`;
 const signed = (n: number) => `${n >= 0 ? "+" : "−"}${money(Math.abs(n))}`;
-const HEIGHT = 190;
+const HEIGHT = 200;
 
-type Point = { date: string; label: string; day: number; total: number };
+type Point = { date: string; day: number; total: number };
 
 export function EarningsCard({ invested, earnings }: { invested: number; earnings: EarningsSeries }) {
+  const s = useStyles();
+  const { c } = useTheme();
   const [range, setRange] = useState<(typeof RANGES)[number]["key"]>("1D");
   const [width, setWidth] = useState(0);
   const [pick, setPick] = useState<number | null>(null);
@@ -34,34 +34,24 @@ export function EarningsCard({ invested, earnings }: { invested: number; earning
 
   const { points, gain } = useMemo(() => {
     const byDay = new Map(earnings.days.map((r) => [r.d, r.profit]));
-    if (current.key === "1D") {
-      const byHour = new Map(earnings.hours.map((r) => [r.h, r.profit]));
-      const rows: Point[] = [];
-      let total = 0;
-      for (let h = 0; h <= Math.min(23, Math.max(0, earnings.hourNow)); h++) {
-        const day = byHour.get(h) ?? 0;
-        total += day;
-        rows.push({ date: earnings.today, label: `${h % 12 || 12}:00 ${h < 12 ? "a. m." : "p. m."}`, day, total: Math.round(total * 100) / 100 });
-      }
-      return { points: rows, gain: total };
-    }
+    // Siempre por días: el primer punto es 0 (el día anterior al periodo) y la curva sube con el interés generado.
     const end = toTime(earnings.today);
     const first = earnings.days.length ? toTime(earnings.days[0].d) : end;
-    const start = current.days ? end - (current.days - 1) * DAY : first;
-    let total = earnings.days.reduce((sum, r) => (toTime(r.d) < start ? sum + r.profit : sum), 0);
-    const base = total;
-    const rows: Point[] = [];
-    for (let t = Math.min(start, end); t <= end; t += DAY) {
+    const start = Math.min(current.days ? end - (current.days - 1) * DAY : first, end);
+    const rows: Point[] = [{ date: toDate(start - DAY), day: 0, total: 0 }];
+    let total = 0;
+    for (let t = start; t <= end; t += DAY) {
       const date = toDate(t);
       const day = byDay.get(date) ?? 0;
       total += day;
-      rows.push({ date, label: "", day, total: Math.round(total * 100) / 100 });
+      rows.push({ date, day, total: Math.round(total * 100) / 100 });
     }
-    return { points: rows, gain: total - base };
+    return { points: rows, gain: total };
   }, [earnings, current]);
 
   const positive = gain >= 0;
-  const tone = positive ? colors.positive : colors.danger;
+  const tone = positive ? c.positive : c.danger;
+  const accrued = useMemo(() => earnings.days.reduce((sum, r) => sum + r.profit, 0), [earnings]);
   const todayGain = earnings.days.find((r) => r.d === earnings.today)?.profit ?? 0;
 
   const geometry = useMemo(() => {
@@ -93,10 +83,11 @@ export function EarningsCard({ invested, earnings }: { invested: number; earning
 
   return (
     <View>
-      <Text style={s.label}>Total invertido</Text>
-      <Text style={s.big} numberOfLines={1} adjustsFontSizeToFit>{money(invested)}</Text>
+      <Text style={s.label}>Capital invertido + interés generado</Text>
+      <Text style={s.big} numberOfLines={1} adjustsFontSizeToFit>{money(invested + accrued)}</Text>
+      <Text style={s.today}>Capital {money(invested)} · interés generado <Text style={{ color: c.positive, fontWeight: "700" }}>+{money(accrued)}</Text></Text>
       <Text style={[s.gain, { color: tone }]}>{signed(gain)} <Text style={s.gainText}>ganados {current.key === "1D" ? "" : "en "}{current.text}</Text></Text>
-      <Text style={s.today}>Hoy: <Text style={s.todayBold}>{signed(todayGain)}</Text> de ganancia</Text>
+      {current.key !== "1D" ? <Text style={s.today}>Hoy: <Text style={s.todayBold}>{signed(todayGain)}</Text> de ganancia</Text> : null}
       <View style={s.chart} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         onStartShouldSetResponder={() => true} onResponderGrant={touch} onResponderMove={touch} onResponderRelease={() => setPick(null)} onResponderTerminate={() => setPick(null)}>
         {width > 0 ? (
@@ -109,8 +100,8 @@ export function EarningsCard({ invested, earnings }: { invested: number; earning
         {marker && picked ? <View pointerEvents="none" style={[s.dot, { left: marker[0] - 5, top: marker[1] - 5, backgroundColor: tone }]} /> : null}
         {picked ? (
           <View pointerEvents="none" style={s.tip}>
-            <Text style={s.tipTitle}>{picked.label ? `${dateText(picked.date)} · ${picked.label}` : dateText(picked.date)}</Text>
-            <Text style={s.tipText}>{picked.label ? "Ganado esa hora" : "Ganado ese día"}: {money(picked.day)}</Text>
+            <Text style={s.tipTitle}>{dayMonth(picked.date)}</Text>
+            <Text style={s.tipText}>Ganado ese día: {money(picked.day)}</Text>
             <Text style={s.tipText}>Acumulado: {money(picked.total)}</Text>
           </View>
         ) : null}
@@ -118,30 +109,30 @@ export function EarningsCard({ invested, earnings }: { invested: number; earning
       <View style={s.ranges}>
         {RANGES.map((r) => (
           <Pressable key={r.key} onPress={() => { setRange(r.key); setPick(null); }} style={[s.range, r.key === range && s.rangeOn]}>
-            <Text style={[s.rangeText, r.key === range && { color: colors.ink }]}>{r.key}</Text>
+            <Text style={[s.rangeText, r.key === range && { color: c.ink }]}>{r.key}</Text>
           </Pressable>
         ))}
       </View>
-      <Text style={s.foot}>Ganancia = interés de cada pago de cuota cobrado, más la mora cobrada (sin el pago inicial).</Text>
+      <Text style={s.foot}>Ganancia = interés devengado día a día de cada financiamiento (no depende de cuándo se cobra), más la mora cobrada.</Text>
     </View>
   );
 }
 
-const s = StyleSheet.create({
-  label: { fontSize: 12, color: colors.muted },
-  big: { fontSize: 30, fontWeight: "800", color: colors.ink, marginTop: 2 },
-  gain: { fontSize: 14, fontWeight: "700", marginTop: 6 },
-  gainText: { fontWeight: "400", color: colors.muted },
-  today: { fontSize: 12, color: colors.muted, marginTop: 4 },
-  todayBold: { fontWeight: "800", color: colors.ink },
-  chart: { height: HEIGHT, marginTop: 14 },
-  dot: { position: "absolute", width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: "#fff" },
-  tip: { position: "absolute", top: 0, left: 0, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 8 },
-  tipTitle: { fontSize: 12, fontWeight: "800", color: colors.ink },
-  tipText: { fontSize: 11, color: colors.muted, marginTop: 2 },
-  ranges: { flexDirection: "row", backgroundColor: colors.canvas, borderRadius: 12, padding: 4, marginTop: 12, gap: 2 },
+const useStyles = themed((c) => ({
+  label: { fontSize: 13, color: c.muted },
+  big: { fontSize: 30, letterSpacing: -1, fontWeight: "700", color: c.ink, marginTop: 2 },
+  gain: { fontSize: 14, fontWeight: "600", marginTop: 8 },
+  gainText: { fontWeight: "400", color: c.muted },
+  today: { fontSize: 13, lineHeight: 19, color: c.muted, marginTop: 4 },
+  todayBold: { fontWeight: "800", color: c.ink },
+  chart: { height: HEIGHT, marginTop: 16 },
+  dot: { position: "absolute", width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: c.surface },
+  tip: { position: "absolute", top: 0, left: 0, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8 },
+  tipTitle: { fontSize: 12, fontWeight: "800", color: c.ink },
+  tipText: { fontSize: 11, color: c.muted, marginTop: 2 },
+  ranges: { flexDirection: "row", backgroundColor: c.soft, borderRadius: 12, padding: 4, marginTop: 12, gap: 2 },
   range: { flex: 1, borderRadius: 9, paddingVertical: 8, alignItems: "center" },
-  rangeOn: { backgroundColor: colors.surface, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 3, elevation: 1 },
-  rangeText: { fontSize: 12, fontWeight: "700", color: colors.muted },
-  foot: { fontSize: 11, color: colors.muted, marginTop: 10 },
-});
+  rangeOn: { backgroundColor: c.surface, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 3, elevation: 1 },
+  rangeText: { fontSize: 13, fontWeight: "600", color: c.muted },
+  foot: { fontSize: 11, color: c.muted, lineHeight: 16, marginTop: 12 },
+}));
