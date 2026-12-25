@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PrintButton } from "@/components/print-button";
 import { formatDop, formatDopCents, decimalToCents } from "@/lib/format-money";
-import { getContractBreakdownBySequence } from "@/lib/contract-breakdown";
+import { getContractBreakdownBySequence, quoteComponentCents } from "@/lib/contract-breakdown";
 import { getTenantAccess } from "@/lib/security/tenant-access";
 import { NoticeWhatsapp } from "@/modules/notices/notice-whatsapp";
 import { loadNoticeData } from "@/modules/notices/data.server";
@@ -11,32 +11,6 @@ import { loadNoticeData } from "@/modules/notices/data.server";
 const businessDateTime = new Intl.DateTimeFormat("es-DO", {
   dateStyle: "medium", timeStyle: "short", timeZone: "America/Santo_Domingo",
 });
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
-function optionalMoneyCents(value: unknown): bigint | null {
-  if (typeof value !== "string" && typeof value !== "number") return null;
-  try { return decimalToCents(value); } catch { return null; }
-}
-
-function quoteComponentCents(terms: unknown, topLevelKey: string, scheduleKey: string) {
-  const snapshot = asRecord(terms);
-  if (!snapshot) return null;
-  const topLevel = optionalMoneyCents(snapshot[topLevelKey]);
-  if (topLevel !== null) return topLevel;
-  if (!Array.isArray(snapshot.schedule) || snapshot.schedule.length === 0) return null;
-  let total = 0n;
-  for (const rawRow of snapshot.schedule) {
-    const amount = optionalMoneyCents(asRecord(rawRow)?.[scheduleKey]);
-    if (amount === null) return null;
-    total += amount;
-  }
-  return total;
-}
 
 export default async function LoanStatementPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

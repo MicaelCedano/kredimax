@@ -5,8 +5,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError, customerPhotoSource, fetchCustomer, type CustomerFile } from "../api";
 import { dateTime, dayOf, longDay, money, slashDate } from "../format";
 import {
-  ArrowLeft, ArrowUpRight, AtSign, Banknote, Building2, CalendarDays, CheckCircle2, ClipboardList, HandCoins, Info, MapPin, Medal, Navigation, Phone, ShieldAlert, ShieldCheck, TrendingUp, UserRound, Users, type LucideIcon,
+  ArrowLeft, ArrowRight, ArrowUpRight, AtSign, Banknote, Building2, CalendarDays, CheckCircle2, ClipboardList, HandCoins, Info, MapPin, Medal, Navigation, Phone, ShieldAlert, ShieldCheck, TrendingUp, UserRound, Users, type LucideIcon,
 } from "../icons";
+import { useNav } from "../nav";
 import { NAV_SPACE, openWeb } from "../Shell";
 import { themed, useTheme } from "../theme";
 import { Avatar, Button, Line, Notice, PageTitle, Panel, Progress, SectionTitle, StatusBadge, Tag } from "../ui";
@@ -51,6 +52,7 @@ export function CustomerScreen({ id, onBack, embedded }: { id: string; onBack: (
 }
 
 function ProfilePanel({ data }: { data: CustomerFile }) {
+  const { open } = useNav();
   const s = useStyles();
   const { c } = useTheme();
   const row = (Icon: LucideIcon, label: string, value: string, extra?: ReactNode) => (
@@ -65,7 +67,7 @@ function ProfilePanel({ data }: { data: CustomerFile }) {
         <View style={s.photo}><Avatar large name={data.name} photo={data.photoVersion ? customerPhotoSource(data.id, data.photoVersion) : undefined} /></View>
         <Text style={s.name}>{data.name}</Text>
         <Text selectable style={s.small}>{data.identityNumber || "Sin documento registrado"}</Text>
-        <Pressable accessibilityRole="link" onPress={() => openWeb(`/recibos?customer=${data.id}`)} hitSlop={8} style={[s.linkRow, { marginTop: 12 }]}><Text style={s.link}>Ver vouchers del cliente</Text><ArrowUpRight size={14} color={c.accent} /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => open({ kind: "receipts", id: data.id })} hitSlop={8} style={[s.linkRow, { marginTop: 12 }]}><Text style={s.link}>Ver vouchers del cliente</Text><ArrowRight size={14} color={c.accent} /></Pressable>
         <View style={s.fields}>
           {row(UserRound, "Registrado por / Responsable de cobro", data.responsible)}
           {row(Phone, "Teléfono", data.phone || "No registrado")}

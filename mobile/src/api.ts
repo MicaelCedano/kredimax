@@ -1,3 +1,4 @@
+import type { NoticeTemplate, NoticeVars } from "./notices";
 import { clearSession, loadServerUrl, loadSession, saveSession, type Session } from "./storage";
 
 export class ApiError extends Error {
@@ -214,3 +215,74 @@ export type Summary = {
   updatedAt: string;
 };
 export const fetchSummary = () => authed<Summary>("/api/movil/resumen");
+
+export type Quote = {
+  today: string; frequency: "monthly" | "fortnightly"; downOptions: string[]; defaultDown: string; annualRatePercent: string; legalExpenses: string; incomePercent: number;
+  termRates: { months: number; monthlyPercent: number }[]; installmentCap: string | null; error: string | null;
+  first: { salePrice: string; downPayment: string; downPaymentPercent: string } | null;
+  rows: { months: number; total: string; fits: boolean | null; groups: { first: number; last: number; amount: string }[]; schedule: { sequence: number; dueDate: string; amount: string }[] }[];
+};
+export const fetchQuote = (input: { price: string; down: string; downAmount: string; income: string; frequency: string }) =>
+  authed<Quote>(`/api/movil/cotizador?precio=${encodeURIComponent(input.price)}&inicial=${encodeURIComponent(input.down)}&monto=${encodeURIComponent(input.downAmount)}&ingreso=${encodeURIComponent(input.income)}&frecuencia=${input.frequency}`);
+
+export type LoanSummary = { id: string; customerId: string; customerName: string; contract: string; device: string; status: string; salePrice: string; principal: string; installmentCount: number; today: boolean };
+export type LoanPage = { count: number; page: number; pages: number; items: LoanSummary[] };
+export const fetchLoans = (page: number) => authed<LoanPage>(`/api/movil/financiamientos?pagina=${page}`);
+export type NoticeContent = { templates: NoticeTemplate[]; vars: NoticeVars };
+export type Loan = {
+  id: string; customerId: string; status: string; contract: string; customer: { name: string; identity: string | null; phone: string | null };
+  balance: string; lateFeeBalance: string | null; paidCount: number; progress: number;
+  summary: { salePrice: string; downPayment: string; initialReceived: string; principal: string; scheduled: string; interest: string | null; legalExpenses: string | null; adjustment: string | null; applied: string; netReceived: string };
+  installments: { id: string; sequence: number; dueDate: string; due: string; paid: string; balance: string; status: string; parts: { principal: string; interest: string; legalExpenses: string; adjustment: string } | null }[];
+  lateFees: { id: string; sequence: number | null; assessedOn: string; base: string; percent: number; daysLate: number | null; amount: string; paid: string; waived: string; status: string }[];
+  movements: { id: string; paymentId: string; at: string; label: string; amount: string; method: string; reference: string | null; status: string }[];
+  canOpenReceipts: boolean; notice: NoticeContent | null;
+};
+export const fetchLoan = (id: string) => authed<Loan>(`/api/movil/financiamientos/${id}`);
+
+export type ReceiptFilter = { q: string; status: string; type: string; method: string; from: string; to: string; customer: string; page: number };
+export type ReceiptPage = {
+  count: number; page: number; pages: number; summary: { registered: number; reversed: number; registeredAmount: string };
+  items: { id: string; number: string | null; customerId: string; customerName: string; photoVersion: string | null; amount: string; receivedAt: string; type: string; method: string; contract: string; reference: string | null; reversed: boolean; hasEvidence: boolean }[];
+};
+export const fetchReceipts = (filter: ReceiptFilter) => authed<ReceiptPage>(`/api/movil/recibos?${Object.entries(filter).filter(([, value]) => value).map(([key, value]) => `${key}=${encodeURIComponent(String(value))}`).join("&")}`);
+export type Receipt = {
+  id: string; number: string | null; loanId: string; canOpenLoan: boolean; customerId: string; customerName: string; identity: string | null; contract: string; type: string; amount: string; currency: string; receivedAt: string; method: string; reference: string | null;
+  reversal: { at: string; reason: string } | null; lateFee: string | null;
+  capital: { extra: string; savedInterest: string; before: string; after: string; installment: { before: string; after: string } | null } | null;
+  allocations: { id: string; sequence: number | null; dueDate: string | null; amount: string }[];
+  evidence: null | { error: true } | { error: false; label: string; createdAt: string };
+};
+export const fetchReceipt = (id: string) => authed<Receipt>(`/api/movil/recibos/${id}`);
+export const receiptEvidenceSource = (id: string) => fileSource(`/api/movil/recibos/${id}/evidencia`);
+
+export type SentNotice = { id: string; customerId: string; customerName: string; label: string; sentAt: string; sentBy: string; replyStatus: "replied" | "no_reply" | null; replyNote: string | null };
+export type PendingNotice = { customerId: string; customerName: string; phone: string | null; kind: string; label: string; installmentId: string; loanId: string; dueDate: string; amount: string; daysLate: number; noticeId: string | null };
+export type NoticeBoard = { upcomingDays: number; noReplyHours: number; templates: NoticeTemplate[]; vars: Record<string, NoticeVars>; pending: PendingNotice[]; sent: SentNotice[]; unanswered: SentNotice[] };
+export const fetchNotices = () => authed<NoticeBoard>("/api/movil/avisos");
+const postNotice = <T>(body: object) => authed<T>("/api/movil/avisos", { method: "POST", body });
+export const noticeOpened = (input: { customerId: string; loanId: string | null; installmentId: string | null; eventKind: string | null; templateKey: string }) => postNotice<{ id: string }>({ action: "opened", ...input });
+export const noticeSent = (noticeId: string) => postNotice({ action: "sent", noticeId });
+export const noticeReply = (noticeId: string, status: "replied" | "no_reply", note: string) => postNotice({ action: "reply", noticeId, status, note });
+
+export type CatalogModel = { id: string; category: string; categoryLabel: string; brand: string; model: string; active: boolean; storage: number[] };
+export type Catalog = { categories: { value: string; label: string }[]; storage: { value: number; label: string }[]; items: CatalogModel[] };
+export const fetchCatalog = () => authed<Catalog>("/api/movil/catalogo");
+export const saveCatalogModel = (input: { id: string | null; category: string; brand: string; model: string; storage: number[] }) => authed("/api/movil/catalogo", { method: "POST", body: input });
+export const setCatalogModelActive = (id: string, active: boolean) => authed("/api/movil/catalogo", { method: "PATCH", body: { id, active } });
+
+export type Report = {
+  from: string; to: string; today: string; customers: number; devices: number; applications: number; activeLoans: number; openReceivable: string; paymentsReceived: string; overdueInstallments: number; overdueBalance: string;
+  reconciliation: null | { payments: number; expected: string; actual: string; difference: string; receipts: number; allocations: number; reversals: number; clean: boolean };
+};
+export const fetchReport = (from: string, to: string) => authed<Report>(`/api/movil/reportes?from=${from}&to=${to}`);
+export const reportCsvSource = (from: string, to: string, format: "" | "payments" | "reconciliation") => fileSource(`/api/movil/reportes/csv?from=${from}&to=${to}${format ? `&format=${format}` : ""}`);
+
+export type Profile = { email: string; name: string; role: string; company: string; legalName: string; branch: string };
+export const fetchProfile = () => authed<Profile>("/api/movil/perfil");
+export async function saveProfileName(name: string): Promise<Session | null> {
+  const saved = await authed<{ name: string }>("/api/movil/perfil", { method: "PATCH", body: { name } });
+  if (session) { session = { ...session, name: saved.name }; await saveSession(session); }
+  return session;
+}
+export const changePassword = (input: { current: string; password: string; confirmation: string }) => authed("/api/movil/perfil", { method: "POST", body: input });

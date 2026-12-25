@@ -57,7 +57,7 @@ export async function resolveTenantAccess(supabase: SupabaseClient, userId: stri
   return { ok: true as const, supabase, userId, membership };
 }
 
-async function resolveMembership(supabase: SupabaseClient, userId: string, selectedTenantId: string | undefined) {
+export async function resolveMembership(supabase: SupabaseClient, userId: string, selectedTenantId: string | undefined) {
   let membership: TenantMembership | null = null;
   if (selectedTenantId) {
     const { data, error } = await supabase

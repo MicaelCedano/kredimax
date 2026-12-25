@@ -2,10 +2,13 @@
 
 El aspecto y los textos son los mismos de la web en el teléfono: colores y modo oscuro en `src/theme.tsx`
 (copiados de `src/app/globals.css`), piezas en `src/ui.tsx`, barra y menú en `src/Shell.tsx`. Si cambia el diseño de la web, se cambia aquí también.
-Clientes y Cobros están dentro de la app para consulta (`/api/movil/clientes`, `/api/movil/cobros`); registrar pagos, promesas o gestiones y editar expedientes se hace en la web.
-Las demás secciones (Financiamientos, Recibos, etc.) se abren en el navegador desde «Más».
+Dentro de la app: Inicio, Solicitudes, Clientes, Cobros, Cotizador, Financiamientos, Avisos WhatsApp, Recibos, Catálogo, Reportes y Mi perfil.
+Cada una usa su ruta `/api/movil/*`, con los mismos permisos y la misma lógica que la web (los cálculos y escrituras están en módulos compartidos, no copiados).
+Es solo consulta para el dinero: registrar, saldar o revertir pagos, promesas, gestiones y editar expedientes se hace en la web.
+Cuadre de cajas, Dispositivos, MDM, Auditoría, Usuarios y Configuración se abren en el navegador desde «Más».
+Los PDF (cotización, estado de cuenta, recibo) se generan en el teléfono y los CSV se descargan; ambos se envían con el menú de compartir (`src/share.ts`).
 
-App pequeña para el administrador: recibe un aviso cuando llega una solicitud de financiamiento nueva,
+Además recibe un aviso cuando llega una solicitud de financiamiento nueva,
 muestra las solicitudes pendientes y evaluadas y permite **aprobar, rechazar o pedir documentos**.
 
 - Las pantallas van dentro del APK; solo viajan los datos (por eso responde rápido).

@@ -22,6 +22,8 @@ function clock(date: Date): string {
   const hours = date.getUTCHours();
   return `${hours % 12 || 12}:${String(date.getUTCMinutes()).padStart(2, "0")} ${hours < 12 ? "a. m." : "p. m."}`;
 }
+/** Fecha de hoy en Santo Domingo (AAAA-MM-DD). */
+export const todayLocal = () => local(new Date().toISOString())!.toISOString().slice(0, 10);
 /** 20 oct 2026, 2:24 p. m. */
 export function dateTime(iso: string): string {
   const date = local(iso);
@@ -75,3 +77,4 @@ export const roleLabels: Record<string, string> = {
   tenant_admin: "Administrador", branch_manager: "Encargado de sucursal", sales: "Ventas", cashier: "Caja", collections: "Cobros",
   auditor: "Auditoría", mdm_operator: "Programador MDM", platform_admin: "Administrador de plataforma",
 };
+export const loanStatusLabels: Record<string, string> = { draft: "Borrador", pending: "Pendiente", approved: "Aprobado", active: "Activo", paid_off: "Pagado", rejected: "Rechazado", cancelled: "Cancelado" };
