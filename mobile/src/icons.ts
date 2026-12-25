@@ -65,4 +65,8 @@ export { default as Phone } from "lucide-react-native/icons/phone";
 export { default as Search } from "lucide-react-native/icons/search";
 export { default as ShieldAlert } from "lucide-react-native/icons/shield-alert";
 export { default as TrendingUp } from "lucide-react-native/icons/trending-up";
+export { default as KeyRound } from "lucide-react-native/icons/key-round";
+export { default as Pencil } from "lucide-react-native/icons/pencil";
+export { default as Save } from "lucide-react-native/icons/save";
+export { default as Store } from "lucide-react-native/icons/store";
 export type { LucideIcon } from "lucide-react-native";

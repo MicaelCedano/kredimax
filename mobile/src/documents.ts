@@ -10,14 +10,20 @@ export function clearOpenedDocuments() {
   try { const dir = folder(); if (dir.exists) dir.delete(); } catch { /* se borra la próxima vez */ }
 }
 
-/** «Cédula de identidad» → «Cedula-de-identidad»: el visor del teléfono muestra el nombre del archivo. */
-const fileName = (label: string) => label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "documento";
-
-/** Descarga un documento privado con la sesión actual y lo abre con el visor de PDF o imágenes del teléfono. */
-export async function openDocument(source: () => FileSource, label: string): Promise<void> {
+/** Carpeta temporal vacía: solo se guarda el último archivo abierto o compartido. */
+export function freshFolder() {
   clearOpenedDocuments();
   const dir = folder();
   dir.create({ intermediates: true, idempotent: true });
+  return dir;
+}
+
+/** «Cédula de identidad» → «Cedula-de-identidad»: el visor del teléfono muestra el nombre del archivo. */
+export const fileName = (label: string) => label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "documento";
+
+/** Descarga un documento privado con la sesión actual y lo abre con el visor de PDF o imágenes del teléfono. */
+export async function openDocument(source: () => FileSource, label: string): Promise<void> {
+  const dir = freshFolder();
   const file = await withFreshSession(source, ({ uri, headers }) => File.downloadFileAsync(uri, dir, { headers, idempotent: true }));
   const bytes = (await file.bytes()).subarray(0, 4);
   const pdf = bytes[0] === 0x25 && bytes[1] === 0x50;

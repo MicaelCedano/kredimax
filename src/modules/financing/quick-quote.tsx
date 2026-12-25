@@ -6,9 +6,8 @@ import { MoneyInput } from "@/components/forms/money-input";
 import { PanelHeading } from "@/components/ui/panel-heading";
 import { Calculator } from "lucide-react";
 import { PrintButton } from "@/components/print-button";
-import { calculateFinancingQuote, downPaymentOptions, effectiveAnnualRatePercent, TERM_ANNUAL_RATE_OVERRIDES, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
-import { groupInstallments } from "@/modules/financing/installment-groups";
-import { firstPaymentDate } from "@/modules/financing/schedule-dates";
+import { downPaymentOptions, effectiveAnnualRatePercent, TERM_ANNUAL_RATE_OVERRIDES, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
+import { quickQuoteRows } from "@/modules/financing/quick-quote-rows";
 import { formatInputElement, formatMoneyInput, normalizeMoneyInput } from "@/modules/financing/input-format";
 import { formatDop } from "@/lib/format-money";
 import { INCOME_CAPACITY_PERCENT } from "@/modules/credit-evaluation/engine";
@@ -29,23 +28,7 @@ export function QuickQuote({ settings, today, canCreate }: { settings: Financing
   const rows = useMemo(() => {
     if (!price) return { items: [], error: "" };
     try {
-      const amount = normalizeMoneyInput(price);
-      const customDown = normalizeMoneyInput(amountInput);
-      if (customDown) {
-        const priceCents = parseMoneyToCents(amount); const downCents = parseMoneyToCents(customDown);
-        const cfg = BigInt(Math.round(Number(settings.downPaymentPercent) * 100));
-        const minCents = (priceCents * (cfg > 0n && cfg < 3000n ? cfg : 3000n) + 5000n) / 10000n;
-        if (downCents < minCents) throw new Error(`El inicial mínimo es ${formatDop((Number(minCents) / 100).toFixed(2))}.`);
-      }
-      const items = settings.allowedTerms.map((months) => {
-        const quote = calculateFinancingQuote({
-          salePrice: amount, deviceCost: amount, downPaymentPercent: down, downPaymentAmount: customDown || undefined,
-          annualRatePercent: settings.annualRatePercent, legalExpenses: settings.legalExpenses,
-          termMonths: months, frequency, firstInstallmentDate: firstPaymentDate(today, frequency), today,
-          recoveryTargetPercent: settings.recoveryTargetPercent, recoveryEnabled: settings.recoveryEnabled,
-        });
-        return { months, quote, groups: groupInstallments(quote.schedule) };
-      });
+      const items = quickQuoteRows(settings, today, { price, down, downAmount: amountInput, frequency });
       return { items, error: "" };
     } catch (error) {
       return { items: [], error: error instanceof Error ? error.message : "No se pudo calcular la cotización." };

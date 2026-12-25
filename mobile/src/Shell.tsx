@@ -10,7 +10,7 @@ import type { Session } from "./storage";
 import { themed, useTheme, type Appearance } from "./theme";
 import { BrandLogo, Button, IconButton } from "./ui";
 
-export type Tab = "home" | "requests" | "customers" | "collections";
+export type Tab = "home" | "requests" | "customers" | "collections" | "quote" | "loans" | "notices" | "receipts" | "catalog" | "reports" | "profile";
 /** Abre una sección de la web en el navegador del teléfono. */
 export const openWeb = (path: string) => { Linking.openURL(webUrl(path)).catch(() => undefined); };
 
@@ -18,15 +18,17 @@ const tabs: { key: Tab; label: string; icon: LucideIcon }[] = [
   { key: "home", label: "Inicio", icon: LayoutDashboard }, { key: "requests", label: "Solicitudes", icon: ClipboardList },
   { key: "customers", label: "Clientes", icon: Users }, { key: "collections", label: "Cobros", icon: CircleDollarSign },
 ];
-// Mismo menú y mismo orden que src/lib/navigation.ts. Las secciones que la app no tiene se abren en la web.
+// Mismo menú y mismo orden que src/lib/navigation.ts. Estas están en la app; las de abajo se abren en la web.
+const sections: { key: Tab; label: string; icon: LucideIcon; admin?: boolean }[] = [
+  { key: "quote", label: "Cotizador", icon: Calculator }, { key: "loans", label: "Financiamientos", icon: BriefcaseBusiness },
+  { key: "notices", label: "Avisos WhatsApp", icon: MessageCircle }, { key: "receipts", label: "Recibos", icon: ReceiptText },
+  { key: "catalog", label: "Catálogo", icon: Package, admin: true }, { key: "reports", label: "Reportes", icon: BarChart3 }, { key: "profile", label: "Mi perfil", icon: UserRound },
+];
 const webSections: { label: string; path: string; icon: LucideIcon; admin?: boolean }[] = [
-  { label: "Cotizador", path: "/cotizador", icon: Calculator },
-  { label: "Financiamientos", path: "/financiamientos", icon: BriefcaseBusiness },
-  { label: "Avisos WhatsApp", path: "/avisos", icon: MessageCircle }, { label: "Recibos", path: "/recibos", icon: ReceiptText },
   { label: "Cuadre de cajas", path: "/cajas", icon: ClipboardList }, { label: "Dispositivos", path: "/dispositivos", icon: Smartphone },
-  { label: "Catálogo", path: "/catalogo", icon: Package, admin: true }, { label: "MDM", path: "/mdm", icon: LockKeyhole, admin: true },
-  { label: "Reportes", path: "/reportes", icon: BarChart3 }, { label: "Auditoría", path: "/auditoria", icon: ScrollText, admin: true },
-  { label: "Usuarios", path: "/usuarios", icon: Users, admin: true }, { label: "Mi perfil", path: "/perfil", icon: UserRound },
+  { label: "MDM", path: "/mdm", icon: LockKeyhole, admin: true },
+  { label: "Auditoría", path: "/auditoria", icon: ScrollText, admin: true },
+  { label: "Usuarios", path: "/usuarios", icon: Users, admin: true },
   { label: "Configuración", path: "/configuracion", icon: Settings2, admin: true },
 ];
 const appearances: { value: Appearance; label: string; icon: LucideIcon }[] = [
@@ -74,7 +76,7 @@ export function BottomNav({ tab, pending, onTab, menuOpen, onMenu }: { tab: Tab;
     <View pointerEvents="box-none" style={[s.navWrap, { bottom: 12 + insets.bottom, left: 14 + insets.left, right: 14 + insets.right }]}>
       <View style={s.nav}>
         {tabs.map(({ key, label, icon }) => item(label, icon, tab === key && !menuOpen, () => onTab(key), key === "requests" ? pending : 0))}
-        {item("Más", MoreHorizontal, menuOpen, onMenu)}
+        {item("Más", MoreHorizontal, menuOpen || sections.some(({ key }) => key === tab), onMenu)}
       </View>
     </View>
   );
@@ -96,7 +98,7 @@ export function MoreMenu({ visible, session, company, tab, onTab, onClose, onLog
         <View style={s.drawerTop}><Text style={s.brand}>Kredi<Text style={{ color: c.accent }}>Max</Text></Text><IconButton icon={X} label="Cerrar navegación" onPress={onClose} /></View>
         <ScrollView contentContainerStyle={{ paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
           <View style={s.context}><Text style={s.contextName}>{session.name}</Text><Text style={s.contextText}>{company}</Text><Text style={s.contextText}>{roleLabels[session.role] ?? "Usuario"}</Text></View>
-          {tabs.map(({ key, label, icon: Icon }) => {
+          {[...tabs, ...sections.filter((item) => admin || !item.admin)].map(({ key, label, icon: Icon }) => {
             const active = tab === key;
             return <Pressable key={key} accessibilityRole="button" onPress={() => { onTab(key); onClose(); }} style={[s.navLink, active && { backgroundColor: c.accentSoft }]}><Icon size={18} strokeWidth={1.7} color={active ? c.accent : c.secondary} /><Text style={[s.navLinkText, active && { color: c.accent, fontWeight: "600" }]}>{label}</Text></Pressable>;
           })}

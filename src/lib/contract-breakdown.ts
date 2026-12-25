@@ -58,3 +58,19 @@ export function getContractBreakdownBySequence(
 
   return result.size === installments.length ? result : new Map();
 }
+
+/** Total de un componente del contrato (interés, gastos, ajuste): el guardado o la suma de su cronograma. */
+export function quoteComponentCents(terms: unknown, topLevelKey: string, scheduleKey: string) {
+  const snapshot = asRecord(terms);
+  if (!snapshot) return null;
+  const topLevel = cents(snapshot[topLevelKey]);
+  if (topLevel !== null) return topLevel;
+  if (!Array.isArray(snapshot.schedule) || snapshot.schedule.length === 0) return null;
+  let total = 0n;
+  for (const rawRow of snapshot.schedule) {
+    const amount = cents(asRecord(rawRow)?.[scheduleKey]);
+    if (amount === null) return null;
+    total += amount;
+  }
+  return total;
+}

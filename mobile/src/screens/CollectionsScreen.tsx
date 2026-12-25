@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { ApiError, customerPhotoSource, fetchCollectionAccounts, fetchCollections, type CollectionAccount, type CollectionAccounts, type Collections } from "../api";
 import { count, dateOnly, dateTime, money, slashDate } from "../format";
-import { ArrowUpRight, CalendarClock, CircleAlert, ReceiptText, Search, type LucideIcon } from "../icons";
+import { ArrowRight, ArrowUpRight, CalendarClock, CircleAlert, ReceiptText, Search, type LucideIcon } from "../icons";
+import { useNav } from "../nav";
 import { NAV_SPACE, openWeb } from "../Shell";
 import { themed, useTheme } from "../theme";
 import { Button, CustomerLabel, EmptyState, IconButton, Input, Notice, PageTitle, Pager, Panel, PanelHeading, Select, StatusBadge } from "../ui";
@@ -22,6 +23,7 @@ const sections: { key: Section; label: string }[] = [{ key: "installments", labe
 export function CollectionsScreen({ onCustomer }: { onCustomer: (id: string) => void }) {
   const s = useStyles();
   const { c } = useTheme();
+  const { open } = useNav();
   const [section, setSection] = useState<Section>("installments");
   const [data, setData] = useState<Collections | null>(cache);
   const [pages, setPages] = useState({ installments: 1, payments: 1 });
@@ -124,7 +126,7 @@ export function CollectionsScreen({ onCustomer }: { onCustomer: (id: string) => 
                 <CustomerLabel name={row.customerName} />
                 <View style={s.between}><Text style={s.small}>{dateTime(row.receivedAt)}</Text><StatusBadge status={row.reversed ? "reversed" : "registered"} label={row.reversed ? "Revertido" : "Registrado"} /></View>
                 <View style={s.between}><Text style={s.payment}>{money(row.amount)}</Text><Text style={[s.small, { flexShrink: 1, textAlign: "right" }]}>{row.method}{row.reference ? `\n${row.reference}` : ""}</Text></View>
-                <Pressable accessibilityRole="link" onPress={() => openWeb(`/recibos/${row.id}`)} hitSlop={10} style={s.receipt}><Text style={s.link}>Ver recibo</Text><ArrowUpRight size={14} color={c.accent} /></Pressable>
+                <Pressable accessibilityRole="button" onPress={() => open({ kind: "receipt", id: row.id })} hitSlop={10} style={s.receipt}><Text style={s.link}>Ver recibo</Text><ArrowRight size={14} color={c.accent} /></Pressable>
               </View>
             )) : <EmptyState title="Todavía no hay pagos" description="Aquí aparecerá el historial cuando se registre el primer pago." />}
             {data.payments.count > 0 ? <Pager page={data.payments.page} pages={data.payments.pages} onPage={(page) => setPages({ ...pages, payments: page })} /> : null}

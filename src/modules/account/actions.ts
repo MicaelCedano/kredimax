@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient, isUserProvisioningConfigured } from "@/lib/supabase/admin";
 import { getTenantAccess } from "@/lib/security/tenant-access";
+import { passwordProblem, replacePassword } from "@/modules/account/password.server";
 import { securityKeyState } from "@/modules/security-keys/catalog";
 
 export type AccountActionState = { state: string } | null;
@@ -26,24 +26,13 @@ export async function updateOwnProfile(_previous: AccountActionState, form: Form
 
 export async function changeOwnPassword(_previous: AccountActionState, form: FormData): Promise<AccountActionState> {
   const current = value(form,"currentPassword"), password = value(form,"password"), confirmation = value(form,"confirmation");
-  if (!current || current.length>256 || password.length<12 || password.length>256 || password!==confirmation) return {state:"invalid-password"};
-  if (current===password) return {state:"same-password"};
+  const problem=passwordProblem(current,password,confirmation);
+  if (problem) return {state:problem};
   const client = await createSupabaseServerClient();
   const {data,error} = await client.auth.getUser();
   if (error || !data.user?.email) redirect("/login");
-  const url=process.env.NEXT_PUBLIC_SUPABASE_URL, key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return {state:"unavailable"};
-  const verifier=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
-  try {
-    const verified=await verifier.auth.signInWithPassword({email:data.user.email,password:current});
-    if (verified.error) return {state:verified.error.status && verified.error.status>=500 ? "unavailable" : "current-password-invalid"};
-    if (verified.data.user?.id!==data.user.id) return {state:"current-password-invalid"};
-    const updated=await verifier.auth.updateUser({password,current_password:current});
-    if (updated.error) return {state:"password-save-error"};
-  } finally {
-    // This short-lived verification session never replaces the browser's cookies.
-    await verifier.auth.signOut({scope:"local"});
-  }
+  const changed=await replacePassword({id:data.user.id,email:data.user.email},current,password);
+  if (changed!=="updated") return {state:changed};
   await client.auth.signOut({scope:"local"});
   redirect("/login?error=password-updated");
 }
