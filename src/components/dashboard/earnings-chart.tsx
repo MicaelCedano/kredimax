@@ -14,7 +14,7 @@ const RANGES = [
   { key: "3M", label: "3M", days: 90, text: "los últimos 3 meses" },
   { key: "6M", label: "6M", days: 180, text: "los últimos 6 meses" },
   { key: "1A", label: "1A", days: 365, text: "el último año" },
-  { key: "MAX", label: "MAX", days: 0, text: "en total" },
+  { key: "MAX", label: "MAX", days: 0, text: "total" },
 ] as const;
 
 const DAY = 86_400_000;

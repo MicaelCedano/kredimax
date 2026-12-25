@@ -27,6 +27,7 @@ export async function GET(request: Request) {
   });
   return mobileJson({
     invested: Number(extras.invested ?? 0) || 0,
+    accrued: Math.round((extras.earnings ?? []).reduce((sum, row) => sum + (Number(row.profit) || 0), 0) * 100) / 100,
     todayProfit: days[days.length - 1].profit,
     periodProfit: Math.round(days.reduce((sum, day) => sum + day.profit, 0) * 100) / 100,
     periodDays: DAYS,

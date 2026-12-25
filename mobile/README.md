@@ -30,4 +30,4 @@ cd mobile && npm ci && npx expo start
 
 ## Widget de ganancias
 Mantén presionada la pantalla de inicio > Widgets > "Kredimax Ganancias". Muestra la gráfica de los últimos 7 días, la ganancia de hoy
-y el total invertido (mismos datos que el inicio web, `/api/movil/ganancias`, requiere el permiso `reports.read`). Se actualiza cada ~30 min; al tocarlo abre la app.
+y el capital más el interés generado (mismos datos que el inicio web, `/api/movil/ganancias`, requiere el permiso `reports.read`). Se actualiza cada ~30 min; al tocarlo abre la app.

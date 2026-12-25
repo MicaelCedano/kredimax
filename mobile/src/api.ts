@@ -119,7 +119,7 @@ export const fetchBoard = (page: number, seller: string) => authed<ApplicationBo
 export const fetchApplication = (id: string) => authed<ApplicationDetail>(`/api/movil/solicitudes/${id}`);
 export const reviewApplication = (id: string, payload: ReviewPayload) => authed<{ ok: true }>(`/api/movil/solicitudes/${id}/revision`, { method: "POST", body: payload });
 
-export type Earnings = { invested: number; todayProfit: number; periodProfit: number; periodDays: number; days: { d: string; profit: number }[]; updatedAt: string };
+export type Earnings = { invested: number; accrued?: number; todayProfit: number; periodProfit: number; periodDays: number; days: { d: string; profit: number }[]; updatedAt: string };
 export const fetchEarnings = () => authed<Earnings>("/api/movil/ganancias");
 
 /** Para mostrar un documento con <Image>: dirección y cabeceras con la sesión actual. */
