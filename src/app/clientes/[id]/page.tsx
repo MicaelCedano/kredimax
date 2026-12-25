@@ -30,7 +30,7 @@ import { NoticeWhatsapp } from "@/modules/notices/notice-whatsapp";
 import { loadNoticeData } from "@/modules/notices/data.server";
 import { updateCustomer } from "@/modules/customers/actions";
 import { CreditProfilePanel } from "@/modules/credit-evaluation/credit-profile-panel";
-import { evaluateCustomerCredit } from "@/modules/credit-evaluation/engine";
+import { evaluateCustomerFile, resolveCustomerFile } from "@/modules/credit-evaluation/customer-evaluation";
 import {
   loadCustomerInternalHistory,
   loadTenantCreditPolicy,
@@ -39,12 +39,6 @@ import {
 import { CustomerLabel } from "@/components/ui/status-badge";
 import { CustomerLevelPanel } from "@/modules/levels/customer-level-panel";
 import { loadCustomerLevelProfile, loadLevelProgram } from "@/modules/levels/data.server";
-
-type ApplicantSnapshot = {
-  employer?: string | null;
-  monthlyIncome?: string | number | null;
-  reference?: { name?: string | null; phone?: string | null; identityNumber?: string | null } | null;
-};
 
 function toGoogleMapsUrl(raw: string): string {
   const trimmed = raw.trim();
@@ -134,86 +128,9 @@ export default async function CustomerDetailPage({
       !writeAccess.membership.branch_id ||
       customer.branch_id === writeAccess.membership.branch_id);
 
-  const applicantFallback = (applications ?? [])
-    .map((app) => (app.quote_snapshot as { applicant?: ApplicantSnapshot } | null)?.applicant)
-    .find(
-      (app) =>
-        app && (app.employer || app.monthlyIncome || app.reference?.name || app.reference?.phone),
-    );
-
-  const employer = customer.employer || applicantFallback?.employer || null;
-  const monthlyIncome =
-    customer.monthly_income !== null && customer.monthly_income !== undefined
-      ? String(customer.monthly_income)
-      : applicantFallback?.monthlyIncome !== null &&
-          applicantFallback?.monthlyIncome !== undefined &&
-          String(applicantFallback.monthlyIncome).trim() !== ""
-        ? String(applicantFallback.monthlyIncome)
-        : null;
-  const verifiedMonthlyIncome =
-    customer.verified_monthly_income !== null && customer.verified_monthly_income !== undefined
-      ? String(customer.verified_monthly_income)
-      : null;
-  const otherVerifiableIncome =
-    customer.other_verifiable_income !== null && customer.other_verifiable_income !== undefined
-      ? String(customer.other_verifiable_income)
-      : null;
-  const essentialMonthlyExpenses =
-    customer.essential_monthly_expenses !== null &&
-    customer.essential_monthly_expenses !== undefined
-      ? String(customer.essential_monthly_expenses)
-      : null;
-  const existingMonthlyDebts =
-    customer.existing_monthly_debts !== null && customer.existing_monthly_debts !== undefined
-      ? String(customer.existing_monthly_debts)
-      : null;
-  const verifiedMonthlyDebts =
-    customer.verified_monthly_debts !== null && customer.verified_monthly_debts !== undefined
-      ? String(customer.verified_monthly_debts)
-      : null;
-  const monthlyRentExpense =
-    customer.monthly_rent_expense !== null && customer.monthly_rent_expense !== undefined
-      ? String(customer.monthly_rent_expense)
-      : null;
-
-  const referenceName = customer.reference_name || applicantFallback?.reference?.name || null;
-  const referencePhone = customer.reference_phone || applicantFallback?.reference?.phone || null;
-  const referenceIdentityNumber = customer.reference_identity_number || applicantFallback?.reference?.identityNumber || null;
-  const referenceSummary =
-    referenceName || referencePhone || referenceIdentityNumber
-      ? [referenceName, referencePhone, referenceIdentityNumber ? `Cédula: ${referenceIdentityNumber}` : null].filter(Boolean).join(" · ")
-      : "No registrada";
-
-  const evaluation = evaluateCustomerCredit(
-    {
-      identityNumber: customer.identity_number,
-      phone: customer.phone,
-      address: customer.address,
-      occupation: customer.occupation,
-      employmentType: customer.employment_type,
-      employer,
-      employmentTenureMonths: customer.employment_tenure_months,
-      declaredMonthlyIncome: monthlyIncome,
-      verifiedMonthlyIncome,
-      otherVerifiableIncome,
-      essentialMonthlyExpenses,
-      existingMonthlyDebts,
-      verifiedMonthlyDebts,
-      dependentsCount: customer.dependents_count,
-      housingType: customer.housing_type,
-      monthlyRentExpense,
-      referenceName,
-      referencePhone,
-      workReferenceName: customer.work_reference_name,
-      workReferencePhone: customer.work_reference_phone,
-      incomeVerificationStatus: customer.income_verification_status,
-      identityVerificationStatus: customer.identity_verification_status,
-      employmentVerificationStatus: customer.employment_verification_status,
-      financialDataConsent: customer.financial_data_consent,
-    },
-    internalHistory,
-    policy,
-  );
+  const file = resolveCustomerFile(customer, applications);
+  const { employer, monthlyIncome, verifiedMonthlyIncome, otherVerifiableIncome, essentialMonthlyExpenses, existingMonthlyDebts, verifiedMonthlyDebts, monthlyRentExpense, referenceName, referencePhone, referenceIdentityNumber, referenceSummary } = file;
+  const evaluation = evaluateCustomerFile(customer, file, internalHistory, policy);
 
   const historyList = (evaluationRows ?? []) as StoredCreditEvaluationRow[];
   const latestSavedAt = historyList[0]?.created_at ?? null;

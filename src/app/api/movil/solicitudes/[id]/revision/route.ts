@@ -19,8 +19,8 @@ const messages: Record<Exclude<ReviewOutcome, "ok">, [number, string]> = {
   "review-invalid": [400, "Revisa los datos de la decisión."],
   "review-note-required": [422, "Escribe una nota para rechazar o pedir documentos."],
   "additional-charge-approval-required": [422, "El ajuste propuesto requiere categoría, soporte y confirmación expresa."],
-  "recovery-review-required": [422, "La recuperación estimada no llega a la meta. Apruébala desde la web."],
-  "device-not-in-inventory": [422, "El equipo aún no está asociado al inventario. Apruébala desde la web."],
+  "recovery-review-required": [422, "No se puede aprobar: la recuperación estimada no llega a la meta configurada."],
+  "device-not-in-inventory": [422, "No se puede aprobar todavía: el equipo no está en el inventario. Regístralo desde la web."],
   // La app muestra este texto tal cual; en Chrome del teléfono la llave se lee por NFC o USB.
   "security-key-required": [403, "Esta aprobación necesita tu llave de seguridad. Entra a kredimax.com.do desde el navegador y apruébala ahí."],
   "review-error": [409, "No se pudo registrar la decisión. Puede que otra persona ya la haya revisado."],

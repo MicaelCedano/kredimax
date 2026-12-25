@@ -1,4 +1,5 @@
 import { getMobileAccess, mobileAccessError, mobileJson } from "@/lib/mobile/access.server";
+import { applicationColumns, returningCustomers, toApplicationItem, type ApplicationRow } from "@/lib/mobile/applications";
 import { isoDateInTimeZone } from "@/lib/business-date";
 import type { LevelStats } from "@/modules/levels/data.server";
 
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
   if (!access.ok) return mobileAccessError(access.reason);
   const tenantId = access.membership.tenant_id;
   const today = isoDateInTimeZone(new Date());
-  const [summaryResult, extrasResult, tenantResult, branchResult, levelResult] = await Promise.all([
+  const [summaryResult, extrasResult, tenantResult, branchResult, levelResult, pendingResult] = await Promise.all([
     access.supabase.rpc("tenant_dashboard_summary", { p_tenant_id: tenantId, p_from_date: addDays(today, -30), p_to_date: today }),
     access.supabase.rpc("tenant_dashboard_extras", { p_tenant_id: tenantId }),
     access.supabase.from("tenants").select("name").eq("id", tenantId).maybeSingle(),
@@ -36,10 +37,14 @@ export async function GET(request: Request) {
       ? access.supabase.from("branches").select("name").eq("id", access.membership.branch_id).maybeSingle()
       : Promise.resolve({ data: null }),
     access.supabase.rpc("tenant_level_stats", { p_tenant_id: tenantId }),
+    access.supabase.from("credit_applications").select(applicationColumns, { count: "exact" })
+      .eq("tenant_id", tenantId).in("status", ["pending", "documents_requested"]).order("created_at", { ascending: false }).limit(3),
   ]);
   if (summaryResult.error || !summaryResult.data || typeof summaryResult.data !== "object" || extrasResult.error || !extrasResult.data || typeof extrasResult.data !== "object") {
     return mobileJson({ error: "No se pudo cargar el resumen." }, 503);
   }
+  const pendingRows = (pendingResult.data ?? []) as ApplicationRow[];
+  const returning = await returningCustomers(access.supabase, tenantId, pendingRows.map((row) => row.customer_id));
   const summary = summaryResult.data as Summary;
   const extras = extrasResult.data as Extras;
   const num = (value: unknown) => Number(value ?? 0) || 0;
@@ -64,6 +69,8 @@ export async function GET(request: Request) {
     downPayments: num(extras.downPayments),
     installmentPayments: num(extras.installmentPayments),
     applications: num(summary.applications),
+    // Lo que espera una decisión va primero en el inicio de la app. Null si no se pudo consultar.
+    pending: pendingResult.error ? null : { count: pendingResult.count ?? 0, items: pendingRows.map((row) => toApplicationItem(row, returning)) },
     levelStats: !levelResult.error && levelResult.data && typeof levelResult.data === "object" ? (levelResult.data as LevelStats) : null,
     todayProfit: days[days.length - 1].profit,
     periodProfit: Math.round(days.reduce((sum, day) => sum + day.profit, 0) * 100) / 100,

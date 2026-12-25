@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiError, documentImageSource, fetchApplication, reviewApplication, type ApplicationDetail, type ReviewPayload, type ScheduleRow } from "../api";
+import { ApiError, businessDocumentSource, documentImageSource, fetchApplication, reviewApplication, type ApplicationDetail, type FileSource, type ReviewPayload, type ScheduleRow } from "../api";
 import { dateOnly, dateTime, dayOf, eventLabels, frequencyLabel, longDay, money, statusLabels } from "../format";
 import { AlertTriangle, ArrowLeft, ArrowUpRight, CheckCircle2, ClipboardCheck, FileClock, ShieldCheck, Smartphone, UserRound } from "../icons";
+import { openDocument } from "../documents";
 import { openWeb } from "../Shell";
 import { themed, useTheme } from "../theme";
-import { Button, CustomerLabel, Field, Input, Line, Notice, PageTitle, Panel, SectionTitle, StatusBadge } from "../ui";
+import { Button, CustomerLabel, Field, Input, Line, Notice, PageTitle, Panel, SectionTitle, StatusBadge, Tag } from "../ui";
 
 type Decision = ReviewPayload["decision"];
 const decisionText: Record<Decision, { title: string; confirm: string; kind: "positive" | "danger" | "primary"; noteRequired: boolean; hint: string }> = {
@@ -17,7 +18,7 @@ const decisionText: Record<Decision, { title: string; confirm: string; kind: "po
 const documentTypes = [["cedula", "Cédula de identidad"], ["carta_trabajo", "Carta de trabajo"], ["contrato_firmado", "Contrato firmado"]] as const;
 
 /** Mismas secciones y orden que la ficha /solicitudes/[id] de la web. */
-export function DetailScreen({ id, onBack, onDone, embedded }: { id: string; onBack: () => void; onDone: (message: string) => void; embedded?: boolean }) {
+export function DetailScreen({ id, onBack, onDone, onCustomer, embedded }: { id: string; onCustomer: (id: string) => void; onBack: () => void; onDone: (message: string) => void; embedded?: boolean }) {
   const s = useStyles();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
@@ -25,6 +26,15 @@ export function DetailScreen({ id, onBack, onDone, embedded }: { id: string; onB
   const [error, setError] = useState<string | null>(null);
   const [decision, setDecision] = useState<Decision | null>(null);
   const [preview, setPreview] = useState<{ docId: string; label: string } | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+
+  async function openFile(key: string, source: () => FileSource) {
+    if (opening) return;
+    setOpening(key);
+    try { await openDocument(source); }
+    catch { Alert.alert("No se pudo abrir el documento", "Revisa tu internet y que el teléfono tenga una app para ver este tipo de archivo."); }
+    finally { setOpening(null); }
+  }
 
   const load = useCallback(async () => {
     try { setData(await fetchApplication(id)); setError(null); }
@@ -42,14 +52,14 @@ export function DetailScreen({ id, onBack, onDone, embedded }: { id: string; onB
         {data && f ? <>
           <View style={{ gap: 12 }}>
             <PageTitle title={data.customer.name} description={`Solicitud ${data.id.slice(0, 8).toUpperCase()} · Creada ${longDay(data.createdAt)}`} />
-            <View style={{ flexDirection: "row" }}><StatusBadge status={data.status} label={statusLabels[data.status] ?? data.status} /></View>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><StatusBadge status={data.status} label={statusLabels[data.status] ?? data.status} />{data.customer.isNew ? <Tag tone="accent" label="Cliente nuevo" /> : null}</View>
             <Text style={s.small}>Vendedor que registró la solicitud: <Text style={{ fontWeight: "600", color: c.secondary }}>{data.sellerName ?? "Usuario registrado"}</Text></Text>
           </View>
           {data.webOnlyReason && data.canReview ? <Notice text={data.webOnlyReason} /> : null}
 
           <Panel flush>
             <View style={s.section}>
-              <SectionTitle icon={UserRound}>Cliente</SectionTitle>
+              <SectionTitle icon={UserRound} right={data.customer.id ? <CustomerLink label="Ver ficha" onPress={() => onCustomer(data.customer.id!)} /> : null}>Cliente</SectionTitle>
               <CustomerLabel name={data.customer.name} />
               <View style={{ gap: 16 }}>
                 <Field label="Documento" value={data.customer.identityNumber} />
@@ -89,8 +99,8 @@ export function DetailScreen({ id, onBack, onDone, embedded }: { id: string; onB
                     const isImage = doc.contentType?.startsWith("image/");
                     return (
                       <View key={doc.id} style={{ width: 112 }}>
-                        <Pressable accessibilityRole="button" accessibilityLabel={isImage ? `Ver ${doc.label}` : `Abrir ${doc.label} en la web`} onPress={() => isImage ? setPreview({ docId: doc.id, label: doc.label }) : openWeb(`/solicitudes/${data.id}`)}>
-                          {isImage ? <Image source={documentImageSource(data.id, doc.id)} style={s.thumb} resizeMode="cover" /> : <View style={[s.thumb, s.pdf]}><Text style={{ fontWeight: "700", color: c.muted }}>PDF</Text><Text style={s.tiny}>Abrir en la web</Text></View>}
+                        <Pressable accessibilityRole="button" accessibilityLabel={isImage ? `Ver ${doc.label}` : `Abrir ${doc.label}`} onPress={() => isImage ? setPreview({ docId: doc.id, label: doc.label }) : openFile(doc.id, () => documentImageSource(data.id, doc.id))}>
+                          {isImage ? <Image source={documentImageSource(data.id, doc.id)} style={s.thumb} resizeMode="cover" /> : <View style={[s.thumb, s.pdf]}>{opening === doc.id ? <ActivityIndicator color={c.accent} /> : <Text style={{ fontWeight: "700", color: c.muted }}>PDF</Text>}<Text style={s.tiny}>{opening === doc.id ? "Abriendo…" : "Toca para abrir"}</Text></View>}
                         </Pressable>
                         <Text style={[s.tiny, { marginTop: 6 }]}>Subido el {dayOf(doc.createdAt)}</Text>
                       </View>
@@ -105,11 +115,18 @@ export function DetailScreen({ id, onBack, onDone, embedded }: { id: string; onB
             <Panel>
               <SectionTitle>Fuente de ingresos</SectionTitle>
               <Text style={[s.fieldText, { marginTop: 8 }]}>{data.income.label}</Text>
-              {data.income.documents.map((doc) => <View key={doc.label} style={{ marginTop: 12 }}><Line label={doc.label} value={doc.state} /></View>)}
+              {data.income.documents.map((doc) => {
+                const field = doc.field;
+                return field ? (
+                  <Pressable key={doc.label} accessibilityRole="button" accessibilityLabel={`Abrir ${doc.label}`} onPress={() => openFile(field, () => businessDocumentSource(data.id, field))} style={[s.quota, { minHeight: 44 }]}>
+                    <Text style={[s.small, { flex: 1 }]}>{doc.label}</Text>{opening === field ? <ActivityIndicator color={c.accent} /> : <Text style={s.link}>{doc.state}</Text>}
+                  </Pressable>
+                ) : <View key={doc.label} style={{ marginTop: 12 }}><Line label={doc.label} value={doc.state} /></View>;
+              })}
             </Panel>
           ) : null}
 
-          <EvaluationPanel data={data} />
+          <EvaluationPanel data={data} onCustomer={onCustomer} />
           <SchedulePanel rows={f.schedule} caption={`Condiciones guardadas · ${f.termMonths ?? "—"} meses · ${f.frequency === "fortnightly" ? "Quincenal" : "Mensual"}`} />
 
           <Panel>
@@ -171,7 +188,13 @@ export function DetailScreen({ id, onBack, onDone, embedded }: { id: string; onB
   );
 }
 
-function EvaluationPanel({ data }: { data: ApplicationDetail }) {
+function CustomerLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const s = useStyles();
+  const { c } = useTheme();
+  return <Pressable accessibilityRole="button" onPress={onPress} hitSlop={12} style={s.back}><Text style={s.link}>{label}</Text><ArrowUpRight size={14} color={c.accent} /></Pressable>;
+}
+
+function EvaluationPanel({ data, onCustomer }: { data: ApplicationDetail; onCustomer: (id: string) => void }) {
   const s = useStyles();
   const { c } = useTheme();
   const ev = data.evaluation;
@@ -200,6 +223,7 @@ function EvaluationPanel({ data }: { data: ApplicationDetail }) {
       {ev.positiveDrivers.length ? <Text style={[s.drivers, { color: c.positive }]}>+ {ev.positiveDrivers.join("\n+ ")}</Text> : null}
       {ev.negativeDrivers.length ? <Text style={[s.drivers, { color: c.danger }]}>− {ev.negativeDrivers.join("\n− ")}</Text> : null}
       {ev.missingFields.length ? <Text style={[s.drivers, { color: c.warning }]}>Faltan datos: {ev.missingFields.join(", ")}</Text> : null}
+      {data.customer.id ? <View style={{ marginTop: 16 }}><CustomerLink label="Abrir perfil crediticio completo" onPress={() => onCustomer(data.customer.id!)} /></View> : null}
     </Panel>
   );
 }

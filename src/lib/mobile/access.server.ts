@@ -34,11 +34,16 @@ export async function getMobileAccess(request: Request, permission: string) {
   return resolveTenantAccess(supabase, userId, tenantId, permission);
 }
 
-export function mobileAccessError(reason: string) {
+export function mobileAccessError(reason: string, forbidden = "Tu usuario no tiene permiso para aprobar solicitudes.") {
   const status = reason === "unauthenticated" ? 401 : reason === "unavailable" ? 503 : reason === "tenant-selection-required" ? 409 : 403;
   const message = reason === "unauthenticated" ? "Tu sesión venció. Inicia sesión otra vez."
     : reason === "unavailable" ? "No se pudo consultar el servidor. Inténtalo otra vez."
     : reason === "tenant-selection-required" ? "Tu usuario pertenece a varias empresas."
-    : "Tu usuario no tiene permiso para aprobar solicitudes.";
+    : forbidden;
   return mobileJson({ error: message, reason }, status);
+}
+
+/** Número de página de la consulta, con los mismos límites que la web. */
+export function pageParam(value: string | null) {
+  return Math.max(1, Math.min(100_000, Number.parseInt(value ?? "1", 10) || 1));
 }
