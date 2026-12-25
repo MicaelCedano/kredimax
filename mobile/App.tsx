@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Alert, AppState, BackHandler, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, AppState, BackHandler, Keyboard, Text, useWindowDimensions, View } from "react-native";
 import * as Notifications from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -83,6 +83,8 @@ function Main() {
   }, [lastResponse, session]);
 
   // Atrás: de la ficha a donde estaba, de una sección a Inicio, y luego sale de la app.
+  // Al cerrar el teclado se suelta el campo; si no, Android lo vuelve a abrir al regresar de otra ficha.
+  useEffect(() => { const sub = Keyboard.addListener("keyboardDidHide", () => Keyboard.dismiss()); return () => sub.remove(); }, []);
   useEffect(() => {
     if (!session || (tab === "home" && !openId && !sheets.length)) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => { if (sheets.length) setSheets(sheets.slice(0, -1)); else if (openId) setOpenId(null); else setTab("home"); return true; });
