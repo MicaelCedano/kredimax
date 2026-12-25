@@ -28,10 +28,10 @@ export function DetailScreen({ id, onBack, onDone, onCustomer, embedded }: { id:
   const [preview, setPreview] = useState<{ docId: string; label: string } | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
 
-  async function openFile(key: string, source: () => FileSource) {
+  async function openFile(key: string, label: string, source: () => FileSource) {
     if (opening) return;
     setOpening(key);
-    try { await openDocument(source); }
+    try { await openDocument(source, label); }
     catch { Alert.alert("No se pudo abrir el documento", "Revisa tu internet y que el teléfono tenga una app para ver este tipo de archivo."); }
     finally { setOpening(null); }
   }
@@ -99,7 +99,7 @@ export function DetailScreen({ id, onBack, onDone, onCustomer, embedded }: { id:
                     const isImage = doc.contentType?.startsWith("image/");
                     return (
                       <View key={doc.id} style={{ width: 112 }}>
-                        <Pressable accessibilityRole="button" accessibilityLabel={isImage ? `Ver ${doc.label}` : `Abrir ${doc.label}`} onPress={() => isImage ? setPreview({ docId: doc.id, label: doc.label }) : openFile(doc.id, () => documentImageSource(data.id, doc.id))}>
+                        <Pressable accessibilityRole="button" accessibilityLabel={isImage ? `Ver ${doc.label}` : `Abrir ${doc.label}`} onPress={() => isImage ? setPreview({ docId: doc.id, label: doc.label }) : openFile(doc.id, doc.label, () => documentImageSource(data.id, doc.id))}>
                           {isImage ? <Image source={documentImageSource(data.id, doc.id)} style={s.thumb} resizeMode="cover" /> : <View style={[s.thumb, s.pdf]}>{opening === doc.id ? <ActivityIndicator color={c.accent} /> : <Text style={{ fontWeight: "700", color: c.muted }}>PDF</Text>}<Text style={s.tiny}>{opening === doc.id ? "Abriendo…" : "Toca para abrir"}</Text></View>}
                         </Pressable>
                         <Text style={[s.tiny, { marginTop: 6 }]}>Subido el {dayOf(doc.createdAt)}</Text>
@@ -118,7 +118,7 @@ export function DetailScreen({ id, onBack, onDone, onCustomer, embedded }: { id:
               {data.income.documents.map((doc) => {
                 const field = doc.field;
                 return field ? (
-                  <Pressable key={doc.label} accessibilityRole="button" accessibilityLabel={`Abrir ${doc.label}`} onPress={() => openFile(field, () => businessDocumentSource(data.id, field))} style={[s.quota, { minHeight: 44 }]}>
+                  <Pressable key={doc.label} accessibilityRole="button" accessibilityLabel={`Abrir ${doc.label}`} onPress={() => openFile(field, doc.label, () => businessDocumentSource(data.id, field))} style={[s.quota, { minHeight: 44 }]}>
                     <Text style={[s.small, { flex: 1 }]}>{doc.label}</Text>{opening === field ? <ActivityIndicator color={c.accent} /> : <Text style={s.link}>{doc.state}</Text>}
                   </Pressable>
                 ) : <View key={doc.label} style={{ marginTop: 12 }}><Line label={doc.label} value={doc.state} /></View>;

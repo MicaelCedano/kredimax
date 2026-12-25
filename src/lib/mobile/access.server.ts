@@ -43,6 +43,21 @@ export function mobileAccessError(reason: string, forbidden = "Tu usuario no tie
   return mobileJson({ error: message, reason }, status);
 }
 
+/**
+ * Si la lista se acortó y la página pedida ya no existe, devuelve la última en vez de un error o una lista vacía.
+ * PostgREST responde PGRST103 cuando el rango empieza después del final; las funciones SQL devuelven cero filas.
+ */
+export async function lastValidPage<T extends { error: { code?: string } | null }>(page: number, size: number, run: (page: number) => PromiseLike<T>, countOf: (result: T) => number | null | undefined) {
+  const result = await run(page);
+  const missing = result.error?.code === "PGRST103";
+  if (page === 1 || (result.error && !missing)) return { result, page };
+  const first = missing ? await run(1) : result;
+  const last = pageCount(countOf(first), size);
+  if (first.error || page <= last) return { result: first, page: first.error ? 1 : page };
+  return { result: await run(last), page: last };
+}
+export const pageCount = (count: number | null | undefined, size: number) => Math.max(1, Math.ceil((count ?? 0) / size));
+
 /** Número de página de la consulta, con los mismos límites que la web. */
 export function pageParam(value: string | null) {
   return Math.max(1, Math.min(100_000, Number.parseInt(value ?? "1", 10) || 1));

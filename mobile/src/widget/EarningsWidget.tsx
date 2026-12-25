@@ -1,5 +1,6 @@
 import { FlexWidget, SvgWidget, TextWidget } from "react-native-android-widget";
 import type { Earnings } from "../api";
+import { dateTime } from "../format";
 import { AREA_OPACITY, chartGeometry, earningsPoints } from "../chart";
 
 // Colores del modo oscuro de la web (src/theme.tsx).
@@ -22,7 +23,7 @@ function areaSvg(days: Earnings["days"], width: number, height: number, color: s
 }
 
 // OJO: esta librería no admite fragmentos (<>...</>); todo va dentro de FlexWidget.
-export function EarningsWidget({ data, message, width, height }: { data?: Earnings; message?: string; width: number; height: number }) {
+export function EarningsWidget({ data, message, stale, width, height }: { data?: Earnings; message?: string; stale?: boolean; width: number; height: number }) {
   const chartWidth = Math.max(80, Math.round(width - 28));
   const chartHeight = Math.max(36, Math.round(height - 130));
   const color = data && data.periodProfit < 0 ? DOWN : UP;
@@ -36,7 +37,7 @@ export function EarningsWidget({ data, message, width, height }: { data?: Earnin
             <TextWidget text={`${signed(data.periodProfit)} ganados en los últimos ${data.periodDays} días`} style={{ fontSize: 12, color }} />
           </FlexWidget>
           <SvgWidget svg={areaSvg(data.days, chartWidth, chartHeight, color)} style={{ width: chartWidth, height: chartHeight }} />
-          <TextWidget text={`Hoy: ${signed(data.todayProfit)} de ganancia`} style={{ fontSize: 11, color: SOFT }} />
+          <TextWidget text={stale ? `Sin conexión · datos del ${dateTime(data.updatedAt)}` : `Hoy: ${signed(data.todayProfit)} de ganancia`} style={{ fontSize: 11, color: SOFT }} />
         </FlexWidget>
       ) : (
         <TextWidget text={message ?? "Cargando…"} style={{ fontSize: 13, color: INK }} maxLines={3} />

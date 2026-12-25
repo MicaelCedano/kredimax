@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getMobileAccess, mobileAccessError, mobileJson, pageParam } from "@/lib/mobile/access.server";
+import { getMobileAccess, lastValidPage, mobileAccessError, mobileJson, pageCount, pageParam } from "@/lib/mobile/access.server";
 import { applicationColumns, returningCustomers, toApplicationItem, type ApplicationRow } from "@/lib/mobile/applications";
 
 export const runtime = "nodejs";
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   const isAdmin = access.membership.role === "tenant_admin";
   const seller = full && isAdmin ? query.get("vendedor") ?? "" : "";
   if (seller && !z.uuid().safeParse(seller).success) return mobileJson({ error: "Vendedor no válido." }, 400);
-  const page = pageParam(query.get("pagina"));
+  const requested = pageParam(query.get("pagina"));
 
   let pendingQuery = access.supabase.from("credit_applications").select(applicationColumns, { count: "exact" })
     .eq("tenant_id", tenantId).in("status", ["pending", "documents_requested"]);
@@ -31,14 +31,17 @@ export async function GET(request: Request) {
     return mobileJson({ items: (data ?? []).map((row) => toApplicationItem(row as ApplicationRow)) });
   }
 
-  let historyQuery = access.supabase.from("credit_applications").select(applicationColumns, { count: "exact" })
-    .eq("tenant_id", tenantId).in("status", ["approved", "rejected"]);
-  // Igual que la web: quien no es administrador solo ve en el historial lo que registró.
-  if (!isAdmin) historyQuery = historyQuery.eq("created_by", access.userId);
-  else if (seller) historyQuery = historyQuery.eq("created_by", seller);
-  const [pending, history, creators] = await Promise.all([
+  const buildHistory = () => {
+    let historyQuery = access.supabase.from("credit_applications").select(applicationColumns, { count: "exact" })
+      .eq("tenant_id", tenantId).in("status", ["approved", "rejected"]);
+    // Igual que la web: quien no es administrador solo ve en el historial lo que registró.
+    if (!isAdmin) historyQuery = historyQuery.eq("created_by", access.userId);
+    else if (seller) historyQuery = historyQuery.eq("created_by", seller);
+    return historyQuery.order("created_at", { ascending: false }).order("id", { ascending: false });
+  };
+  const [pending, { result: history, page }, creators] = await Promise.all([
     pendingResult,
-    historyQuery.order("created_at", { ascending: false }).order("id", { ascending: false }).range((page - 1) * HISTORY_PAGE, page * HISTORY_PAGE - 1),
+    lastValidPage(requested, HISTORY_PAGE, (number) => buildHistory().range((number - 1) * HISTORY_PAGE, number * HISTORY_PAGE - 1), (response) => response.count),
     isAdmin ? access.supabase.rpc("application_creator_directory", { p_tenant_id: tenantId }) : Promise.resolve({ data: [], error: null }),
   ]);
   if (pending.error || history.error || creators.error) return mobileJson({ error: "No se pudieron cargar las solicitudes." }, 503);
@@ -49,7 +52,7 @@ export async function GET(request: Request) {
     history: (history.data ?? []).map((row) => toApplicationItem(row as ApplicationRow)),
     historyCount: history.count ?? 0,
     historyPage: page,
-    historyPages: Math.max(1, Math.ceil((history.count ?? 0) / HISTORY_PAGE)),
+    historyPages: pageCount(history.count, HISTORY_PAGE),
     isAdmin,
     sellers: ((creators.data ?? []) as { id: string; name: string }[]).map(({ id, name }) => ({ id, name })),
   });

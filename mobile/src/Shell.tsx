@@ -67,7 +67,7 @@ export function BottomNav({ tab, pending, onTab, menuOpen, onMenu }: { tab: Tab;
     <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={badge ? `${label}, ${badge} por aprobar` : label} onPress={onPress} style={[s.navItem, active && { backgroundColor: c.accentSoft }]}>
       <Icon size={21} strokeWidth={1.7} color={active ? c.accent : c.secondary} />
       {badge ? <View style={s.navBadge}><Text style={s.navBadgeText}>{badge > 99 ? "99+" : badge}</Text></View> : null}
-      <Text numberOfLines={1} style={[s.navText, active && { color: c.accent }]}>{label}</Text>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={[s.navText, active && { color: c.accent }]}>{label}</Text>
     </Pressable>
   );
   return (
