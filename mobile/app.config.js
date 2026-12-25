@@ -25,7 +25,7 @@ module.exports = {
         widgets: [{
           name: "Ganancias",
           label: "Kredimax Ganancias",
-          description: "Gráfica de ganancias de los últimos 7 días, hoy y total invertido.",
+          description: "Gráfica de ganancias de los últimos 7 días, hoy y capital más interés generado.",
           minWidth: "250dp", minHeight: "150dp", targetCellWidth: 4, targetCellHeight: 3,
           previewImage: "./assets/widget-preview.png", resizeMode: "horizontal|vertical", updatePeriodMillis: 1800000,
         }],
