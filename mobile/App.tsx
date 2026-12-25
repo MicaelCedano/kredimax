@@ -70,7 +70,7 @@ function Main() {
   }, [session, openId, customerId, tab]);
 
   const signOut = useCallback(() => {
-    Alert.alert("Cerrar sesión", "¿Quieres salir de KrediMax en este teléfono?", [
+    Alert.alert("Cerrar sesión", "¿Quieres salir de Kredimax ADM en este teléfono?", [
       { text: "Cancelar", style: "cancel" },
       { text: "Salir", style: "destructive", onPress: async () => { await logout(pushToken.current); await stopBackgroundChecks(); await resetSeen(); clearCaches(); clearOpenedDocuments(); setSession(null); refreshEarningsWidget(); setOpenId(null); setCustomerId(null); setPending(0); } },
     ]);

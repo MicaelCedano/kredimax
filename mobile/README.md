@@ -1,4 +1,4 @@
-# KrediMax administración (app Android)
+# Kredimax ADM (app Android de administración)
 
 El aspecto y los textos son los mismos de la web en el teléfono: colores y modo oscuro en `src/theme.tsx`
 (copiados de `src/app/globals.css`), piezas en `src/ui.tsx`, barra y menú en `src/Shell.tsx`. Si cambia el diseño de la web, se cambia aquí también.
