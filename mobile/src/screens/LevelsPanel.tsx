@@ -15,7 +15,7 @@ const channels = (hex: string) => { const n = Number.parseInt(hex.slice(1), 16) 
 const mix = (hex: string, share: number, target: 0 | 255) => `rgb(${channels(hex).map((v) => Math.round(v * share + target * (1 - share))).join(",")})`;
 const readableOn = (hex: string) => { const [r, g, b] = channels(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? "#1F2937" : "#FFFFFF"; };
 
-function LevelBadge({ id, name, color, icon }: { id: string; name: string; color: string; icon: string }) {
+export function LevelBadge({ id, name, color, icon }: { id: string; name: string; color: string; icon: string }) {
   const Icon = icons[icon] ?? Medal;
   const fg = readableOn(color);
   return (

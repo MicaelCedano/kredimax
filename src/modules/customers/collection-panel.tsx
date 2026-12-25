@@ -11,9 +11,9 @@ import { getTenantAccess } from "@/lib/security/tenant-access";
 import { portfolioFilter, responsibleLabel, type PortfolioSeller } from "@/modules/customers/portfolio";
 import { NoticeWhatsapp } from "@/modules/notices/notice-whatsapp";
 import { loadNoticeData } from "@/modules/notices/data.server";
+import { collectionStatusLabels as labels } from "@/modules/customers/collection-status";
 import { promiseDate, promiseLabels } from "@/modules/customers/promise-labels";
 
-const labels: Record<string, string> = { "": "Todos los clientes", balance: "Con saldo pendiente", current: "Al día", due: "Pendiente hoy", overdue: "Vencido", settled: "Saldado", none: "Sin crédito activo", promise_today: "Promete pagar hoy", promise_broken: "Promesa incumplida", follow_up: "Seguimiento pendiente" };
 const tones: Record<string, string> = { current: "paid", due: "partial", overdue: "overdue", settled: "paid_off", none: "draft" };
 export type CollectionQuery = { collectionSeller?: string; collectionQ?: string; collectionStatus?: string; collectionBranch?: string; collectionFrom?: string; collectionTo?: string; collectionPage?: string };
 type Account = { sellerId: string | null; sellerName: string | null; id: string; name: string; identity: string | null; phone: string | null; branch: string | null; photoUpdatedAt: string | null; status: string; activeLoans: number; paidLoans: number; balance: string; overdueBalance: string; todayBalance: string; pendingInstallments: number; overdueInstallments: number; overdueDays: number; nextDueDate: string | null; promiseStatus?: string | null; promiseAmount?: string | null; promiseDate?: string | null; followUpDate?: string | null };

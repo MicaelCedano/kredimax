@@ -1,0 +1,2 @@
+/** Estados de cobro de un cliente, en el orden en que se muestran (web y app de administración). */
+export const collectionStatusLabels: Record<string, string> = { "": "Todos los clientes", balance: "Con saldo pendiente", current: "Al día", due: "Pendiente hoy", overdue: "Vencido", settled: "Saldado", none: "Sin crédito activo", promise_today: "Promete pagar hoy", promise_broken: "Promesa incumplida", follow_up: "Seguimiento pendiente" };

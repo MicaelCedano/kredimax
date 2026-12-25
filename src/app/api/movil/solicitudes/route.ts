@@ -1,37 +1,10 @@
 import { z } from "zod";
-import { getMobileAccess, mobileAccessError, mobileJson } from "@/lib/mobile/access.server";
+import { getMobileAccess, mobileAccessError, mobileJson, pageParam } from "@/lib/mobile/access.server";
+import { applicationColumns, returningCustomers, toApplicationItem, type ApplicationRow } from "@/lib/mobile/applications";
 
 export const runtime = "nodejs";
 
 const HISTORY_PAGE = 50;
-const columns = "id,status,created_at,created_by_name,quote_snapshot,requested_amount";
-
-type Quote = {
-  applicant?: { customerName?: string };
-  device?: { brand?: string; model?: string };
-  salePrice?: string; fixedInstallment?: string; frequency?: string; installmentCount?: number; termMonths?: number;
-  schedule?: { amount: string }[]; adjustmentRequiresApproval?: boolean;
-};
-type Row = { id: string; status: string; created_at: string; created_by_name: string | null; quote_snapshot: unknown; requested_amount: string | null };
-
-function toItem(row: Row) {
-  const quote = (row.quote_snapshot ?? {}) as Quote;
-  const schedule = quote.schedule ?? [];
-  return {
-    id: row.id,
-    status: row.status,
-    createdAt: row.created_at,
-    sellerName: row.created_by_name,
-    customerName: quote.applicant?.customerName ?? "Cliente",
-    device: [quote.device?.brand, quote.device?.model].filter(Boolean).join(" ") || "Equipo",
-    salePrice: quote.salePrice ?? row.requested_amount,
-    installment: quote.fixedInstallment ?? null,
-    frequency: quote.frequency ?? null,
-    installmentCount: quote.installmentCount ?? null,
-    variableInstallments: schedule.some((entry) => entry.amount !== schedule[0].amount),
-    adjustmentRequiresApproval: Boolean(quote.adjustmentRequiresApproval),
-  };
-}
 
 /**
  * Sin parámetros: solo las pendientes (lo usan los avisos en segundo plano y las versiones anteriores de la app).
@@ -46,19 +19,19 @@ export async function GET(request: Request) {
   const isAdmin = access.membership.role === "tenant_admin";
   const seller = full && isAdmin ? query.get("vendedor") ?? "" : "";
   if (seller && !z.uuid().safeParse(seller).success) return mobileJson({ error: "Vendedor no válido." }, 400);
-  const page = Math.max(1, Math.min(100_000, Number.parseInt(query.get("pagina") ?? "1", 10) || 1));
+  const page = pageParam(query.get("pagina"));
 
-  let pendingQuery = access.supabase.from("credit_applications").select(columns, { count: "exact" })
+  let pendingQuery = access.supabase.from("credit_applications").select(applicationColumns, { count: "exact" })
     .eq("tenant_id", tenantId).in("status", ["pending", "documents_requested"]);
   if (seller) pendingQuery = pendingQuery.eq("created_by", seller);
   const pendingResult = pendingQuery.order("created_at", { ascending: false }).limit(100);
   if (!full) {
     const { data, error } = await pendingResult;
     if (error) return mobileJson({ error: "No se pudieron cargar las solicitudes." }, 503);
-    return mobileJson({ items: (data ?? []).map((row) => toItem(row as Row)) });
+    return mobileJson({ items: (data ?? []).map((row) => toApplicationItem(row as ApplicationRow)) });
   }
 
-  let historyQuery = access.supabase.from("credit_applications").select(columns, { count: "exact" })
+  let historyQuery = access.supabase.from("credit_applications").select(applicationColumns, { count: "exact" })
     .eq("tenant_id", tenantId).in("status", ["approved", "rejected"]);
   // Igual que la web: quien no es administrador solo ve en el historial lo que registró.
   if (!isAdmin) historyQuery = historyQuery.eq("created_by", access.userId);
@@ -69,10 +42,11 @@ export async function GET(request: Request) {
     isAdmin ? access.supabase.rpc("application_creator_directory", { p_tenant_id: tenantId }) : Promise.resolve({ data: [], error: null }),
   ]);
   if (pending.error || history.error || creators.error) return mobileJson({ error: "No se pudieron cargar las solicitudes." }, 503);
+  const returning = await returningCustomers(access.supabase, tenantId, (pending.data ?? []).map((row) => row.customer_id));
   return mobileJson({
-    items: (pending.data ?? []).map((row) => toItem(row as Row)),
+    items: (pending.data ?? []).map((row) => toApplicationItem(row as ApplicationRow, returning)),
     pendingCount: pending.count ?? 0,
-    history: (history.data ?? []).map((row) => toItem(row as Row)),
+    history: (history.data ?? []).map((row) => toApplicationItem(row as ApplicationRow)),
     historyCount: history.count ?? 0,
     historyPage: page,
     historyPages: Math.max(1, Math.ceil((history.count ?? 0) / HISTORY_PAGE)),

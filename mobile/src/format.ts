@@ -49,6 +49,10 @@ export function dateOnly(value: string | null | undefined): string {
   if (!year || !month || !day) return "—";
   return `${day} ${months[month - 1]} ${year}`;
 }
+/** 25/10/2026, como las fechas de promesas y seguimientos en la web. */
+export function slashDate(value: string | null | undefined): string {
+  return value ? value.slice(0, 10).split("-").reverse().join("/") : "—";
+}
 export function dayMonth(value: string): string {
   return `${Number(value.slice(8, 10))} ${months[Number(value.slice(5, 7)) - 1]}`;
 }

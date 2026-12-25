@@ -2,19 +2,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { ApiError, fetchSummary, type Summary } from "../api";
 import { count, dateOnly, money, shortDateTime } from "../format";
-import { Activity, ArrowRight, Banknote, CircleAlert, ClipboardList, CreditCard, Plus, Smartphone, Users, type LucideIcon } from "../icons";
+import { Activity, ArrowRight, Banknote, CircleAlert, ClipboardList, Clock3, CreditCard, Plus, Smartphone, Users, type LucideIcon } from "../icons";
 import { NAV_SPACE, openWeb } from "../Shell";
 import { themed, useTheme } from "../theme";
-import { Button, CustomerLabel, EmptyState, Line, Notice, PageTitle, Panel, Progress, SectionTitle, StatCard } from "../ui";
+import { Button, CustomerLabel, EmptyState, Line, Notice, PageTitle, Panel, PanelHeading, Progress, SectionTitle, StatCard } from "../ui";
 import { EarningsCard } from "./EarningsCard";
 import { LevelsPanel } from "./LevelsPanel";
+import { ApplicationRow } from "./ListScreen";
 
 let cache: Summary | null = null;
 let generation = 0; // sube al cerrar sesión: una respuesta que llega tarde no debe volver a llenar el caché
 export function clearHomeCache() { cache = null; generation += 1; }
 
 /** Mismo contenido y orden que src/components/dashboard/dashboard.tsx en la web. */
-export function HomeScreen({ onRequests, onCompany, wide }: { onRequests: () => void; onCompany: (name: string) => void; wide?: boolean }) {
+export function HomeScreen({ onRequests, onOpenRequest, onCustomers, onCollections, onCompany, onPending, wide }: {
+  onRequests: () => void; onOpenRequest: (id: string) => void; onCustomers: () => void; onCollections: () => void; onCompany: (name: string) => void; onPending: (count: number) => void; wide?: boolean;
+}) {
   const s = useStyles();
   const { c } = useTheme();
   const [data, setData] = useState<Summary | null>(cache);
@@ -31,10 +34,11 @@ export function HomeScreen({ onRequests, onCompany, wide }: { onRequests: () => 
       const fresh = await fetchSummary();
       if (started !== generation) return;
       cache = fresh; setData(fresh); setError(null); onCompany(fresh.company);
+      if (fresh.pending) onPending(fresh.pending.count);
     }
     catch (e) { setError(e instanceof ApiError ? (e.status === 403 ? "Tu rol no tiene permiso para consultar el resumen financiero." : e.message) : "No se pudo cargar el resumen."); }
     finally { loading.current = false; setRefreshing(false); }
-  }, [onCompany]);
+  }, [onCompany, onPending]);
 
   useEffect(() => {
     load();
@@ -52,6 +56,13 @@ export function HomeScreen({ onRequests, onCompany, wide }: { onRequests: () => 
       <View style={{ alignSelf: "flex-start", marginBottom: 8 }}><Button icon={Plus} label="Nueva solicitud" onPress={() => openWeb("/solicitudes/nueva")} /></View>
       {error ? <Notice tone="warning" text={error} /> : null}
       {data ? <>
+        {data.pending?.count ? (
+          <Panel flush style={{ borderColor: c.accentLine }}>
+            <PanelHeading title="Solicitudes por aprobar" description="Por evaluar o esperando documentación." icon={Clock3}><View style={s.pendingCount}><Text style={s.pendingText}>{count(data.pending.count)}</Text></View></PanelHeading>
+            {data.pending.items.map((item, index) => <ApplicationRow key={item.id} item={item} first={index === 0} selected={false} showSeller onOpen={onOpenRequest} />)}
+            {data.pending.count > data.pending.items.length ? <Pressable accessibilityRole="button" onPress={onRequests} style={s.allPending}><Text style={s.link}>Ver las {count(data.pending.count)} solicitudes</Text><ArrowRight size={14} color={c.accent} /></Pressable> : null}
+          </Panel>
+        ) : null}
         <View style={wide ? s.pair : s.stack}>
           <View style={wide ? s.half : undefined}><StatCard featured title="Capital invertido" value={money(data.invested)} icon={Banknote} /></View>
           <View style={wide ? s.half : undefined}><StatCard title="Cobros de cuotas" value={money(data.installmentPayments)} icon={CreditCard} /></View>
@@ -86,7 +97,7 @@ export function HomeScreen({ onRequests, onCompany, wide }: { onRequests: () => 
               <Line label="Tasa de cuotas pagadas este mes" value={`${data.collectionRate}%`} />
               <View style={{ marginTop: 12 }}><Progress percent={data.collectionRate} label="Tasa de cuotas pagadas este mes" /></View>
             </View>
-            <Pressable accessibilityRole="link" onPress={() => openWeb("/cobros")} style={s.more} hitSlop={8}><Text style={s.link}>Ir a cobros</Text><ArrowRight size={14} color={c.accent} /></Pressable>
+            <Pressable accessibilityRole="link" onPress={onCollections} style={s.more} hitSlop={8}><Text style={s.link}>Ir a cobros</Text><ArrowRight size={14} color={c.accent} /></Pressable>
           </Panel>
         </View>
 
@@ -94,7 +105,7 @@ export function HomeScreen({ onRequests, onCompany, wide }: { onRequests: () => 
 
         <View style={wide ? s.pair : s.stack}>
           <Panel style={wide ? s.half : undefined}>
-            <SectionTitle right={<Text accessibilityRole="link" onPress={() => openWeb("/cobros")} style={s.link}>Ver todas</Text>}>Próximas cuotas</SectionTitle>
+            <SectionTitle right={<Text accessibilityRole="link" onPress={onCollections} style={s.link}>Ver todas</Text>}>Próximas cuotas</SectionTitle>
             <Text style={[s.small, { marginTop: 4 }]}>Vencen en los próximos siete días</Text>
             {data.upcoming.length ? data.upcoming.map((row, index) => (
               <View key={`${row.dueDate}-${index}`} style={[s.row, index > 0 && s.divider]}>
@@ -125,7 +136,7 @@ export function HomeScreen({ onRequests, onCompany, wide }: { onRequests: () => 
           <View style={{ marginBottom: 16 }}><SectionTitle>Accesos rápidos</SectionTitle></View>
           <View style={wide ? s.pair : { gap: 12 }}>
             <Shortcut icon={ClipboardList} title="Solicitudes" text={`${count(data.applications)} registradas en tu alcance`} onPress={onRequests} />
-            <Shortcut icon={Users} title="Clientes" text="Consultar expedientes e historial" onPress={() => openWeb("/clientes")} />
+            <Shortcut icon={Users} title="Clientes" text="Consultar expedientes e historial" onPress={onCustomers} />
           </View>
         </Panel>
       </> : null}
@@ -167,6 +178,9 @@ const useStyles = themed((c) => ({
   activityIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   activityTitle: { fontSize: 13, lineHeight: 19, fontWeight: "600", color: c.ink },
   meta: { marginTop: 4, fontSize: 11, color: c.muted },
+  pendingCount: { minWidth: 40, minHeight: 40, borderRadius: 12, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#1447E6" },
+  pendingText: { fontSize: 18, fontWeight: "700", color: "#FFFFFF" },
+  allPending: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderTopWidth: 1, borderTopColor: c.line },
   shortcut: { flex: 1, minHeight: 80, flexDirection: "row", alignItems: "center", gap: 14, borderWidth: 1, borderColor: c.line, borderRadius: 14, padding: 16 },
   shortcutIcon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: c.accentSoft },
   shortcutTitle: { fontSize: 14, lineHeight: 20, fontWeight: "600", color: c.ink },

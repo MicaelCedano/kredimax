@@ -1,4 +1,5 @@
 import { getMobileAccess, mobileAccessError, mobileJson } from "@/lib/mobile/access.server";
+import { returningCustomers } from "@/lib/mobile/applications";
 import { evaluateApplicationCustomer, type EvaluationQuote } from "@/modules/credit-evaluation/application-evaluation";
 import { loadCustomerInternalHistory, loadTenantCreditPolicy } from "@/modules/credit-evaluation/service";
 import { hasAdvisoryRecovery, parseMoneyToCents } from "@/modules/financing/calculator";
@@ -50,11 +51,12 @@ export async function GET(request: Request, { params }: Context) {
   const quote: Quote = isPreview && savedQuote.schedule?.length && (savedQuote.frequency === "monthly" || savedQuote.frequency === "fortnightly")
     ? { ...savedQuote, ...quoteDatesFromApproval({ frequency: savedQuote.frequency, firstInstallmentDate: savedQuote.firstInstallmentDate ?? "", finalDueDate: savedQuote.finalDueDate ?? "", schedule: savedQuote.schedule, baseInterest: savedQuote.baseInterest, proposedAdjustment: savedQuote.proposedAdjustment, totalCustomerPays: savedQuote.totalCustomerPays }, isoDateInTimeZone(new Date())) }
     : savedQuote;
-  const [{ data: customer }, history, policy, { data: documents }] = await Promise.all([
+  const [{ data: customer }, history, policy, { data: documents }, returning] = await Promise.all([
     access.supabase.from("customers").select(customerColumns).eq("id", application.customer_id).eq("tenant_id", tenantId).maybeSingle(),
     loadCustomerInternalHistory(access.supabase, tenantId, application.customer_id),
     loadTenantCreditPolicy(access.supabase, tenantId),
     access.supabase.from("customer_documents").select("id,document_type,content_type,created_at").eq("tenant_id", tenantId).eq("application_id", id).order("created_at", { ascending: false }),
+    returningCustomers(access.supabase, tenantId, [application.customer_id]),
   ]);
   const result = customer ? evaluateApplicationCustomer(customer, quote, history, policy) : null;
   const { evaluation, comparison } = result ?? { evaluation: null, comparison: null };
@@ -65,9 +67,9 @@ export async function GET(request: Request, { params }: Context) {
   const open = ["pending", "documents_requested"].includes(application.status);
   const branchOk = access.membership.role === "tenant_admin" || !access.membership.branch_id || access.membership.branch_id === application.branch_id;
   const canReview = open && branchOk;
-  // Reglas que la web resuelve en pantallas que la app no tiene: se avisa en vez de dejar fallar.
-  const webOnlyReason = !application.device_id ? "El equipo aún no está asociado al inventario. Apruébala desde la web."
-    : !recoveryOk ? "La recuperación estimada no llega a la meta. Revísala y apruébala desde la web." : null;
+  // Reglas que impiden aprobar (también en la web): se avisa antes en vez de dejar fallar.
+  const webOnlyReason = !application.device_id ? "No se puede aprobar todavía: el equipo no está en el inventario. Regístralo desde la web."
+    : !recoveryOk ? "No se puede aprobar: la recuperación estimada no llega a la meta configurada." : null;
 
   const applicant = (application.quote_snapshot as { applicant?: { incomeSource?: string; businessDocumentsReceived?: string[] } } | null)?.applicant;
   const incomeSource = applicationIncomeSources.find(({ value }) => value === applicant?.incomeSource);
@@ -80,19 +82,21 @@ export async function GET(request: Request, { params }: Context) {
     id: application.id, status: application.status, createdAt: application.created_at, sellerName: application.created_by_name,
     reviewNotes: application.review_notes, canReview, needsChargeReview, webOnlyReason,
     customer: {
+      id: application.customer_id, isNew: returning ? !returning.has(application.customer_id) : false,
       name: quote.applicant?.customerName ?? customer?.full_name ?? "Cliente",
       identityNumber: quote.applicant?.identityNumber || customer?.identity_number || null, socialMedia: customer?.social_media ?? null,
-      homeLocation: customer?.home_location ?? null, referenceText, phone: customer?.phone ?? quote.applicant?.phone ?? null,
-      address: customer?.address ?? quote.applicant?.address ?? null, workAddress: customer?.work_address ?? null,
-      employer: customer?.employer ?? quote.applicant?.employer ?? null,
-      monthlyIncome: customer?.monthly_income ?? quote.applicant?.monthlyIncome ?? null,
+      homeLocation: customer?.home_location ?? null, referenceText, phone: quote.applicant?.phone || customer?.phone || null,
+      address: quote.applicant?.address || customer?.address || null, workAddress: customer?.work_address ?? null,
+      employer: quote.applicant?.employer || customer?.employer || null,
+      monthlyIncome: quote.applicant?.monthlyIncome || (customer?.monthly_income ?? null),
       reference: customer?.reference_name ? { name: customer.reference_name, phone: customer.reference_phone, relationship: customer.reference_relationship } : null,
     },
     device: { brand: quote.device?.brand ?? null, model: quote.device?.model ?? null, condition: quote.device?.condition ?? null, imei: quote.device?.imei ?? null, serialNumber: quote.device?.serialNumber ?? null, inventoryBranch: quote.device?.inventoryBranch ?? null },
     income: incomeSource ? {
       label: incomeSource.label,
       documents: incomeSource.value === "business_owner" ? businessDocumentRequirements.map(({ field, label }) => ({
-        label, state: applicationDriveFileId(application.quote_snapshot, field) ? "Archivo en la web" : received.includes(field) ? "Recepción confirmada" : "Sin adjunto",
+        label, field: applicationDriveFileId(application.quote_snapshot, field) ? field : null,
+        state: applicationDriveFileId(application.quote_snapshot, field) ? "Ver archivo" : received.includes(field) ? "Recepción confirmada" : "Sin adjunto",
       })) : [],
     } : null,
     documentConsentAt: application.document_consent_at,

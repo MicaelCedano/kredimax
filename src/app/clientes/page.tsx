@@ -9,10 +9,10 @@ import { formatDop } from "@/lib/format-money";
 import { getTenantAccess } from "@/lib/security/tenant-access";
 import { sanitizeSearchTerm } from "@/lib/validation/search-term";
 import {
-  evaluateCustomerCredit,
   riskLabelForLevel,
   type CreditRiskLevel,
 } from "@/modules/credit-evaluation/engine";
+import { customerListEvaluation } from "@/modules/credit-evaluation/customer-evaluation";
 import { NewCustomerFormWithPreview } from "@/modules/credit-evaluation/new-customer-form-with-preview";
 import { loadTenantCreditPolicy } from "@/modules/credit-evaluation/service";
 import { CustomerLabel } from "@/components/ui/status-badge";
@@ -215,37 +215,7 @@ export default async function CustomersPage({
               <>
                 <div className="divide-y divide-line px-5 md:hidden">
                   {rows.map((row) => {
-                    const savedEval = latestEvaluationsMap.get(row.id);
-                    const computedEval = savedEval
-                      ? {
-                          status: savedEval.status,
-                          totalScore: savedEval.total_score,
-                          riskLevel: (savedEval.risk_level as CreditRiskLevel) ?? "unrated",
-                          maxPrice: String(savedEval.recommended_max_sale_price ?? "0.00"),
-                        }
-                      : (() => {
-                          const res = evaluateCustomerCredit(
-                            {
-                              identityNumber: row.identity_number,
-                              occupation: row.occupation,
-                              employmentType: row.employment_type,
-                              employer: row.employer,
-                              employmentTenureMonths: row.employment_tenure_months,
-                              declaredMonthlyIncome: row.monthly_income,
-                              verifiedMonthlyIncome: row.verified_monthly_income,
-                              incomeVerificationStatus: row.income_verification_status,
-                              identityVerificationStatus: row.identity_verification_status,
-                            },
-                            undefined,
-                            policy,
-                          );
-                          return {
-                            status: res.status,
-                            totalScore: res.totalScore,
-                            riskLevel: res.riskLevel,
-                            maxPrice: res.recommendedMaxSalePrice,
-                          };
-                        })();
+                    const computedEval = customerListEvaluation(row, latestEvaluationsMap.get(row.id), policy);
 
                     return (
                       <div key={row.id} className="py-5">
@@ -318,41 +288,7 @@ export default async function CustomersPage({
                     </thead>
                     <tbody>
                       {rows.map((row) => {
-                        const savedEval = latestEvaluationsMap.get(row.id);
-                        const computedEval = savedEval
-                          ? {
-                              status: savedEval.status,
-                              totalScore: savedEval.total_score,
-                              riskLevel:
-                                (savedEval.risk_level as CreditRiskLevel) ?? "unrated",
-                              maxPrice: String(
-                                savedEval.recommended_max_sale_price ?? "0.00",
-                              ),
-                            }
-                          : (() => {
-                              const res = evaluateCustomerCredit(
-                                {
-                                  identityNumber: row.identity_number,
-                                  occupation: row.occupation,
-                                  employmentType: row.employment_type,
-                                  employer: row.employer,
-                                  employmentTenureMonths: row.employment_tenure_months,
-                                  declaredMonthlyIncome: row.monthly_income,
-                                  verifiedMonthlyIncome: row.verified_monthly_income,
-                                  incomeVerificationStatus: row.income_verification_status,
-                                  identityVerificationStatus:
-                                    row.identity_verification_status,
-                                },
-                                undefined,
-                                policy,
-                              );
-                              return {
-                                status: res.status,
-                                totalScore: res.totalScore,
-                                riskLevel: res.riskLevel,
-                                maxPrice: res.recommendedMaxSalePrice,
-                              };
-                            })();
+                        const computedEval = customerListEvaluation(row, latestEvaluationsMap.get(row.id), policy);
 
                         const displayIncome =
                           row.verified_monthly_income ?? row.monthly_income;

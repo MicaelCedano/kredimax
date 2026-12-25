@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, Pressable, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from "react-native";
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import type { FileSource } from "./api";
 import { initials } from "./format";
-import { Inbox, type LucideIcon } from "./icons";
+import { ChevronDown, Inbox, type LucideIcon } from "./icons";
 import { themed, useTheme } from "./theme";
 
 const logo = require("../assets/logo.png");
@@ -100,7 +101,10 @@ export function StatCard({ title, value, icon: Icon, featured, compact }: { titl
   );
 }
 
-const badgeTone: Record<string, "accent" | "warning" | "positive" | "danger"> = { pending: "accent", documents_requested: "warning", approved: "positive", rejected: "danger" };
+// Mismos tonos que src/components/ui/status-badge.tsx; los que no están van en gris.
+const badgeTone: Record<string, "accent" | "warning" | "positive" | "danger"> = {
+  pending: "accent", active: "accent", documents_requested: "warning", partial: "warning", approved: "positive", paid: "positive", paid_off: "positive", registered: "positive", rejected: "danger", overdue: "danger",
+};
 export function StatusBadge({ status, label }: { status: string; label: string }) {
   const s = useStyles();
   const { c } = useTheme();
@@ -109,13 +113,63 @@ export function StatusBadge({ status, label }: { status: string; label: string }
   return <View style={[s.badge, { backgroundColor: bg, borderColor: line }]}><View style={[s.badgeDot, { backgroundColor: fg }]} /><Text style={[s.badgeText, { color: fg }]}>{label}</Text></View>;
 }
 
-export function Avatar({ name }: { name: string }) {
+/** Foto del cliente o sus iniciales si no tiene (o si no se pudo cargar). */
+export function Avatar({ name, photo, large }: { name: string; photo?: FileSource; large?: boolean }) {
   const s = useStyles();
-  return <View style={s.avatar}><Text style={s.avatarText}>{initials(name)}</Text></View>;
+  const [failed, setFailed] = useState<string | null>(null);
+  const size = large ? { width: 64, height: 64, borderRadius: 32 } : null;
+  return (
+    <View style={[s.avatar, size]}>
+      {photo && failed !== photo.uri ? <Image source={photo} style={{ width: "100%", height: "100%" }} resizeMode="cover" onError={() => setFailed(photo.uri)} /> : <Text style={[s.avatarText, large && { fontSize: 20 }]}>{initials(name)}</Text>}
+    </View>
+  );
 }
-export function CustomerLabel({ name }: { name: string }) {
+export function CustomerLabel({ name, photo }: { name: string; photo?: FileSource }) {
   const s = useStyles();
-  return <View style={s.customer}><Avatar name={name} /><Text style={s.customerName}>{name}</Text></View>;
+  return <View style={s.customer}><Avatar name={name} photo={photo} /><Text style={s.customerName}>{name}</Text></View>;
+}
+
+/** Etiqueta con borde y fondo de un tono (riesgo, cliente nuevo). */
+export function Tag({ label, tone }: { label: string; tone: "accent" | "warning" | "positive" | "danger" | "neutral" }) {
+  const s = useStyles();
+  const { c } = useTheme();
+  const [bg, fg, line] = tone === "neutral" ? [c.soft, c.secondary, c.line] : [c[`${tone}Soft`], c[tone], c[`${tone}Line`]];
+  return <View style={[s.badge, { backgroundColor: bg, borderColor: line, alignSelf: "flex-start" }]}><Text style={[s.badgeText, { fontWeight: "700", color: fg }]}>{label}</Text></View>;
+}
+
+/** Lista desplegable: el campo muestra la opción elegida y las demás salen en una ventana. */
+export function Select({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
+  const s = useStyles();
+  const { c } = useTheme();
+  const [open, setOpen] = useState(false);
+  const current = options.find((option) => option.value === value)?.label ?? options[0]?.label ?? "";
+  return (
+    <View>
+      <Text style={s.selectLabel}>{label}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${current}`} onPress={() => setOpen(true)} style={s.select}><Text style={s.selectText} numberOfLines={1}>{current}</Text><ChevronDown size={17} color={c.muted} /></Pressable>
+      {open ? (
+        <Modal transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent navigationBarTranslucent>
+          <Pressable style={s.selectBackdrop} onPress={() => setOpen(false)}>
+            <ScrollView style={s.options} contentContainerStyle={{ padding: 8 }}>
+              {options.map((option) => {
+                const active = option.value === value;
+                return <Pressable key={option.value} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => { setOpen(false); onChange(option.value); }} style={[s.option, active && { backgroundColor: c.accentSoft }]}><Text style={[s.optionText, active && { color: c.accent, fontWeight: "600" }]}>{option.label}</Text></Pressable>;
+              })}
+            </ScrollView>
+          </Pressable>
+        </Modal>
+      ) : null}
+    </View>
+  );
+}
+
+export function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (page: number) => void }) {
+  const s = useStyles();
+  const { c } = useTheme();
+  const link = (label: string, disabled: boolean, next: number) => (
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={() => onPage(next)} style={{ minHeight: 44, justifyContent: "center" }}><Text style={[s.link, disabled && { color: c.muted }]}>{label}</Text></Pressable>
+  );
+  return <View style={s.pager}>{link("Anterior", page <= 1, page - 1)}<Text style={s.small}>Página {page} de {pages}</Text>{link("Siguiente", page >= pages, page + 1)}</View>;
 }
 
 export function EmptyState({ title, description }: { title: string; description: string }) {
@@ -184,7 +238,7 @@ export const useStyles = themed((c) => ({
   badge: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4, flexShrink: 1 },
   badgeDot: { width: 6, height: 6, borderRadius: 3 },
   badgeText: { fontSize: 11, fontWeight: "600", flexShrink: 1 },
-  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: c.accentSoft },
+  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", overflow: "hidden", backgroundColor: c.accentSoft },
   avatarText: { fontSize: 11, fontWeight: "700", color: c.accent },
   customer: { flexDirection: "row", alignItems: "center", gap: 12 },
   customerName: { flex: 1, fontSize: 16, lineHeight: 22, fontWeight: "600", color: c.ink },
@@ -201,6 +255,14 @@ export const useStyles = themed((c) => ({
   inputLabel: { fontSize: 14, fontWeight: "500", color: c.secondary, marginBottom: 6 },
   input: { minHeight: 46, borderWidth: 1, borderColor: c.field, borderRadius: 12, backgroundColor: c.surface, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, color: c.ink },
   inputRight: { position: "absolute", right: 0, top: 0, bottom: 0, justifyContent: "center" },
+  selectLabel: { fontSize: 13, fontWeight: "600", color: c.secondary, marginBottom: 8 },
+  select: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: c.field, borderRadius: 12, backgroundColor: c.surface, paddingHorizontal: 12 },
+  selectText: { flex: 1, fontSize: 16, color: c.ink },
+  selectBackdrop: { flex: 1, justifyContent: "center", padding: 24, backgroundColor: "rgba(5,15,32,0.42)" },
+  options: { flexGrow: 0, maxHeight: "70%", width: "100%", maxWidth: 420, alignSelf: "center", borderRadius: 24, backgroundColor: c.surface },
+  option: { minHeight: 48, justifyContent: "center", borderRadius: 16, paddingHorizontal: 16 },
+  optionText: { fontSize: 15, color: c.ink },
+  pager: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 20, paddingVertical: 6 },
   link: { fontSize: 13, fontWeight: "600", color: c.accent },
   divider: { borderTopWidth: 1, borderTopColor: c.line },
 }));

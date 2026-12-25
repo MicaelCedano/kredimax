@@ -10,17 +10,18 @@ import type { Session } from "./storage";
 import { themed, useTheme, type Appearance } from "./theme";
 import { BrandLogo, Button, IconButton } from "./ui";
 
-export type Tab = "home" | "requests";
+export type Tab = "home" | "requests" | "customers" | "collections";
 /** Abre una sección de la web en el navegador del teléfono. */
 export const openWeb = (path: string) => { Linking.openURL(webUrl(path)).catch(() => undefined); };
 
 const tabs: { key: Tab; label: string; icon: LucideIcon }[] = [
   { key: "home", label: "Inicio", icon: LayoutDashboard }, { key: "requests", label: "Solicitudes", icon: ClipboardList },
+  { key: "customers", label: "Clientes", icon: Users }, { key: "collections", label: "Cobros", icon: CircleDollarSign },
 ];
 // Mismo menú y mismo orden que src/lib/navigation.ts. Las secciones que la app no tiene se abren en la web.
 const webSections: { label: string; path: string; icon: LucideIcon; admin?: boolean }[] = [
-  { label: "Cotizador", path: "/cotizador", icon: Calculator }, { label: "Clientes", path: "/clientes", icon: Users },
-  { label: "Financiamientos", path: "/financiamientos", icon: BriefcaseBusiness }, { label: "Cobros", path: "/cobros", icon: CircleDollarSign },
+  { label: "Cotizador", path: "/cotizador", icon: Calculator },
+  { label: "Financiamientos", path: "/financiamientos", icon: BriefcaseBusiness },
   { label: "Avisos WhatsApp", path: "/avisos", icon: MessageCircle }, { label: "Recibos", path: "/recibos", icon: ReceiptText },
   { label: "Cuadre de cajas", path: "/cajas", icon: ClipboardList }, { label: "Dispositivos", path: "/dispositivos", icon: Smartphone },
   { label: "Catálogo", path: "/catalogo", icon: Package, admin: true }, { label: "MDM", path: "/mdm", icon: LockKeyhole, admin: true },
@@ -58,20 +59,21 @@ export function Topbar({ name, onMenu, onLogout }: { name: string; onMenu: () =>
   );
 }
 
-export function BottomNav({ tab, onTab, menuOpen, onMenu }: { tab: Tab; onTab: (tab: Tab) => void; menuOpen: boolean; onMenu: () => void }) {
+export function BottomNav({ tab, pending, onTab, menuOpen, onMenu }: { tab: Tab; pending: number; onTab: (tab: Tab) => void; menuOpen: boolean; onMenu: () => void }) {
   const s = useStyles();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const item = (label: string, Icon: LucideIcon, active: boolean, onPress: () => void) => (
-    <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={label} onPress={onPress} style={[s.navItem, active && { backgroundColor: c.accentSoft }]}>
+  const item = (label: string, Icon: LucideIcon, active: boolean, onPress: () => void, badge = 0) => (
+    <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={badge ? `${label}, ${badge} por aprobar` : label} onPress={onPress} style={[s.navItem, active && { backgroundColor: c.accentSoft }]}>
       <Icon size={21} strokeWidth={1.7} color={active ? c.accent : c.secondary} />
-      <Text style={[s.navText, active && { color: c.accent }]}>{label}</Text>
+      {badge ? <View style={s.navBadge}><Text style={s.navBadgeText}>{badge > 99 ? "99+" : badge}</Text></View> : null}
+      <Text numberOfLines={1} style={[s.navText, active && { color: c.accent }]}>{label}</Text>
     </Pressable>
   );
   return (
     <View pointerEvents="box-none" style={[s.navWrap, { bottom: 12 + insets.bottom, left: 14 + insets.left, right: 14 + insets.right }]}>
       <View style={s.nav}>
-        {tabs.map(({ key, label, icon }) => item(label, icon, tab === key && !menuOpen, () => onTab(key)))}
+        {tabs.map(({ key, label, icon }) => item(label, icon, tab === key && !menuOpen, () => onTab(key), key === "requests" ? pending : 0))}
         {item("Más", MoreHorizontal, menuOpen, onMenu)}
       </View>
     </View>
@@ -125,6 +127,8 @@ const useStyles = themed((c) => ({
   navWrap: { position: "absolute", alignItems: "center" },
   nav: { width: "100%", maxWidth: 560, flexDirection: "row", gap: 4, padding: 7, borderRadius: 24, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, elevation: 8, shadowColor: "#000000", shadowOpacity: 0.1, shadowRadius: 14, shadowOffset: { width: 0, height: 8 } },
   navItem: { flex: 1, minHeight: 52, borderRadius: 17, alignItems: "center", justifyContent: "center", gap: 4 },
+  navBadge: { position: "absolute", top: 3, left: "54%", minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", backgroundColor: "#1447E6" },
+  navBadgeText: { fontSize: 10, lineHeight: 13, fontWeight: "700", color: "#FFFFFF" },
   navText: { fontSize: 10, fontWeight: "500", color: c.secondary },
   backdrop: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(5,15,32,0.42)" },
   drawer: { position: "absolute", width: 344, maxWidth: "93%", borderRadius: 24, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, padding: 20 },
