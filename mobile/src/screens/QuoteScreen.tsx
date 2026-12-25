@@ -30,12 +30,14 @@ export function QuoteScreen() {
     return () => clearTimeout(timer);
   }, [price, down, downAmount, income, frequency]);
   const fetcher = useCallback(() => fetchQuote(query), [query]);
-  const { data, error, busy, reload } = useRemote(fetcher, "No se pudo calcular la cotización.");
-  const stale = busy || query.price !== price || query.down !== down || query.downAmount !== downAmount || query.income !== income || query.frequency !== frequency;
-  const rows = price ? data?.rows ?? [] : [];
+  const { data, error, busy, reload, current } = useRemote(fetcher, "No se pudo calcular la cotización.");
+  const stale = busy || !current || query.price !== price || query.down !== down || query.downAmount !== downAmount || query.income !== income || query.frequency !== frequency;
+  // Si el cálculo nuevo falla, no se dejan a la vista ni se comparten las cuotas de otro precio.
+  const failed = !busy && !current;
+  const rows = price && !failed ? data?.rows ?? [] : [];
   const chosen = rows.find((row) => row.months === term) ?? rows.find((row) => row.months === 6) ?? rows[0];
   const every = (data?.frequency ?? frequency) === "fortnightly" ? "quincenal" : "mensual";
-  const first = price ? data?.first : null;
+  const first = price && !failed ? data?.first : null;
 
   return (
     <Page title="Cotizador rápido" description="Escribe el precio y mira cuánto pagaría el cliente, sin llenar la solicitud." error={error} busy={busy} loaded={Boolean(data)} onReload={reload}>
@@ -54,7 +56,7 @@ export function QuoteScreen() {
         </Panel>
 
         <Panel flush>
-          <PanelHeading title="Lo que pagaría el cliente" description={first ? `Debe pagar de inicial ${money(first.downPayment)} (${Number(first.downPaymentPercent)}%).` : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator} />
+          <PanelHeading title="Lo que pagaría el cliente" description={first ? `Debe pagar de inicial ${money(first.downPayment)} (${Number(first.downPaymentPercent)}%).` : failed && price ? "No se pudo calcular. Desliza hacia abajo para intentarlo otra vez." : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator} />
           <View style={{ opacity: stale && rows.length ? 0.5 : 1 }}>
             {rows.map((row, index) => {
               const active = row.months === chosen?.months;
