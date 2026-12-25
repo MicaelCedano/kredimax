@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Alert, BackHandler, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, AppState, BackHandler, Text, View, useWindowDimensions } from "react-native";
 import * as Notifications from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -53,6 +53,14 @@ function Main() {
   useEffect(() => {
     if (!session) return;
     enablePush().then((status) => { pushToken.current = status.token; setPushState(status.state); });
+  }, [session]);
+
+  // El widget se pone al día al entrar y cada vez que se abre la app; solo, Android lo actualiza cada ~30 minutos.
+  useEffect(() => {
+    if (!session) return;
+    refreshEarningsWidget();
+    const sub = AppState.addEventListener("change", (state) => { if (state === "active") refreshEarningsWidget(); });
+    return () => sub.remove();
   }, [session]);
 
   // Tocar el aviso abre directamente la solicitud (también si la app estaba cerrada).

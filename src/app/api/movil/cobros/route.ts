@@ -1,6 +1,6 @@
 import { isoDateInTimeZone } from "@/lib/business-date";
 import { centsToDecimal, decimalToCents } from "@/lib/format-money";
-import { getMobileAccess, mobileAccessError, mobileJson, pageParam } from "@/lib/mobile/access.server";
+import { getMobileAccess, lastValidPage, mobileAccessError, mobileJson, pageCount, pageParam } from "@/lib/mobile/access.server";
 import { resolveTenantAccess } from "@/lib/security/tenant-access";
 
 export const runtime = "nodejs";
@@ -15,15 +15,15 @@ export async function GET(request: Request) {
   const { supabase } = access;
   const tenantId = access.membership.tenant_id;
   const params = new URL(request.url).searchParams;
-  const page = pageParam(params.get("pagina"));
-  const paymentPage = pageParam(params.get("pagos"));
+  const requestedPage = pageParam(params.get("pagina"));
+  const requestedPayments = pageParam(params.get("pagos"));
 
   // La web también pone la mora al día antes de mostrarla.
   await supabase.rpc("refresh_late_fees", { p_tenant_id: tenantId });
-  const [installments, payments, summary, record] = await Promise.all([
-    supabase.rpc("tenant_open_installment_page", { p_tenant_id: tenantId, p_page: page, p_page_size: PAGE_SIZE }),
-    supabase.from("payments").select("id,loan_id,amount,received_at,payment_method,reference,reversed_at", { count: "exact" }).eq("tenant_id", tenantId)
-      .order("received_at", { ascending: false }).range((paymentPage - 1) * PAGE_SIZE, paymentPage * PAGE_SIZE - 1),
+  const [{ result: installments, page }, { result: payments, page: paymentPage }, summary, record] = await Promise.all([
+    lastValidPage(requestedPage, PAGE_SIZE, (number) => supabase.rpc("tenant_open_installment_page", { p_tenant_id: tenantId, p_page: number, p_page_size: PAGE_SIZE }), (response) => (response.data as { count: number } | null)?.count),
+    lastValidPage(requestedPayments, PAGE_SIZE, (number) => supabase.from("payments").select("id,loan_id,amount,received_at,payment_method,reference,reversed_at", { count: "exact" }).eq("tenant_id", tenantId)
+      .order("received_at", { ascending: false }).order("id", { ascending: false }).range((number - 1) * PAGE_SIZE, number * PAGE_SIZE - 1), (response) => response.count),
     supabase.rpc("tenant_collections_summary", { p_tenant_id: tenantId }),
     resolveTenantAccess(supabase, access.userId, tenantId, "payments.record"),
   ]);
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
     canRecord: record.ok,
     stats: { open: Number(stats.openInstallments ?? 0), overdue: Number(stats.overdueInstallments ?? 0), overdueBalance: String(stats.overdueBalance ?? 0), lateFees: String(stats.lateFeeBalance ?? 0) },
     installments: {
-      count: open?.count ?? 0, page, pages: Math.max(1, Math.ceil((open?.count ?? 0) / PAGE_SIZE)),
+      count: open?.count ?? 0, page, pages: pageCount(open?.count, PAGE_SIZE),
       items: (open?.rows ?? []).map((row) => ({
         id: row.id, customerId: row.customerId, customerName: row.customerName ?? "Cliente", dueDate: row.dueDate,
         due: row.amountDue, paid: row.amountPaid, balance: centsToDecimal(decimalToCents(row.amountDue) - decimalToCents(row.amountPaid)),
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
       })),
     },
     payments: {
-      count: payments.count ?? 0, page: paymentPage, pages: Math.max(1, Math.ceil((payments.count ?? 0) / PAGE_SIZE)),
+      count: payments.count ?? 0, page: paymentPage, pages: pageCount(payments.count, PAGE_SIZE),
       items: paymentRows.map((row) => ({
         id: row.id, customerName: names.get(customerOf.get(row.loan_id) ?? "") ?? "Cliente", amount: String(row.amount), receivedAt: row.received_at,
         method: methods[row.payment_method] ?? row.payment_method, reference: row.reference, reversed: Boolean(row.reversed_at),

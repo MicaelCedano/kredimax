@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import Constants from "expo-constants";
 
-const KEYS = { session: "kredimax.session", server: "kredimax.server" } as const;
+const KEYS = { session: "kredimax.session", server: "kredimax.server", widget: "kredimax.widget" } as const;
 
 export type Session = { accessToken: string; refreshToken: string; tenantId: string; name: string; role: string };
 
@@ -20,7 +20,17 @@ export async function loadSession(): Promise<Session | null> {
   } catch { return null; }
 }
 export async function saveSession(session: Session) { await SecureStore.setItemAsync(KEYS.session, JSON.stringify(session)); }
-export async function clearSession() { await SecureStore.deleteItemAsync(KEYS.session).catch(() => undefined); }
+export async function clearSession() {
+  await SecureStore.deleteItemAsync(KEYS.session).catch(() => undefined);
+  await SecureStore.deleteItemAsync(KEYS.widget).catch(() => undefined);
+}
+
+/** Últimas ganancias vistas en el widget, para no dejarlo vacío cuando no hay internet. Se borran al cerrar sesión. */
+export async function loadWidgetData<T>(): Promise<T | null> {
+  try { const raw = await SecureStore.getItemAsync(KEYS.widget); return raw ? (JSON.parse(raw) as T) : null; }
+  catch { return null; }
+}
+export async function saveWidgetData(data: unknown) { await SecureStore.setItemAsync(KEYS.widget, JSON.stringify(data)).catch(() => undefined); }
 
 export async function loadServerUrl(): Promise<string> {
   const stored = await SecureStore.getItemAsync(KEYS.server).catch(() => null);

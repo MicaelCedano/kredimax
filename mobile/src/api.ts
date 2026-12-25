@@ -14,7 +14,15 @@ export function configureApi(options: { session: Session | null; serverUrl: stri
 }
 export function setServerUrl(url: string) { serverUrl = url; }
 export const webUrl = (path: string) => `${serverUrl}${path}`;
-export async function bootstrap() { session = await loadSession(); serverUrl = await loadServerUrl(); return { session, serverUrl }; }
+/**
+ * Carga la sesión guardada si aún no está en memoria. La app, el widget y los avisos comparten este módulo:
+ * volver a leerla mientras otro la renueva traería la llave anterior, ya usada, y cerraría la sesión.
+ */
+export async function bootstrap() {
+  if (!session) { const stored = await loadSession(); session ??= stored; }
+  if (!serverUrl) { const stored = await loadServerUrl(); serverUrl ||= stored; }
+  return { session, serverUrl };
+}
 
 async function raw(path: string, init: { method?: string; body?: unknown; token?: string | null; tenant?: string | null }) {
   if (!serverUrl) throw new ApiError("Escribe la dirección del servidor.", 0);

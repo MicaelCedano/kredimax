@@ -1,4 +1,4 @@
-import { getMobileAccess, mobileAccessError, mobileJson, pageParam } from "@/lib/mobile/access.server";
+import { getMobileAccess, lastValidPage, mobileAccessError, mobileJson, pageCount, pageParam } from "@/lib/mobile/access.server";
 import { sanitizeSearchTerm } from "@/lib/validation/search-term";
 import { customerListEvaluation } from "@/modules/credit-evaluation/customer-evaluation";
 import { loadTenantCreditPolicy } from "@/modules/credit-evaluation/service";
@@ -13,18 +13,21 @@ export async function GET(request: Request) {
   if (!access.ok) return mobileAccessError(access.reason, "Tu rol no tiene permiso para consultar clientes.");
   const tenantId = access.membership.tenant_id;
   const params = new URL(request.url).searchParams;
-  const page = pageParam(params.get("pagina"));
+  const requested = pageParam(params.get("pagina"));
   const search = sanitizeSearchTerm(params.get("q") ?? "");
   const seller = portfolioFilter(params.get("cartera") ?? undefined, access.membership.role === "sales" ? access.userId : "");
 
-  let query = access.supabase.from("customers")
-    .select("id,full_name,identity_number,phone,employer,monthly_income,verified_monthly_income,occupation,employment_type,employment_tenure_months,income_verification_status,identity_verification_status,created_by,created_by_name", { count: "exact" })
-    .eq("tenant_id", tenantId);
-  if (seller === "unassigned") query = query.is("created_by", null);
-  else if (seller) query = query.eq("created_by", seller);
-  if (search) query = query.or(`full_name.ilike.%${search}%,identity_number.ilike.%${search}%,phone.ilike.%${search}%,employer.ilike.%${search}%`);
-  const [result, policy, sellers] = await Promise.all([
-    query.order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
+  const buildQuery = () => {
+    let query = access.supabase.from("customers")
+      .select("id,full_name,identity_number,phone,employer,monthly_income,verified_monthly_income,occupation,employment_type,employment_tenure_months,income_verification_status,identity_verification_status,created_by,created_by_name", { count: "exact" })
+      .eq("tenant_id", tenantId);
+    if (seller === "unassigned") query = query.is("created_by", null);
+    else if (seller) query = query.eq("created_by", seller);
+    if (search) query = query.or(`full_name.ilike.%${search}%,identity_number.ilike.%${search}%,phone.ilike.%${search}%,employer.ilike.%${search}%`);
+    return query.order("created_at", { ascending: false }).order("id", { ascending: false });
+  };
+  const [{ result, page }, policy, sellers] = await Promise.all([
+    lastValidPage(requested, PAGE_SIZE, (number) => buildQuery().range((number - 1) * PAGE_SIZE, number * PAGE_SIZE - 1), (response) => response.count),
     loadTenantCreditPolicy(access.supabase, tenantId),
     access.supabase.rpc("customer_portfolio_sellers", { p_tenant_id: tenantId }),
   ]);
@@ -44,7 +47,7 @@ export async function GET(request: Request) {
   return mobileJson({
     count: result.count ?? 0,
     page,
-    pages: Math.max(1, Math.ceil((result.count ?? 0) / PAGE_SIZE)),
+    pages: pageCount(result.count, PAGE_SIZE),
     portfolio: seller,
     userId: access.userId,
     sellers: ((sellers.data ?? []) as PortfolioSeller[]).filter((item) => item.id !== access.userId).map(({ id, name }) => ({ id, name })),
