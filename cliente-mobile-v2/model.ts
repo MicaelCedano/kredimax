@@ -146,6 +146,22 @@ export function mensaje(r: Resumen, e: Equipo, c: Cuota) {
   );
 }
 
+/** Pregunta por un abono extra a capital (solo se aplica los días 15 y 30). */
+export function mensajeAbono(r: Resumen, e: Equipo) {
+  const asesor = r.profile?.seller?.trim().split(/\s+/)[0];
+  return (
+    "Hola" +
+    (asesor ? " " + asesor : "") +
+    ", soy " +
+    r.name +
+    ". Mi cédula es " +
+    r.profile?.cedula +
+    ". Quiero hacer un abono a capital al contrato " +
+    (e.contractNumber || "sin número (" + e.device + ")") +
+    ". ¿Cómo lo hago?"
+  );
+}
+
 /** Color de texto legible sobre el color del nivel (el mismo que usa la web). */
 export function textoSobre(hex?: string) {
   if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return "#FFFFFF";
