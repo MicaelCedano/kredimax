@@ -24,6 +24,7 @@ import {
   fecha,
   dias,
   mensaje,
+  mensajeAbono,
   textoSobre,
 } from "./model";
 import { useTheme, Card, T, Button, row, between } from "./ui";
@@ -698,6 +699,24 @@ export function Pagar({
           </T>
         )}
       </Card>
+      {r.profile?.cedula ? (
+        <Card style={{ gap: 10 }}>
+          <T bold size={16}>
+            Abonar a capital
+          </T>
+          <T color={t.sub} style={{ lineHeight: 22 }}>
+            Puedes adelantar dinero a tu deuda y bajar el interés que te queda
+            por pagar. El abono se aplica solo los días 15 y 30, y tus cuotas
+            restantes se recalculan.
+          </T>
+          <Button
+            label="Quiero abonar a capital"
+            icon={MessageCircle}
+            tone="soft"
+            onPress={() => send(mensajeAbono(r, choice.e))}
+          />
+        </Card>
+      ) : null}
     </>
   );
 }
