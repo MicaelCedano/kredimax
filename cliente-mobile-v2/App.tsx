@@ -9,6 +9,7 @@ import {
   useColorScheme,
   KeyboardAvoidingView,
   AppState,
+  Alert,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -28,7 +29,16 @@ import { Inicio, Cuotas, Todas, Pagar, Perfil, Historial } from "./Screens";
 import { Auth } from "./Auth";
 import { api, ErrorPortal } from "./api";
 import { session, recibo } from "./device";
-import { diaRD, type Resumen, type Pago } from "./model";
+import {
+  diaRD,
+  dinero,
+  fecha,
+  mensaje,
+  type Resumen,
+  type Pago,
+  type Equipo,
+  type Cuota,
+} from "./model";
 const tabs = [
   ["Inicio", House],
   ["Cuotas", CalendarDays],
@@ -189,6 +199,23 @@ export default function App() {
       fail("No pudimos abrir WhatsApp. Contacta al " + r.pay.display),
     );
   }
+  function quote(eq: Equipo, c: Cuota) {
+    if (!r) return;
+    Alert.alert(
+      "Pagar cuota " + c.sequence,
+      "¿Quieres ir a realizar el pago de " +
+        dinero(c.remaining) +
+        " del " +
+        fecha(c.dueDate) +
+        "? Te llevamos al WhatsApp para coordinarlo" +
+        (r.profile?.seller ? " con " + r.profile.seller.trim().split(/\s+/)[0] : "") +
+        ".",
+      [
+        { text: "Ahora no", style: "cancel" },
+        { text: "Sí, ir a pagar", onPress: () => send(mensaje(r, eq, c)) },
+      ],
+    );
+  }
   const refresh = () => token && run(() => load(token));
   const auth = !token || forced || page === "Clave";
   const e = r?.loans.find((l) => l.id === id);
@@ -325,6 +352,7 @@ export default function App() {
                       hoy={hoy}
                       pay={pay}
                       all={() => go("Cuotas")}
+                      quote={quote}
                     />
                   ) : page === "Cuotas" ? (
                     <Cuotas
@@ -335,7 +363,7 @@ export default function App() {
                     />
                   ) : page === "Calendario" ? (
                     e ? (
-                      <Todas key={e.id} e={e} hoy={hoy} pay={pay} />
+                      <Todas key={e.id} e={e} hoy={hoy} pay={pay} quote={quote} />
                     ) : (
                       <T>Equipo no disponible.</T>
                     )

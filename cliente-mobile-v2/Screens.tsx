@@ -163,7 +163,13 @@ function EquipoInfo({ e }: { e: Equipo }) {
   );
 }
 type Props = { r: Resumen; hoy: string; pay: (id: string) => void };
-export function Inicio({ r, hoy, pay, all }: { all: () => void } & Props) {
+export function Inicio({
+  r,
+  hoy,
+  pay,
+  all,
+  quote,
+}: { all: () => void; quote: Quote } & Props) {
   const t = useTheme();
   return (
     <>
@@ -173,7 +179,7 @@ export function Inicio({ r, hoy, pay, all }: { all: () => void } & Props) {
         </T>
         <Nivel r={r} />
       </View>
-      <Calendario equipos={r.loans} hoy={hoy} pay={pay} inicio />
+      <Calendario equipos={r.loans} hoy={hoy} pay={pay} quote={quote} inicio />
       <View style={between}>
         <T size={19} bold>
           Mis equipos
@@ -316,27 +322,33 @@ export function Todas({
   e,
   hoy,
   pay,
+  quote,
 }: {
   e: Equipo;
   hoy: string;
   pay: (id: string) => void;
+  quote: Quote;
 }) {
   return (
     <>
       <EquipoInfo e={e} />
-      <Calendario equipos={[e]} hoy={hoy} pay={pay} />
+      <Calendario equipos={[e]} hoy={hoy} pay={pay} quote={quote} />
     </>
   );
 }
+/** Al tocar una cuota pendiente se le pregunta si quiere ir a pagarla por WhatsApp. */
+export type Quote = (e: Equipo, c: Cuota) => void;
 function Calendario({
   equipos,
   hoy,
   pay,
+  quote,
   inicio = false,
 }: {
   equipos: Equipo[];
   hoy: string;
   pay: (id: string) => void;
+  quote: Quote;
   inicio?: boolean;
 }) {
   const t = useTheme();
@@ -491,7 +503,10 @@ function Calendario({
                       ", " +
                       dinero(done ? c.paid : c.remaining)
                     }
-                    onPress={() => select(key)}
+                    onPress={() => {
+                      select(key);
+                      if (!done) quote(equipo, c);
+                    }}
                     style={{ width: "25%", paddingHorizontal: 5, gap: 5 }}
                   >
                     <Text

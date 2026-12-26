@@ -128,8 +128,11 @@ export function pendientes(loans: Equipo[]) {
     .sort((a, b) => a.c.dueDate.localeCompare(b.c.dueDate));
 }
 export function mensaje(r: Resumen, e: Equipo, c: Cuota) {
+  const asesor = r.profile?.seller?.trim().split(/\s+/)[0];
   return (
-    "Hola, soy " +
+    "Hola" +
+    (asesor ? " " + asesor : "") +
+    ", soy " +
     r.name +
     ". Mi cédula es " +
     r.profile?.cedula +
