@@ -4,7 +4,8 @@ import { ApiError, fetchBoard, type ApplicationBoard, type ApplicationSummary } 
 import { count, frequencyLabel, money, statusLabels } from "../format";
 import { markSeen } from "../background";
 import { CheckCheck, Clock3, Plus, SearchCheck } from "../icons";
-import { NAV_SPACE, openWeb } from "../Shell";
+import { useBottomSpace } from "../layout";
+import { openWeb } from "../Shell";
 import { themed, useTheme } from "../theme";
 import { Button, CustomerLabel, EmptyState, Notice, PageTitle, Pager, Panel, PanelHeading, Select, StatusBadge, Tag } from "../ui";
 
@@ -13,9 +14,10 @@ let generation = 0; // sube al cerrar sesión: una respuesta tardía no debe dej
 export function clearListCache() { cache = null; generation += 1; }
 
 /** Mismo contenido que /solicitudes en la web: pendientes, evaluadas y filtro por vendedor. */
-export function ListScreen({ pushState, onOpen, onPending, selectedId }: { pushState: string; onPending: (count: number) => void; onOpen: (id: string) => void; selectedId?: string | null }) {
+export function ListScreen({ pushState, onOpen, onPending, selectedId, hidden }: { pushState: string; onPending: (count: number) => void; onOpen: (id: string) => void; selectedId?: string | null; hidden?: boolean }) {
   const s = useStyles();
   const { c } = useTheme();
+  const bottom = useBottomSpace();
   const [board, setBoard] = useState<ApplicationBoard | null>(cache);
   const [filter, setFilter] = useState({ page: 1, seller: "" });
   const [error, setError] = useState<string | null>(null);
@@ -41,16 +43,18 @@ export function ListScreen({ pushState, onOpen, onPending, selectedId }: { pushS
     finally { if (mine === request.current) setRefreshing(false); }
   }, [filter, onPending]);
 
+  // Al volver de una solicitud (o al decidirla) se consulta otra vez. Debajo de una ficha no consulta ni marca como vistas.
   useEffect(() => {
+    if (hidden) return;
     load();
     const timer = setInterval(() => load(), 45000);
     const sub = AppState.addEventListener("change", (state) => { if (state === "active") load(); });
     return () => { request.current += 1; clearInterval(timer); sub.remove(); };
-  }, [load]);
+  }, [load, hidden, selectedId]);
 
   const rows = (items: ApplicationSummary[]) => items.map((item, index) => <ApplicationRow key={item.id} item={item} first={index === 0} selected={item.id === selectedId} showSeller={Boolean(board?.isAdmin)} onOpen={onOpen} />);
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.action]} progressBackgroundColor={c.surface} />}>
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: bottom }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.action]} progressBackgroundColor={c.surface} />}>
       <PageTitle title="Solicitudes de financiamiento" description={board && !board.isAdmin ? "Consulta y evalúa las solicitudes pendientes." : "Consulta todas las solicitudes e identifica al vendedor que registró cada una."} />
       <View style={{ alignSelf: "flex-start", marginBottom: 8 }}><Button icon={Plus} label="Nueva solicitud" onPress={() => openWeb("/solicitudes/nueva")} /></View>
       {pushState === "denied" ? <Notice text="Las notificaciones están desactivadas. Actívalas en los ajustes del teléfono para enterarte de las solicitudes nuevas." /> : null}
@@ -98,7 +102,7 @@ export function ApplicationRow({ item, first, selected, showSeller, onOpen }: { 
 
 const useStyles = themed((c) => ({
   screen: { flex: 1, backgroundColor: c.canvas },
-  content: { padding: 16, paddingTop: 24, paddingBottom: NAV_SPACE + 24, gap: 20 },
+  content: { padding: 16, paddingTop: 24, gap: 20 },
   small: { fontSize: 13, lineHeight: 19, color: c.muted },
   pendingCount: { minWidth: 40, minHeight: 40, borderRadius: 12, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#1447E6" },
   pendingText: { fontSize: 18, fontWeight: "700", color: "#FFFFFF" },

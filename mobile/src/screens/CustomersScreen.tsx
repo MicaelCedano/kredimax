@@ -3,7 +3,8 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } 
 import { ApiError, customerPhotoSource, fetchCustomers, type CustomerPage, type CustomerSummary } from "../api";
 import { count, money } from "../format";
 import { ArrowUpRight, Search, UserPlus } from "../icons";
-import { NAV_SPACE, openWeb } from "../Shell";
+import { useBottomSpace } from "../layout";
+import { openWeb } from "../Shell";
 import { themed, useTheme } from "../theme";
 import { Button, CustomerLabel, EmptyState, IconButton, Input, Notice, PageTitle, Pager, Panel, PanelHeading, Select, Tag } from "../ui";
 
@@ -17,6 +18,7 @@ export const riskTone: Record<string, "positive" | "accent" | "warning" | "dange
 export function CustomersScreen({ onOpen, selectedId }: { onOpen: (id: string) => void; selectedId?: string | null }) {
   const s = useStyles();
   const { c } = useTheme();
+  const bottom = useBottomSpace();
   const [data, setData] = useState<CustomerPage | null>(cache);
   const [text, setText] = useState("");
   const [filter, setFilter] = useState<{ search: string; portfolio?: string; page: number }>({ search: "", page: 1 });
@@ -46,7 +48,7 @@ export function CustomersScreen({ onOpen, selectedId }: { onOpen: (id: string) =
   }, [text]);
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={busy && data !== null} onRefresh={load} colors={[c.action]} progressBackgroundColor={c.surface} />}>
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={busy && data !== null} onRefresh={load} colors={[c.action]} progressBackgroundColor={c.surface} />}>
       <PageTitle title="Clientes" description="Expedientes, datos laborales y evaluación crediticia interna de tus clientes." />
       <View style={{ alignSelf: "flex-start" }}><Button icon={UserPlus} label="Nuevo cliente en la web" onPress={() => openWeb("/clientes")} /></View>
       <Panel style={{ padding: 16, gap: 14 }}>
@@ -91,7 +93,7 @@ function CustomerRow({ item, first, selected, onOpen }: { item: CustomerSummary;
 
 const useStyles = themed((c) => ({
   screen: { flex: 1, backgroundColor: c.canvas },
-  content: { padding: 16, paddingTop: 24, paddingBottom: NAV_SPACE + 24, gap: 20 },
+  content: { padding: 16, paddingTop: 24, gap: 20 },
   small: { fontSize: 13, lineHeight: 19, color: c.muted },
   link: { fontSize: 14, fontWeight: "600", color: c.accent },
   divider: { borderTopWidth: 1, borderTopColor: c.line },

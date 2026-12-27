@@ -3,6 +3,7 @@ import { Alert, View } from "react-native";
 import { changePassword, fetchProfile, saveProfileName } from "../api";
 import { roleLabels } from "../format";
 import { Building2, Eye, EyeOff, KeyRound, Save, UserRound } from "../icons";
+import { Columns } from "../layout";
 import { Page } from "../page";
 import type { Session } from "../storage";
 import { errorText, useRemote } from "../useRemote";
@@ -24,8 +25,8 @@ export function ProfileScreen({ onSession, onPasswordChanged }: { onSession: (se
   }
   return (
     <Page title="Mi perfil" description="Tus datos, los de tu empresa y tu contraseña de acceso." error={error} busy={busy} loaded={Boolean(data)} onReload={reload}>
-      {data ? <>
-        <Panel style={{ gap: 16 }}>
+      {data ? <Columns gap={20}>
+        <><Panel style={{ gap: 16 }}>
           <SectionTitle icon={UserRound}>Información personal</SectionTitle>
           <Field label="Correo de acceso" value={data.email} />
           <Input label="Nombre completo" value={name} onChangeText={setName} maxLength={200} autoComplete="name" />
@@ -37,9 +38,9 @@ export function ProfileScreen({ onSession, onPasswordChanged }: { onSession: (se
           <Field label="Empresa" value={data.legalName !== data.company ? `${data.company}\n${data.legalName}` : data.company} />
           <Field label="Rol en la empresa" value={roleLabels[data.role] ?? data.role} />
           <Field label="Sucursal asignada" value={data.branch} />
-        </Panel>
+        </Panel></>
         <PasswordPanel onChanged={onPasswordChanged} />
-      </> : null}
+      </Columns> : null}
     </Page>
   );
 }

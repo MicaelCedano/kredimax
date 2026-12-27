@@ -14,7 +14,7 @@ const types = [{ value: "", label: "Todos los tipos" }, { value: "down_payment",
 const methods = [{ value: "", label: "Todos los métodos" }, { value: "cash", label: "Efectivo" }, { value: "bank_transfer", label: "Transferencia bancaria" }, { value: "card", label: "Tarjeta" }, { value: "other", label: "Otro" }, { value: "unspecified", label: "No especificado" }];
 
 /** Vouchers con los filtros de /recibos en la web. Con `customerId`, solo los de ese cliente. */
-export function ReceiptsScreen({ customerId, onBack, embedded, selectedId }: { customerId?: string; onBack?: () => void; embedded?: boolean; selectedId?: string | null }) {
+export function ReceiptsScreen({ customerId, onBack, selectedId }: { customerId?: string; onBack?: () => void; selectedId?: string | null }) {
   const s = useStyles();
   const { c } = useTheme();
   const { open } = useNav();
@@ -35,7 +35,7 @@ export function ReceiptsScreen({ customerId, onBack, embedded, selectedId }: { c
   const active = [filter.status, filter.type, filter.method, filter.from, filter.to].filter(Boolean).length;
   const today = todayLocal();
   return (
-    <Page title={customerId ? "Vouchers del cliente" : "Vouchers de clientes"} description="Todos los comprobantes de pagos registrados. Abre uno para revisarlo o compartirlo." onBack={onBack} embedded={embedded} error={error} busy={busy} loaded={Boolean(data)} onReload={reload}>
+    <Page title={customerId ? "Vouchers del cliente" : "Vouchers de clientes"} description="Todos los comprobantes de pagos registrados. Abre uno para revisarlo o compartirlo." onBack={onBack} error={error} busy={busy} loaded={Boolean(data)} onReload={reload}>
       <Panel style={s.filters}>
         <Input label="Buscar voucher" value={text} onChangeText={setText} placeholder="Cliente, cédula, folio o referencia" autoCorrect={false} maxLength={100} returnKeyType="search" right={<IconButton icon={Search} label="Buscar" onPress={() => change({ q: text.trim() })} />} />
         {more ? <>

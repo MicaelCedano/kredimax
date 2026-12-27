@@ -3,6 +3,7 @@ import { Alert, Pressable, Text, View } from "react-native";
 import { fetchCatalog, saveCatalogModel, setCatalogModelActive, type Catalog, type CatalogModel } from "../api";
 import { count } from "../format";
 import { Plus, Search } from "../icons";
+import { Columns, RowGrid } from "../layout";
 import { FormSheet, Page, useStyles } from "../page";
 import { useTheme } from "../theme";
 import { errorText, useRemote } from "../useRemote";
@@ -31,21 +32,21 @@ export function CatalogScreen() {
     finally { setSaving(null); }
   }
   return (
-    <Page title="Catálogo de modelos" description="Los modelos que se pueden elegir al crear una solicitud." error={error} busy={busy} loaded={Boolean(data)} onReload={reload}>
+    <Page title="Catálogo de modelos" description="Los modelos que se pueden elegir al crear una solicitud." error={error} busy={busy} loaded={Boolean(data)} onReload={reload}
+      action={data ? <Button icon={Plus} label="Agregar modelo" onPress={() => setEditing("new")} /> : undefined}>
       {data ? <>
-        <View style={{ alignSelf: "flex-start" }}><Button icon={Plus} label="Agregar modelo" onPress={() => setEditing("new")} /></View>
-        <Panel style={s.filters}>
+        <Panel style={s.filters}><Columns gap={14}>
           <Input label="Buscar" value={text} onChangeText={(value) => { setText(value); setLimit(SHOWN); }} placeholder="Marca o modelo" autoCorrect={false} maxLength={80} right={<View style={{ paddingRight: 14 }}><Search size={18} color={c.muted} /></View>} />
           <Select label="Categoría" value={category} onChange={(value) => { setCategory(value); setLimit(SHOWN); }} options={[{ value: "", label: "Todas las categorías" }, ...data.categories]} />
-        </Panel>
+        </Columns></Panel>
         <Panel flush>
           <PanelHeading title={`Modelos (${count(visible.length)})`} />
-          {visible.slice(0, limit).map((row, index) => (
-            <View key={row.id} style={[s.row, index > 0 && s.divider]}>
+          <RowGrid line={c.line}>{visible.slice(0, limit).map((row) => (
+            <View key={row.id} style={s.row}>
               <View style={{ opacity: row.active ? 1 : 0.6 }}><Text style={s.strong}>{row.brand} {row.model}</Text><Text style={s.small}>{row.categoryLabel}{row.storage.length ? ` · ${row.storage.map(storageLabel).join(" / ")}` : ""}{row.active ? "" : " · Oculto"}</Text></View>
               <View style={s.chips}><Button small kind="secondary" label="Editar" onPress={() => setEditing(row)} /><Button small kind="secondary" label={row.active ? "Ocultar" : "Mostrar"} busy={saving === row.id} disabled={saving !== null} onPress={() => toggle(row)} /></View>
             </View>
-          ))}
+          ))}</RowGrid>
           {!visible.length ? <EmptyState title="No hay modelos" description={text || category ? "Prueba con otra búsqueda o categoría." : "Agrega el primero y aparecerá en la solicitud."} /> : null}
           {visible.length > limit ? <View style={[s.row, s.divider]}><Button kind="secondary" label={`Ver más (${count(visible.length - limit)})`} onPress={() => setLimit(limit + SHOWN)} /></View> : null}
         </Panel>

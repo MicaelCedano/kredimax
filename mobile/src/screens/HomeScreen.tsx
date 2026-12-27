@@ -3,7 +3,8 @@ import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, Tex
 import { ApiError, fetchSummary, type Summary } from "../api";
 import { count, dateOnly, money, shortDateTime } from "../format";
 import { Activity, ArrowRight, Banknote, CircleAlert, ClipboardList, Clock3, CreditCard, Plus, Smartphone, Users, type LucideIcon } from "../icons";
-import { NAV_SPACE, openWeb } from "../Shell";
+import { Columns, RowGrid, useBottomSpace, useLayout } from "../layout";
+import { openWeb } from "../Shell";
 import { themed, useTheme } from "../theme";
 import { Button, CustomerLabel, EmptyState, Line, Notice, PageTitle, Panel, PanelHeading, Progress, SectionTitle, StatCard } from "../ui";
 import { EarningsCard } from "./EarningsCard";
@@ -15,11 +16,13 @@ let generation = 0; // sube al cerrar sesión: una respuesta que llega tarde no 
 export function clearHomeCache() { cache = null; generation += 1; }
 
 /** Mismo contenido y orden que src/components/dashboard/dashboard.tsx en la web. */
-export function HomeScreen({ onRequests, onOpenRequest, onCustomers, onCollections, onCompany, onPending, wide }: {
-  onRequests: () => void; onOpenRequest: (id: string) => void; onCustomers: () => void; onCollections: () => void; onCompany: (name: string) => void; onPending: (count: number) => void; wide?: boolean;
+export function HomeScreen({ onRequests, onOpenRequest, onCustomers, onCollections, onCompany, onPending }: {
+  onRequests: () => void; onOpenRequest: (id: string) => void; onCustomers: () => void; onCollections: () => void; onCompany: (name: string) => void; onPending: (count: number) => void;
 }) {
   const s = useStyles();
   const { c } = useTheme();
+  const bottom = useBottomSpace();
+  const { wide, split } = useLayout();
   const [data, setData] = useState<Summary | null>(cache);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -49,24 +52,27 @@ export function HomeScreen({ onRequests, onOpenRequest, onCustomers, onCollectio
 
   if (data === null && !error) return <View style={s.screen}><ActivityIndicator style={{ marginTop: 48 }} color={c.accent} size="large" /></View>;
   const late = data?.overdueClients;
+  // En dos columnas se muestra un número par para no dejar un hueco; el resto está en «Ver las N solicitudes».
+  const items = data?.pending?.items ?? [];
+  const pending = split && items.length > 2 ? items.slice(0, items.length - items.length % 2) : items;
   const clients = (value: number) => `${count(value)} ${value === 1 ? "cliente" : "clientes"}`;
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.action]} progressBackgroundColor={c.surface} />}>
-      <PageTitle title="Resumen de cartera" description={data ? `${data.company} · ${data.branch}` : undefined} />
-      <View style={{ alignSelf: "flex-start", marginBottom: 8 }}><Button icon={Plus} label="Nueva solicitud" onPress={() => openWeb("/solicitudes/nueva")} /></View>
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: bottom }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.action]} progressBackgroundColor={c.surface} />}>
+      <PageTitle title="Resumen de cartera" description={data ? `${data.company} · ${data.branch}` : undefined}
+        action={<Button icon={Plus} label="Nueva solicitud" onPress={() => openWeb("/solicitudes/nueva")} />} />
       {error ? <Notice tone="warning" text={error} /> : null}
       {data ? <>
         {data.pending?.count ? (
           <Panel flush style={{ borderColor: c.accentLine }}>
             <PanelHeading title="Solicitudes por aprobar" description="Por evaluar o esperando documentación." icon={Clock3}><View style={s.pendingCount}><Text style={s.pendingText}>{count(data.pending.count)}</Text></View></PanelHeading>
-            {data.pending.items.map((item, index) => <ApplicationRow key={item.id} item={item} first={index === 0} selected={false} showSeller onOpen={onOpenRequest} />)}
-            {data.pending.count > data.pending.items.length ? <Pressable accessibilityRole="button" onPress={onRequests} style={s.allPending}><Text style={s.link}>Ver las {count(data.pending.count)} solicitudes</Text><ArrowRight size={14} color={c.accent} /></Pressable> : null}
+            <RowGrid line={c.line}>{pending.map((item) => <ApplicationRow key={item.id} item={item} first selected={false} showSeller onOpen={onOpenRequest} />)}</RowGrid>
+            {data.pending.count > pending.length ? <Pressable accessibilityRole="button" onPress={onRequests} style={s.allPending}><Text style={s.link}>Ver las {count(data.pending.count)} solicitudes</Text><ArrowRight size={14} color={c.accent} /></Pressable> : null}
           </Panel>
         ) : null}
-        <View style={wide ? s.pair : s.stack}>
-          <View style={wide ? s.half : undefined}><StatCard featured title="Capital invertido" value={money(data.invested)} icon={Banknote} /></View>
-          <View style={wide ? s.half : undefined}><StatCard title="Cobros de cuotas" value={money(data.installmentPayments)} icon={CreditCard} /></View>
-        </View>
+        <Columns>
+          <StatCard featured title="Capital invertido" value={money(data.invested)} icon={Banknote} />
+          <StatCard title="Cobros de cuotas" value={money(data.installmentPayments)} icon={CreditCard} />
+        </Columns>
         <View style={s.pair}>
           <StatCard compact title="Pagos iniciales" value={money(data.downPayments)} icon={CreditCard} />
           <StatCard compact title="Clientes" value={count(data.customers)} icon={Users} />
@@ -74,19 +80,19 @@ export function HomeScreen({ onRequests, onOpenRequest, onCustomers, onCollectio
         </View>
         {!wide ? <View style={s.pair}><StatCard compact title="Financiamientos activos" value={count(data.activeLoans)} icon={Smartphone} /><View style={{ flex: 1, paddingHorizontal: 21 }} /></View> : null}
 
-        <View style={wide ? s.pair : s.stack}>
-          <Panel style={wide ? s.half : undefined}>
+        <Columns stretch weights={[5, 4]}>
+          <Panel style={s.grow}>
             <View style={{ marginBottom: 16 }}><SectionTitle right={<Text style={s.small}>DOP</Text>}>Ganancias</SectionTitle></View>
             <EarningsCard invested={data.invested} earnings={data.earnings} />
           </Panel>
-          <Panel style={wide ? s.half : undefined}>
+          <Panel style={s.grow}>
             <SectionTitle right={<CircleAlert size={19} color={c.danger} />}>Cuotas vencidas</SectionTitle>
-            <View style={s.overdue}>
-              <View style={{ flex: 0.7 }}>
+            <View style={[s.overdue, wide && s.overdueWide]}>
+              <View style={wide ? undefined : { flex: 0.7 }}>
                 <Text style={s.overdueBig}>{count(data.overdueInstallments)}</Text><Text style={s.small}>Cuotas vencidas</Text>
                 <Text style={[s.overdueMid, { marginTop: 16 }]}>{count(late?.total ?? 0)}</Text><Text style={s.small}>Clientes atrasados</Text>
               </View>
-              <View style={s.overdueRight}><Text style={s.overdueMid} numberOfLines={1} adjustsFontSizeToFit>{money(data.overdueBalance)}</Text><Text style={[s.small, { marginTop: 6 }]}>Saldo vencido</Text></View>
+              <View style={wide ? undefined : s.overdueRight}><Text style={s.overdueMid} numberOfLines={1} adjustsFontSizeToFit>{money(data.overdueBalance)}</Text><Text style={[s.small, { marginTop: 6 }]}>Saldo vencido</Text></View>
             </View>
             <View style={{ gap: 8, marginBottom: 20 }}>
               <Line label="1 cuota vencida" value={clients(late?.one ?? 0)} />
@@ -99,12 +105,12 @@ export function HomeScreen({ onRequests, onOpenRequest, onCustomers, onCollectio
             </View>
             <Pressable accessibilityRole="link" onPress={onCollections} style={s.more} hitSlop={8}><Text style={s.link}>Ir a cobros</Text><ArrowRight size={14} color={c.accent} /></Pressable>
           </Panel>
-        </View>
+        </Columns>
 
         {data.levelStats ? <LevelsPanel stats={data.levelStats} /> : null}
 
-        <View style={wide ? s.pair : s.stack}>
-          <Panel style={wide ? s.half : undefined}>
+        <Columns>
+          <Panel style={s.grow}>
             <SectionTitle right={<Text accessibilityRole="link" onPress={onCollections} style={s.link}>Ver todas</Text>}>Próximas cuotas</SectionTitle>
             <Text style={[s.small, { marginTop: 4 }]}>Vencen en los próximos siete días</Text>
             {data.upcoming.length ? data.upcoming.map((row, index) => (
@@ -115,7 +121,7 @@ export function HomeScreen({ onRequests, onOpenRequest, onCustomers, onCollectio
               </View>
             )) : <EmptyState title="No hay cuotas próximas" description="Aquí verás las cuotas que vencen en los próximos siete días." />}
           </Panel>
-          <Panel style={wide ? s.half : undefined}>
+          <Panel style={s.grow}>
             <SectionTitle right={<Activity size={18} color={c.muted} />}>Actividad reciente</SectionTitle>
             <Text style={[s.small, { marginTop: 4 }]}>Últimos cobros y solicitudes</Text>
             {data.recent.length ? data.recent.map((row, index) => {
@@ -130,7 +136,7 @@ export function HomeScreen({ onRequests, onOpenRequest, onCustomers, onCollectio
               );
             }) : <EmptyState title="No hay actividad para mostrar" description="Los cobros y las solicitudes aparecerán aquí cuando se registren." />}
           </Panel>
-        </View>
+        </Columns>
 
         <Panel>
           <View style={{ marginBottom: 16 }}><SectionTitle>Accesos rápidos</SectionTitle></View>
@@ -158,13 +164,13 @@ function Shortcut({ icon: Icon, title, text, onPress }: { icon: LucideIcon; titl
 
 const useStyles = themed((c) => ({
   screen: { flex: 1, backgroundColor: c.canvas },
-  content: { padding: 16, paddingTop: 24, paddingBottom: NAV_SPACE + 24, gap: 16 },
-  stack: { gap: 16 },
+  content: { padding: 16, paddingTop: 24, gap: 16 },
   pair: { flexDirection: "row", gap: 16, alignItems: "stretch" },
-  half: { flex: 1 },
+  grow: { flexGrow: 1 },
   small: { fontSize: 13, lineHeight: 19, color: c.muted },
   link: { fontSize: 13, fontWeight: "600", color: c.accent },
   overdue: { flexDirection: "row", gap: 16, marginVertical: 24 },
+  overdueWide: { flexDirection: "column" },
   overdueRight: { flex: 1, borderLeftWidth: 1, borderLeftColor: c.line, paddingLeft: 16 },
   overdueBig: { fontSize: 36, lineHeight: 42, fontWeight: "700", letterSpacing: -1, color: c.danger },
   overdueMid: { fontSize: 23, lineHeight: 30, fontWeight: "700", letterSpacing: -0.8, color: c.danger },

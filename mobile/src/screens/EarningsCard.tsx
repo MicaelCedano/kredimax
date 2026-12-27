@@ -63,7 +63,7 @@ export function EarningsCard({ invested, earnings }: { invested: number; earning
         accessible accessibilityRole="image" accessibilityLabel={`Ganancia acumulada en ${current.text}`}
         onStartShouldSetResponder={() => true} onResponderGrant={touch} onResponderMove={touch}>
         {geometry ? (
-          <Svg width={width} height={HEIGHT}>
+          <Svg width={width} height={HEIGHT} style={{ position: "absolute", left: 0, top: 0 }}>
             <Defs><LinearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={tone} stopOpacity={AREA_OPACITY.from} /><Stop offset="1" stopColor={tone} stopOpacity={AREA_OPACITY.to} /></LinearGradient></Defs>
             <Path d={geometry.area} fill="url(#fill)" fillOpacity={AREA_OPACITY.fill} />
             {marker ? <Path d={`M${marker[0]} ${CHART_MARGIN.top} V${HEIGHT}`} stroke={c.muted} strokeWidth={1} strokeDasharray="3 3" /> : null}

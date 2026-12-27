@@ -21,7 +21,7 @@ const summaryRows = ({ summary: v }: Loan): [string, string][] => [
 ];
 
 /** Estado de cuenta, con las mismas cifras que /financiamientos/[id] en la web. Solo consulta. */
-export function LoanScreen({ id, onBack, embedded }: { id: string; onBack: () => void; embedded?: boolean }) {
+export function LoanScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const s = useStyles();
   const { c } = useTheme();
   const { open } = useNav();
@@ -31,7 +31,7 @@ export function LoanScreen({ id, onBack, embedded }: { id: string; onBack: () =>
   const { data, error, busy, reload } = useRemote(fetcher, "No se pudo cargar el estado de cuenta.");
   const late = Number(data?.notice?.vars.dias_atraso ?? 0) > 0;
   return (
-    <Page title="Estado de cuenta" description={data ? `Contrato ${data.contract}` : undefined} onBack={onBack} embedded={embedded} error={error} busy={busy} loaded={Boolean(data)} onReload={reload}>
+    <Page title="Estado de cuenta" description={data ? `Contrato ${data.contract}` : undefined} onBack={onBack} error={error} busy={busy} loaded={Boolean(data)} onReload={reload}>
       {data ? <>
         <Panel style={{ backgroundColor: "#09203D", borderColor: "#09203D", gap: 10 }}>
           <View style={s.between}><Text style={{ flexShrink: 1, fontSize: 20, lineHeight: 26, fontWeight: "700", color: "#FFFFFF" }}>{data.customer.name}</Text><StatusBadge status={data.status} label={loanStatusLabels[data.status] ?? data.status} /></View>

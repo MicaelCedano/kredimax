@@ -8,7 +8,8 @@ import {
   ArrowLeft, ArrowRight, ArrowUpRight, AtSign, Banknote, Building2, CalendarDays, CheckCircle2, ClipboardList, HandCoins, Info, MapPin, Medal, Navigation, Phone, ShieldAlert, ShieldCheck, TrendingUp, UserRound, Users, type LucideIcon,
 } from "../icons";
 import { useNav } from "../nav";
-import { NAV_SPACE, openWeb } from "../Shell";
+import { useBottomSpace } from "../layout";
+import { openWeb } from "../Shell";
 import { themed, useTheme } from "../theme";
 import { Avatar, Button, Line, Notice, PageTitle, Panel, Progress, SectionTitle, StatusBadge, Tag } from "../ui";
 import { riskTone } from "./CustomersScreen";
@@ -19,10 +20,10 @@ const promiseTone: Record<string, string> = { pending: "partial", kept: "paid", 
 const mapsUrl = (value: string) => /^https?:\/\//i.test(value.trim()) ? value.trim() : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(value.trim())}`;
 
 /** Ficha del cliente para consulta: mismas secciones que /clientes/[id] en la web. */
-export function CustomerScreen({ id, onBack, embedded }: { id: string; onBack: () => void; embedded?: boolean }) {
+export function CustomerScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const s = useStyles();
   const { c } = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottom = useBottomSpace(true);
   const [data, setData] = useState<CustomerFile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -34,7 +35,7 @@ export function CustomerScreen({ id, onBack, embedded }: { id: string; onBack: (
   useEffect(() => { load(); }, [load]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.canvas }} contentContainerStyle={[s.content, { paddingBottom: (embedded ? NAV_SPACE + 24 : 32) + insets.bottom }]}
+    <ScrollView style={{ flex: 1, backgroundColor: c.canvas }} contentContainerStyle={[s.content, { paddingBottom: bottom }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} colors={[c.action]} progressBackgroundColor={c.surface} />}>
       <Pressable accessibilityRole="button" onPress={onBack} hitSlop={12} style={s.linkRow}><ArrowLeft size={15} color={c.accent} /><Text style={s.link}>Volver</Text></Pressable>
       {!data && !error ? <ActivityIndicator style={{ marginTop: 48 }} color={c.accent} size="large" /> : null}

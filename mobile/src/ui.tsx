@@ -4,6 +4,7 @@ import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from "react-native-svg"
 import type { FileSource } from "./api";
 import { initials } from "./format";
 import { ChevronDown, Inbox, type LucideIcon } from "./icons";
+import { useLayout } from "./layout";
 import { themed, useTheme } from "./theme";
 
 const logo = require("../assets/logo.png");
@@ -69,8 +70,11 @@ export function SectionTitle({ children, icon: Icon, right }: { children: string
   return <View style={s.sectionRow}><View style={s.sectionLeft}>{Icon ? <Icon size={18} color={c.accent} /> : null}<Text style={[s.sectionTitle, { flexShrink: 1 }]}>{children}</Text></View>{right}</View>;
 }
 
-export function PageTitle({ title, description }: { title: string; description?: string }) {
+/** `action` va a la derecha del título en pantalla ancha y debajo en el teléfono. */
+export function PageTitle({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   const s = useStyles();
+  const { wide } = useLayout();
+  if (action) return <View style={wide ? { flexDirection: "row", alignItems: "center", gap: 16 } : { gap: 16 }}><View style={wide ? { flex: 1 } : undefined}><PageTitle title={title} description={description} /></View><View style={{ alignSelf: wide ? "center" : "flex-start" }}>{action}</View></View>;
   return <View><Text accessibilityRole="header" style={s.pageTitle}>{title}</Text>{description ? <Text style={s.pageText}>{description}</Text> : null}</View>;
 }
 
@@ -78,12 +82,13 @@ export function PageTitle({ title, description }: { title: string; description?:
 export function StatCard({ title, value, icon: Icon, featured, compact }: { title: string; value: string; icon: LucideIcon; featured?: boolean; compact?: boolean }) {
   const s = useStyles();
   const { c } = useTheme();
+  const { wide } = useLayout();
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   // Como --km-stat-value-scale en la web: la cifra se achica para caber completa, nunca se corta.
   const largest = compact ? 24 : 30;
-  const fontSize = size ? Math.max(12, Math.min(largest, (size.width - 42) / Math.max(1, value.length * 0.62))) : largest;
+  const fontSize = size ? Math.max(12, Math.min(largest, (size.width - (wide && !compact ? 96 : 42)) / Math.max(1, value.length * 0.62))) : largest;
   return (
-    <View style={[s.panel, s.stat, compact && s.statCompact, featured && { borderColor: "transparent", backgroundColor: c.action }]}
+    <View style={[s.panel, s.stat, compact && s.statCompact, wide && (compact ? s.statCompactWide : s.statWide), featured && { borderColor: "transparent", backgroundColor: c.action }]}
       onLayout={(event) => setSize(event.nativeEvent.layout)}>
       {featured && size ? (
         <Svg width={size.width} height={size.height} style={{ position: "absolute", left: 0, top: 0 }}>
@@ -93,7 +98,7 @@ export function StatCard({ title, value, icon: Icon, featured, compact }: { titl
         </Svg>
       ) : null}
       {!compact ? <View style={[s.statIcon, featured && { backgroundColor: "rgba(255,255,255,0.14)" }]}><Icon size={21} color={featured ? "#FFFFFF" : c.accent} strokeWidth={1.7} /></View> : null}
-      <View style={{ width: "100%" }}>
+      <View style={wide && !compact ? { flex: 1 } : { width: "100%" }}>
         <Text style={[s.statLabel, featured && { color: "#FFFFFF" }]}>{title}</Text>
         <Text style={[s.statValue, { fontSize, lineHeight: fontSize * 1.2, letterSpacing: fontSize * -0.035 }, featured && { color: "#FFFFFF" }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
       </View>
@@ -232,6 +237,9 @@ export const useStyles = themed((c) => ({
   pageText: { marginTop: 8, fontSize: 14, lineHeight: 22, color: c.muted },
   stat: { minHeight: 124, padding: 20, gap: 14, alignItems: "flex-start" },
   statCompact: { flex: 1, minHeight: 108 },
+  // Con más ancho el icono va al lado de la cifra: la tarjeta ocupa menos alto.
+  statWide: { minHeight: 92, flexDirection: "row", alignItems: "center" },
+  statCompactWide: { minHeight: 88, paddingVertical: 16 },
   statIcon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: c.accentSoft },
   statLabel: { fontSize: 12, lineHeight: 18, fontWeight: "500", color: c.muted },
   statValue: { marginTop: 8, fontSize: 30, lineHeight: 36, fontWeight: "600", letterSpacing: -1, color: c.ink, fontVariant: ["tabular-nums"] },

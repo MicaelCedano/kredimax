@@ -4,7 +4,8 @@ import { ApiError, customerPhotoSource, fetchCollectionAccounts, fetchCollection
 import { count, dateOnly, dateTime, money, slashDate } from "../format";
 import { ArrowRight, ArrowUpRight, CalendarClock, CircleAlert, ReceiptText, Search, type LucideIcon } from "../icons";
 import { useNav } from "../nav";
-import { NAV_SPACE, openWeb } from "../Shell";
+import { Columns, RowGrid, useBottomSpace, useLayout } from "../layout";
+import { openWeb } from "../Shell";
 import { themed, useTheme } from "../theme";
 import { Button, CustomerLabel, EmptyState, IconButton, Input, Notice, PageTitle, Pager, Panel, PanelHeading, Select, StatusBadge } from "../ui";
 import { portfolioOptions } from "./CustomersScreen";
@@ -24,6 +25,8 @@ export function CollectionsScreen({ onCustomer }: { onCustomer: (id: string) => 
   const s = useStyles();
   const { c } = useTheme();
   const { open } = useNav();
+  const bottom = useBottomSpace();
+  const { split } = useLayout();
   const [section, setSection] = useState<Section>("installments");
   const [data, setData] = useState<Collections | null>(cache);
   const [pages, setPages] = useState({ installments: 1, payments: 1 });
@@ -65,12 +68,12 @@ export function CollectionsScreen({ onCustomer }: { onCustomer: (id: string) => 
   async function refresh() { setRefreshing(true); await Promise.all([load(), section === "customers" ? loadAccounts() : null]); setRefreshing(false); }
 
   const stat = (Icon: LucideIcon, label: string, value: string, tone: "accent" | "warning" | "danger", red?: boolean) => (
-    <Panel key={label} style={s.stat}><View style={[s.statIcon, { backgroundColor: c[`${tone}Soft`] }]}><Icon size={18} color={c[tone]} /></View><Text style={s.small}>{label}</Text><Text style={[s.statValue, value.length > 11 && { fontSize: value.length > 15 ? 14 : 17 }, red && { color: c.danger }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text></Panel>
+    <Panel key={label} style={[s.stat, split && { flexBasis: "22%" }]}><View style={[s.statIcon, { backgroundColor: c[`${tone}Soft`] }]}><Icon size={18} color={c[tone]} /></View><Text style={s.small}>{label}</Text><Text style={[s.statValue, value.length > 11 && { fontSize: value.length > 15 ? 14 : 17 }, red && { color: c.danger }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text></Panel>
   );
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[c.action]} progressBackgroundColor={c.surface} />}>
-      <PageTitle title="Cobros" description="Consulta las cuotas, el estado de tus clientes y el historial de pagos." />
-      {data?.canRecord ? <View style={{ alignSelf: "flex-start" }}><Button iconRight={ArrowUpRight} label="Registrar pago en la web" onPress={() => openWeb("/cobros")} /></View> : null}
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[c.action]} progressBackgroundColor={c.surface} />}>
+      <PageTitle title="Cobros" description="Consulta las cuotas, el estado de tus clientes y el historial de pagos."
+        action={data?.canRecord ? <Button iconRight={ArrowUpRight} label="Registrar pago en la web" onPress={() => openWeb("/cobros")} /> : undefined} />
       {error ? <Notice text={error} /> : null}
       {!data && !error ? <ActivityIndicator style={{ marginTop: 32 }} color={c.accent} size="large" /> : null}
       {data ? <>
@@ -85,8 +88,8 @@ export function CollectionsScreen({ onCustomer }: { onCustomer: (id: string) => 
         {section === "installments" ? (
           <Panel flush>
             <PanelHeading title={`Cuotas por cobrar · ${count(data.installments.count)}`} description="La cuota que toca pagar de cada financiamiento y las vencidas." />
-            {data.installments.items.length ? data.installments.items.map((row, index) => (
-              <Pressable key={row.id} accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${row.customerName}`} onPress={() => onCustomer(row.customerId)} style={({ pressed }) => [s.row, index > 0 && s.divider, pressed && { backgroundColor: c.subtle }]}>
+            {data.installments.items.length ? <RowGrid line={c.line}>{data.installments.items.map((row) => (
+              <Pressable key={row.id} accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${row.customerName}`} onPress={() => onCustomer(row.customerId)} style={({ pressed }) => [s.row, pressed && { backgroundColor: c.subtle }]}>
                 <CustomerLabel name={row.customerName} />
                 <View style={s.between}><Text style={s.small}>Vencimiento: {dateOnly(row.dueDate)}</Text><StatusBadge status={row.status} label={installmentLabels[row.status] ?? row.status} /></View>
                 <View style={s.amounts}>
@@ -94,7 +97,7 @@ export function CollectionsScreen({ onCustomer }: { onCustomer: (id: string) => 
                 </View>
                 {row.lateFee ? <Text style={s.late}>+ mora {money(row.lateFee)}</Text> : null}
               </Pressable>
-            )) : <EmptyState title="Estás al día" description="No hay cuotas pendientes por cobrar." />}
+            ))}</RowGrid> : <EmptyState title="Estás al día" description="No hay cuotas pendientes por cobrar." />}
             {data.installments.count > 0 ? <Pager page={data.installments.page} pages={data.installments.pages} onPage={(page) => setPages({ ...pages, installments: page })} /> : null}
           </Panel>
         ) : null}
@@ -102,17 +105,17 @@ export function CollectionsScreen({ onCustomer }: { onCustomer: (id: string) => 
         {section === "customers" ? <>
           <Panel style={{ padding: 16, gap: 14 }}>
             <Input label="Buscar cliente" value={text} onChangeText={setText} placeholder="Nombre, cédula o teléfono" autoCorrect={false} maxLength={100} returnKeyType="search" right={<IconButton icon={Search} label="Buscar" onPress={() => setFilter({ ...filter, search: text.trim(), page: 1 })} />} />
-            {accounts ? <>
+            {accounts ? <Columns gap={14}>
               <Select label="Estado de cobro" value={filter.status} onChange={(status) => setFilter({ ...filter, status, page: 1 })} options={accounts.statuses.map((item) => ({ value: item.value, label: `${item.label} (${count(item.count)})` }))} />
               <Select label="Responsable de cobro" value={filter.portfolio} onChange={(portfolio) => setFilter({ ...filter, portfolio, page: 1 })} options={portfolioOptions(accounts)} />
-            </> : null}
+            </Columns> : null}
           </Panel>
           {accountsError ? <Notice text={accountsError} /> : null}
           {!accounts && !accountsError ? <ActivityIndicator style={{ marginTop: 16 }} color={c.accent} size="large" /> : null}
           {accounts ? (
             <Panel flush>
               <PanelHeading title="Estado de cobro por cliente" description={`${count(accounts.count)} ${accounts.count === 1 ? "cliente encontrado" : "clientes encontrados"}`} />
-              {accounts.items.length ? accounts.items.map((row, index) => <AccountRow key={row.id} row={row} first={index === 0} onOpen={onCustomer} />) : <EmptyState title="No hay clientes con estos filtros" description="Prueba otro estado, nombre o responsable." />}
+              {accounts.items.length ? <RowGrid line={c.line}>{accounts.items.map((row) => <AccountRow key={row.id} row={row} onOpen={onCustomer} />)}</RowGrid> : <EmptyState title="No hay clientes con estos filtros" description="Prueba otro estado, nombre o responsable." />}
               {accounts.count > 0 ? <Pager page={accounts.page} pages={accounts.pages} onPage={(page) => setFilter({ ...filter, page })} /> : null}
             </Panel>
           ) : null}
@@ -121,14 +124,14 @@ export function CollectionsScreen({ onCustomer }: { onCustomer: (id: string) => 
         {section === "payments" ? (
           <Panel flush>
             <PanelHeading title={`Historial de pagos · ${count(data.payments.count)}`} description="Comprobantes y movimientos registrados." />
-            {data.payments.items.length ? data.payments.items.map((row, index) => (
-              <View key={row.id} style={[s.row, index > 0 && s.divider]}>
+            {data.payments.items.length ? <RowGrid line={c.line}>{data.payments.items.map((row) => (
+              <View key={row.id} style={s.row}>
                 <CustomerLabel name={row.customerName} />
                 <View style={s.between}><Text style={s.small}>{dateTime(row.receivedAt)}</Text><StatusBadge status={row.reversed ? "reversed" : "registered"} label={row.reversed ? "Revertido" : "Registrado"} /></View>
                 <View style={s.between}><Text style={s.payment}>{money(row.amount)}</Text><Text style={[s.small, { flexShrink: 1, textAlign: "right" }]}>{row.method}{row.reference ? `\n${row.reference}` : ""}</Text></View>
                 <Pressable accessibilityRole="button" onPress={() => open({ kind: "receipt", id: row.id })} hitSlop={10} style={s.receipt}><Text style={s.link}>Ver recibo</Text><ArrowRight size={14} color={c.accent} /></Pressable>
               </View>
-            )) : <EmptyState title="Todavía no hay pagos" description="Aquí aparecerá el historial cuando se registre el primer pago." />}
+            ))}</RowGrid> : <EmptyState title="Todavía no hay pagos" description="Aquí aparecerá el historial cuando se registre el primer pago." />}
             {data.payments.count > 0 ? <Pager page={data.payments.page} pages={data.payments.pages} onPage={(page) => setPages({ ...pages, payments: page })} /> : null}
           </Panel>
         ) : null}
@@ -143,11 +146,11 @@ function Amount({ label, value, strong, danger }: { label: string; value: string
   return <View style={{ flex: 1 }}><Text style={s.tiny}>{label}</Text><Text style={[s.amount, strong && { fontWeight: "700", color: c.ink }, danger && { color: c.danger }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text></View>;
 }
 
-function AccountRow({ row, first, onOpen }: { row: CollectionAccount; first: boolean; onOpen: (id: string) => void }) {
+function AccountRow({ row, onOpen }: { row: CollectionAccount; onOpen: (id: string) => void }) {
   const s = useStyles();
   const { c } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${row.name}`} onPress={() => onOpen(row.id)} style={({ pressed }) => [s.row, !first && s.divider, pressed && { backgroundColor: c.subtle }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${row.name}`} onPress={() => onOpen(row.id)} style={({ pressed }) => [s.row, pressed && { backgroundColor: c.subtle }]}>
       <CustomerLabel name={row.name} photo={row.photoVersion ? customerPhotoSource(row.id, row.photoVersion) : undefined} />
       <View style={s.between}><StatusBadge status={accountTone[row.status] ?? "draft"} label={row.statusLabel} />{row.overdueDays > 0 ? <Text style={[s.small, { color: c.danger }]}>{row.overdueDays} días de atraso</Text> : null}</View>
       <Text style={s.small}>{row.identity ?? "Sin cédula"} · {row.phone ?? "Sin teléfono"}{"\n"}Responsable de cobro: {row.responsible}</Text>
@@ -163,7 +166,7 @@ function AccountRow({ row, first, onOpen }: { row: CollectionAccount; first: boo
 
 const useStyles = themed((c) => ({
   screen: { flex: 1, backgroundColor: c.canvas },
-  content: { padding: 16, paddingTop: 24, paddingBottom: NAV_SPACE + 24, gap: 20 },
+  content: { padding: 16, paddingTop: 24, gap: 20 },
   small: { fontSize: 13, lineHeight: 19, color: c.muted },
   tiny: { fontSize: 11, lineHeight: 16, color: c.muted },
   link: { fontSize: 13, fontWeight: "600", color: c.accent },
@@ -174,7 +177,6 @@ const useStyles = themed((c) => ({
   tabs: { flexDirection: "row", gap: 6, borderRadius: 16, backgroundColor: c.soft, padding: 5 },
   tab: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 12 },
   tabText: { fontSize: 14, fontWeight: "600", color: c.muted },
-  divider: { borderTopWidth: 1, borderTopColor: c.line },
   row: { padding: 20, gap: 12 },
   between: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 },
   amounts: { flexDirection: "row", gap: 8, borderRadius: 10, backgroundColor: c.subtle, padding: 12 },

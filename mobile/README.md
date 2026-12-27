@@ -35,3 +35,11 @@ cd mobile && npm ci && npx expo start
 ## Widget de ganancias
 Mantén presionada la pantalla de inicio > Widgets > "Kredimax Ganancias". Muestra la gráfica de los últimos 7 días, la ganancia de hoy
 y el capital más el interés generado (mismos datos que el inicio web, `/api/movil/ganancias`, requiere el permiso `reports.read`). Se actualiza al abrir la app y cada ~30 min; sin internet conserva los últimos datos con su fecha; al tocarlo abre la app.
+
+## Pantallas anchas
+
+`src/layout.tsx` decide la distribución según el ancho disponible, y `App.tsx` la aplica al abrir o cerrar un plegable sin perder la ficha ni la búsqueda:
+
+- Menos de 600 dp: teléfono, con la barra flotante abajo.
+- Desde 600 dp: menú al costado (`SideRail`) y bloques lado a lado (`Columns`).
+- Desde 720 dp: además, la ficha al lado de su lista (`Split`) y las filas en dos columnas (`RowGrid`).

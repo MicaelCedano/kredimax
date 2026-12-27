@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { webUrl } from "./api";
@@ -81,8 +82,33 @@ export function BottomNav({ tab, pending, onTab, menuOpen, onMenu }: { tab: Tab;
     </View>
   );
 }
-/** Espacio que la barra flotante necesita al final de cada lista. */
-export const NAV_SPACE = 100;
+
+const RAIL_ITEM = 60;
+/** Menú al costado para pantallas anchas: no tapa el contenido y muestra tantas secciones como quepan; el resto queda en «Más». */
+export function SideRail({ tab, pending, admin, onTab, menuOpen, onMenu }: { tab: Tab; pending: number; admin: boolean; onTab: (tab: Tab) => void; menuOpen: boolean; onMenu: () => void }) {
+  const s = useStyles();
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [height, setHeight] = useState(0);
+  const all = [...tabs, ...sections.filter((item) => admin || !item.admin)];
+  const shown = all.slice(0, Math.max(tabs.length, Math.floor((height - 16 - insets.bottom) / RAIL_ITEM) - 1));
+  const item = (label: string, Icon: LucideIcon, active: boolean, onPress: () => void, badge = 0) => (
+    <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={badge ? `${label}, ${badge} por aprobar` : label} onPress={onPress} style={({ pressed }) => [s.railItem, pressed && { backgroundColor: c.subtle }, active && { backgroundColor: c.accentSoft }]}>
+      <Icon size={21} strokeWidth={1.7} color={active ? c.accent : c.secondary} />
+      {badge ? <View style={s.navBadge}><Text style={s.navBadgeText}>{badge > 99 ? "99+" : badge}</Text></View> : null}
+      <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1} style={[s.navText, active && { color: c.accent }]}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={[s.rail, { width: 92 + insets.left, paddingLeft: insets.left }]} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
+      <ScrollView contentContainerStyle={{ padding: 8, paddingBottom: 8 + insets.bottom }} showsVerticalScrollIndicator={false}>
+        {shown.map(({ key, label, icon }) => item(railLabels[key] ?? label, icon, tab === key && !menuOpen, () => onTab(key), key === "requests" ? pending : 0))}
+        {item("Más", MoreHorizontal, menuOpen || !shown.some(({ key }) => key === tab), onMenu)}
+      </ScrollView>
+    </View>
+  );
+}
+const railLabels: Partial<Record<Tab, string>> = { notices: "Avisos", loans: "Préstamos" }; // los nombres completos no caben en el costado
 
 export function MoreMenu({ visible, session, company, tab, onTab, onClose, onLogout }: {
   visible: boolean; session: Session; company: string; tab: Tab; onTab: (tab: Tab) => void; onClose: () => void; onLogout: () => void;
@@ -132,6 +158,8 @@ const useStyles = themed((c) => ({
   navBadge: { position: "absolute", top: 3, left: "54%", minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", backgroundColor: "#1447E6" },
   navBadgeText: { fontSize: 10, lineHeight: 13, fontWeight: "700", color: "#FFFFFF" },
   navText: { fontSize: 10, fontWeight: "500", color: c.secondary },
+  rail: { borderRightWidth: 1, borderRightColor: c.line, backgroundColor: c.surface },
+  railItem: { height: RAIL_ITEM - 4, marginBottom: 4, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 4 },
   backdrop: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(5,15,32,0.42)" },
   drawer: { position: "absolute", width: 344, maxWidth: "93%", borderRadius: 24, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, padding: 20 },
   drawerTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
