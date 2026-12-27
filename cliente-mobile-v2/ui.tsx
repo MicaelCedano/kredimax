@@ -256,14 +256,16 @@ export function PagoSheet({
   amount,
   date,
   note,
+  confirmLabel = "Sí, ir a pagar",
   confirm,
   cancel,
 }: {
   open: boolean;
   title: string;
-  amount: string;
-  date: string;
+  amount?: string;
+  date?: string;
   note: string;
+  confirmLabel?: string;
   confirm: () => void;
   cancel: () => void;
 }) {
@@ -340,32 +342,30 @@ export function PagoSheet({
               {title}
             </T>
           </View>
-          <View
-            style={{
-              backgroundColor: t.tint,
-              borderRadius: 20,
-              padding: 18,
-              gap: 4,
-            }}
-          >
-            <T size={13} color={t.sub}>
-              Monto de la cuota
-            </T>
-            <T bold size={32} color={t.blue}>
-              {amount}
-            </T>
-            <T size={14} color={t.sub}>
-              Vence el {date}
-            </T>
-          </View>
+          {amount ? (
+            <View
+              style={{
+                backgroundColor: t.tint,
+                borderRadius: 20,
+                padding: 18,
+                gap: 4,
+              }}
+            >
+              <T size={13} color={t.sub}>
+                Monto de la cuota
+              </T>
+              <T bold size={32} color={t.blue}>
+                {amount}
+              </T>
+              <T size={14} color={t.sub}>
+                Vence el {date}
+              </T>
+            </View>
+          ) : null}
           <T color={t.sub} style={{ lineHeight: 22 }}>
             {note}
           </T>
-          <Button
-            label="Sí, ir a pagar"
-            icon={MessageCircle}
-            onPress={confirm}
-          />
+          <Button label={confirmLabel} icon={MessageCircle} onPress={confirm} />
           <Button label="Ahora no" tone="plain" onPress={cancel} />
         </Animated.View>
       </View>

@@ -24,7 +24,6 @@ import {
   fecha,
   dias,
   mensaje,
-  mensajeAbono,
   textoSobre,
 } from "./model";
 import { useTheme, Card, T, Button, row, between } from "./ui";
@@ -58,7 +57,8 @@ function MiNivel({ r }: { r: Resumen }) {
   const t = useTheme();
   if (!l) return null;
   const celdas: [string, string][] = [];
-  if (l.creditLimit != null) celdas.push(["Línea de crédito", dinero(l.creditLimit)]);
+  if (l.creditLimit != null)
+    celdas.push(["Línea de crédito", dinero(l.creditLimit)]);
   celdas.push(["Crédito disponible", dinero(l.availableCredit)]);
   if (l.minDownPaymentPercent != null)
     celdas.push(["Inicial mínimo", l.minDownPaymentPercent + "%"]);
@@ -77,7 +77,11 @@ function MiNivel({ r }: { r: Resumen }) {
             <T size={12} color={t.sub}>
               {k}
             </T>
-            <T bold size={16} color={k === "Crédito disponible" ? t.green : undefined}>
+            <T
+              bold
+              size={16}
+              color={k === "Crédito disponible" ? t.green : undefined}
+            >
               {v}
             </T>
           </View>
@@ -112,25 +116,39 @@ function MiNivel({ r }: { r: Resumen }) {
           </View>
         </View>
       ) : null}
-      <View style={{ gap: 6, paddingTop: 12, borderTopWidth: 1, borderColor: t.line }}>
+      <View
+        style={{
+          gap: 6,
+          paddingTop: 12,
+          borderTopWidth: 1,
+          borderColor: t.line,
+        }}
+      >
         <T bold>{n ? "Camino a " + n.name : "Estás en el nivel más alto"}</T>
         {n ? (
           <>
             <View
-              style={{ height: 8, borderRadius: 4, backgroundColor: t.line, overflow: "hidden" }}
+              style={{
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: t.line,
+                overflow: "hidden",
+              }}
             >
               <View
                 style={{
                   height: 8,
                   borderRadius: 4,
-                  width: Math.max(0, Math.min(100, Math.round(n.progressPercent))) + "%",
+                  width:
+                    Math.max(0, Math.min(100, Math.round(n.progressPercent))) +
+                    "%",
                   backgroundColor: n.color,
                 }}
               />
             </View>
             <T size={12} color={t.sub}>
-              {Math.round(n.progressPercent)}% · {n.name}: línea de {dinero(n.creditLimit)} e inicial de{" "}
-              {n.minDownPaymentPercent}%
+              {Math.round(n.progressPercent)}% · {n.name}: línea de{" "}
+              {dinero(n.creditLimit)} e inicial de {n.minDownPaymentPercent}%
             </T>
             {n.pending.map((item) => (
               <T key={item} size={12} color={t.sub}>
@@ -170,7 +188,8 @@ export function Inicio({
   pay,
   all,
   quote,
-}: { all: () => void; quote: Quote } & Props) {
+  abono,
+}: { all: () => void; quote: Quote; abono: Abono } & Props) {
   const t = useTheme();
   return (
     <>
@@ -180,7 +199,14 @@ export function Inicio({
         </T>
         <Nivel r={r} />
       </View>
-      <Calendario equipos={r.loans} hoy={hoy} pay={pay} quote={quote} inicio />
+      <Calendario
+        equipos={r.loans}
+        hoy={hoy}
+        pay={pay}
+        quote={quote}
+        abono={abono}
+        inicio
+      />
       <View style={between}>
         <T size={19} bold>
           Mis equipos
@@ -324,32 +350,44 @@ export function Todas({
   hoy,
   pay,
   quote,
+  abono,
 }: {
   e: Equipo;
   hoy: string;
   pay: (id: string) => void;
   quote: Quote;
+  abono: Abono;
 }) {
   return (
     <>
       <EquipoInfo e={e} />
-      <Calendario equipos={[e]} hoy={hoy} pay={pay} quote={quote} />
+      <Calendario
+        equipos={[e]}
+        hoy={hoy}
+        pay={pay}
+        quote={quote}
+        abono={abono}
+      />
     </>
   );
 }
 /** Al tocar una cuota pendiente se le pregunta si quiere ir a pagarla por WhatsApp. */
 export type Quote = (e: Equipo, c: Cuota) => void;
+/** Abre el panel para pedir un abono a capital del equipo. */
+export type Abono = (e: Equipo) => void;
 function Calendario({
   equipos,
   hoy,
   pay,
   quote,
+  abono,
   inicio = false,
 }: {
   equipos: Equipo[];
   hoy: string;
   pay: (id: string) => void;
   quote: Quote;
+  abono: Abono;
   inicio?: boolean;
 }) {
   const t = useTheme();
@@ -498,7 +536,10 @@ function Calendario({
                     key={key}
                     disabled={bloqueada}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: active, disabled: bloqueada }}
+                    accessibilityState={{
+                      selected: active,
+                      disabled: bloqueada,
+                    }}
                     accessibilityLabel={
                       "Cuota " +
                       c.sequence +
@@ -627,6 +668,15 @@ function Calendario({
               onPress={() => pay(next.equipo.id)}
             />
           ) : null}
+          {next &&
+          selected.equipo.id === next.equipo.id &&
+          selected.sequence === next.sequence ? (
+            <Button
+              label="Abonar a capital"
+              tone="soft"
+              onPress={() => abono(next.equipo)}
+            />
+          ) : null}
         </Card>
       ) : null}
     </>
@@ -638,10 +688,12 @@ export function Pagar({
   id,
   select,
   send,
+  abono,
 }: Omit<Props, "pay"> & {
   id?: string;
   select: (id: string) => void;
   send: (text: string) => void;
+  abono: Abono;
 }) {
   const t = useTheme();
   const options = r.loans
@@ -723,7 +775,7 @@ export function Pagar({
             label="Quiero abonar a capital"
             icon={MessageCircle}
             tone="soft"
-            onPress={() => send(mensajeAbono(r, choice.e))}
+            onPress={() => abono(choice.e)}
           />
         </Card>
       ) : null}
