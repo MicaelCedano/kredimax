@@ -15,7 +15,7 @@ const folio = (data: Receipt) => data.number ?? `Histórico · ${data.id}`;
 const capitalText = (capital: NonNullable<Receipt["capital"]>) => `Interés que se deja de cobrar: ${money(capital.savedInterest)}. Deuda restante de cuotas: de ${money(capital.before)} a ${money(capital.after)}.${capital.installment ? ` La cuota baja de ${money(capital.installment.before)} a ${money(capital.installment.after)}.` : ""}`;
 
 /** Comprobante de pago, como /recibos/[paymentId] en la web. Solo consulta. */
-export function ReceiptScreen({ id, onBack, embedded }: { id: string; onBack: () => void; embedded?: boolean }) {
+export function ReceiptScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const s = useStyles();
   const { c } = useTheme();
   const { open } = useNav();
@@ -24,7 +24,7 @@ export function ReceiptScreen({ id, onBack, embedded }: { id: string; onBack: ()
   const { data, error, busy, reload } = useRemote(fetcher, "No se pudo consultar el comprobante.");
   const openEvidence = () => openDocument(() => receiptEvidenceSource(id), "Evidencia del pago").catch(() => Alert.alert("No se pudo abrir la imagen", "Revisa tu internet e inténtalo otra vez."));
   return (
-    <Page title={data?.reversal ? "Recibo revertido" : "Recibo de pago"} description={data ? folio(data) : undefined} onBack={onBack} embedded={embedded} error={error} busy={busy} loaded={Boolean(data)} onReload={() => { setFailed(false); reload(); }}>
+    <Page title={data?.reversal ? "Recibo revertido" : "Recibo de pago"} description={data ? folio(data) : undefined} onBack={onBack} error={error} busy={busy} loaded={Boolean(data)} onReload={() => { setFailed(false); reload(); }}>
       {data ? <>
         <Panel style={{ gap: 16 }}>
           <View style={s.between}><Text style={[s.small, { flexShrink: 1 }]}>{data.type} · Financiamiento {data.contract}</Text><StatusBadge status={data.reversal ? "rejected" : "registered"} label={data.reversal ? "Revertido" : "Registrado"} /></View>

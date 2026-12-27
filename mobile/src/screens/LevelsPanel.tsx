@@ -3,6 +3,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import type { LevelStats } from "../api";
 import { count, money } from "../format";
 import { ArrowDownRight, ArrowUpRight, Award, Crown, Gem, Medal, Shield, Sparkles, Star, Trophy, type LucideIcon } from "../icons";
+import { Columns } from "../layout";
 import { openWeb } from "../Shell";
 import { themed, useTheme } from "../theme";
 import { Line, Panel, Progress, SectionTitle } from "../ui";
@@ -34,6 +35,7 @@ export function LevelsPanel({ stats }: { stats: LevelStats }) {
   const s = useStyles();
   const { c } = useTheme();
   if (!stats.enabled || !stats.levels?.length) return null;
+  const pairs = stats.levels.flatMap((level, index, all) => index % 2 ? [] : [all.slice(index, index + 2)]);
   const total = stats.levels.reduce((sum, level) => sum + level.customers, 0) || 1;
   return (
     <Panel>
@@ -44,7 +46,7 @@ export function LevelsPanel({ stats }: { stats: LevelStats }) {
         <Text style={s.text}><Text style={s.bold}>{stats.completedLoans ?? 0}</Text> financiamientos completados</Text>
       </View>
       <View style={{ gap: 12 }}>
-        {stats.levels.map((level) => (
+        {pairs.map((pair) => <Columns key={pair[0].id} gap={12}>{pair.map((level) => (
           <View key={level.id} style={[s.level, !level.active && { opacity: 0.6 }]}>
             <View style={s.levelTop}><LevelBadge {...level} /><Text style={s.levelCount}>{count(level.customers)}</Text></View>
             <Progress height={10} percent={(level.customers / total) * 100} color={level.color} label={`Clientes en ${level.name}`} />
@@ -55,7 +57,7 @@ export function LevelsPanel({ stats }: { stats: LevelStats }) {
               <Line label="Completados / activos" value={`${level.completedLoans} / ${level.activeLoans}`} />
             </View>
           </View>
-        ))}
+        ))}</Columns>)}
       </View>
       {stats.recent?.length ? (
         <View style={s.recent}>{stats.recent.map((item, index) => <Text key={`${item.at}-${index}`} style={s.text}><Text style={s.bold}>{item.customer}</Text> {kinds[item.kind] ?? item.kind}: {item.from ? `${item.from} → ` : ""}{item.to}</Text>)}</View>

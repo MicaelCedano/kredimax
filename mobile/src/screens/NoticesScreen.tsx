@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { fetchNotices, noticeReply, type PendingNotice, type SentNotice } from "../api";
 import { dateOnly, dateTime, money } from "../format";
 import { MessageCircle } from "../icons";
+import { RowGrid } from "../layout";
 import { Chips, FormSheet, Page, useStyles } from "../page";
 import { useNav } from "../nav";
 import { useTheme } from "../theme";
@@ -16,6 +17,7 @@ const kindTone: Record<string, "accent" | "warning" | "danger"> = { recordatorio
 /** Avisos por WhatsApp: pendientes, enviados y sin respuesta, como /avisos en la web. */
 export function NoticesScreen() {
   const s = useStyles();
+  const { c } = useTheme();
   const { open } = useNav();
   const [view, setView] = useState<NoticeView>("pending");
   const [target, setTarget] = useState<PendingNotice | null>(null);
@@ -29,27 +31,27 @@ export function NoticesScreen() {
         {view === "pending" ? (
           <Panel flush>
             <PanelHeading icon={MessageCircle} title="Avisos pendientes" description={`Cuotas que vencen en los próximos ${data.upcomingDays} días, cuotas vencidas y clientes con mora que aún no tienen aviso confirmado.`} />
-            {data.pending.length ? data.pending.map((row, index) => (
-              <View key={`${row.customerId}-${row.kind}-${row.installmentId}`} style={[s.row, index > 0 && s.divider]}>
+            {data.pending.length ? <RowGrid line={c.line}>{data.pending.map((row) => (
+              <View key={`${row.customerId}-${row.kind}-${row.installmentId}`} style={s.row}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${row.customerName}`} onPress={() => open({ kind: "customer", id: row.customerId })}><CustomerLabel name={row.customerName} /></Pressable>
                 <View style={s.between}><Tag tone={kindTone[row.kind] ?? "neutral"} label={row.label} /><Text style={s.amount}>{money(row.amount)}</Text></View>
                 <Text style={s.small}>{row.daysLate > 0 ? "Venció" : "Vence"} el {dateOnly(row.dueDate)}{row.daysLate > 0 ? ` · ${row.daysLate} ${row.daysLate === 1 ? "día" : "días"} de atraso` : ""}{"\n"}{row.phone ?? "Sin teléfono"}</Text>
                 {row.noticeId ? <Text style={s.small}>WhatsApp ya se abrió para este aviso. Falta marcarlo como enviado.</Text> : null}
                 <Button icon={MessageCircle} kind={row.noticeId ? "secondary" : "primary"} label={row.noticeId ? "Continuar aviso" : "Enviar por WhatsApp"} onPress={() => setTarget(row)} />
               </View>
-            )) : <EmptyState title="No hay avisos pendientes" description="Todos los clientes con cuotas cercanas o atrasadas ya tienen su aviso." />}
+            ))}</RowGrid> : <EmptyState title="No hay avisos pendientes" description="Todos los clientes con cuotas cercanas o atrasadas ya tienen su aviso." />}
           </Panel>
         ) : (
           <Panel flush>
             <PanelHeading icon={MessageCircle} title={view === "unanswered" ? "Clientes sin respuesta" : "Avisos enviados"} description={view === "unanswered" ? `Avisos que el cliente no respondió, o que llevan más de ${data.noReplyHours} horas sin respuesta registrada.` : "Los 200 más recientes, con quién los envió, cuándo y si el cliente respondió."} />
-            {sent?.length ? sent.map((row, index) => (
-              <View key={row.id} style={[s.row, index > 0 && s.divider]}>
+            {sent?.length ? <RowGrid line={c.line}>{sent.map((row) => (
+              <View key={row.id} style={s.row}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${row.customerName}`} onPress={() => open({ kind: "customer", id: row.customerId })}><CustomerLabel name={row.customerName} /></Pressable>
                 <Text style={s.small}>{row.label} · {dateTime(row.sentAt)}{"\n"}Enviado por {row.sentBy}</Text>
                 {row.replyStatus ? <View style={{ gap: 6 }}><Tag tone={row.replyStatus === "replied" ? "accent" : "danger"} label={row.replyStatus === "replied" ? "Respondió" : "No respondió"} />{row.replyNote ? <Text style={s.text}>{row.replyNote}</Text> : null}</View> : null}
                 <Button kind="secondary" label={row.replyStatus ? "Cambiar respuesta" : "Registrar respuesta"} onPress={() => setReply(row)} />
               </View>
-            )) : <EmptyState title={view === "unanswered" ? "No hay clientes sin respuesta" : "Aún no hay avisos enviados"} description={view === "unanswered" ? "Todos los avisos enviados tienen respuesta registrada o son de hoy." : "Cuando abras WhatsApp desde Pendientes y toques «Marcar como enviado», aparecerán aquí."} />}
+            ))}</RowGrid> : <EmptyState title={view === "unanswered" ? "No hay clientes sin respuesta" : "Aún no hay avisos enviados"} description={view === "unanswered" ? "Todos los avisos enviados tienen respuesta registrada o son de hoy." : "Cuando abras WhatsApp desde Pendientes y toques «Marcar como enviado», aparecerán aquí."} />}
           </Panel>
         )}
         {target ? <NoticeSheet target={{ ...target, eventKind: target.kind }} content={{ templates: data.templates, vars: data.vars[target.customerId] ?? {} }} defaultTemplate={target.kind} onClose={() => setTarget(null)} onChanged={reload} /> : null}

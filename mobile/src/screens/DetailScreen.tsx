@@ -18,7 +18,7 @@ const decisionText: Record<Decision, { title: string; confirm: string; kind: "po
 const documentTypes = [["cedula", "Cédula de identidad"], ["carta_trabajo", "Carta de trabajo"], ["contrato_firmado", "Contrato firmado"]] as const;
 
 /** Mismas secciones y orden que la ficha /solicitudes/[id] de la web. */
-export function DetailScreen({ id, onBack, onDone, onCustomer, embedded }: { id: string; onCustomer: (id: string) => void; onBack: () => void; onDone: (message: string) => void; embedded?: boolean }) {
+export function DetailScreen({ id, onBack, onDone, onCustomer }: { id: string; onCustomer: (id: string) => void; onBack: () => void; onDone: (message: string) => void }) {
   const s = useStyles();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
@@ -45,7 +45,7 @@ export function DetailScreen({ id, onBack, onDone, onCustomer, embedded }: { id:
   const f = data?.financing;
   return (
     <View style={{ flex: 1, backgroundColor: c.canvas }}>
-      <ScrollView contentContainerStyle={[s.content, { paddingBottom: data?.canReview ? 24 : embedded ? 124 : 32 + insets.bottom }]}>
+      <ScrollView contentContainerStyle={[s.content, { paddingBottom: data?.canReview ? 24 : 32 + insets.bottom }]}>
         <Pressable accessibilityRole="button" onPress={onBack} hitSlop={12} style={s.back}><ArrowLeft size={15} color={c.accent} /><Text style={s.link}>Volver a solicitudes</Text></Pressable>
         {!data && !error ? <ActivityIndicator style={{ marginTop: 48 }} color={c.accent} size="large" /> : null}
         {error && !data ? <><Notice text={error} /><Button label="Reintentar" onPress={load} /></> : null}
@@ -169,7 +169,7 @@ export function DetailScreen({ id, onBack, onDone, onCustomer, embedded }: { id:
       </ScrollView>
 
       {data?.canReview ? (
-        <View style={[s.actions, { paddingBottom: embedded ? 96 + insets.bottom : 12 + insets.bottom }]}>
+        <View style={[s.actions, { paddingBottom: 12 + insets.bottom }]}>
           <View style={{ flex: 1 }}><Button label="Rechazar" kind="danger" onPress={() => setDecision("rejected")} /></View>
           <View style={{ flex: 1.4 }}><Button label="Aprobar" kind="positive" disabled={Boolean(data.webOnlyReason)} onPress={() => setDecision("approved")} /></View>
         </View>

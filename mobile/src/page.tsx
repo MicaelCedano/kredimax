@@ -3,23 +3,24 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Pressable, Refre
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { dateOnly } from "./format";
 import { ArrowLeft, CalendarDays, ChevronDown, X } from "./icons";
-import { NAV_SPACE } from "./Shell";
+import { useBottomSpace } from "./layout";
 import { themed, useTheme } from "./theme";
 import { Button, IconButton, Notice, PageTitle, useStyles as useUi } from "./ui";
 
 /** Marco de una sección o ficha: título, carga, error, deslizar para actualizar y espacio para la barra de abajo. */
-export function Page({ title, description, onBack, embedded, error, busy, loaded, onReload, children }: {
-  title: string; description?: string; onBack?: () => void; embedded?: boolean; error?: string | null; busy?: boolean; loaded?: boolean; onReload?: () => void; children: ReactNode;
+export function Page({ title, description, action, onBack, error, busy, loaded, onReload, children }: {
+  title: string; description?: string; action?: ReactNode; onBack?: () => void; error?: string | null; busy?: boolean; loaded?: boolean; onReload?: () => void; children: ReactNode;
 }) {
   const s = useStyles();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const bottom = useBottomSpace(Boolean(onBack));
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={insets.top + 64}>
-      <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: onBack ? 16 : 24, paddingBottom: (onBack && !embedded ? 32 : NAV_SPACE + 24) + insets.bottom }]} keyboardShouldPersistTaps="handled"
+      <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: onBack ? 16 : 24, paddingBottom: bottom }]} keyboardShouldPersistTaps="handled"
         refreshControl={onReload ? <RefreshControl refreshing={Boolean(busy && loaded)} onRefresh={onReload} colors={[c.action]} progressBackgroundColor={c.surface} /> : undefined}>
         {onBack ? <Pressable accessibilityRole="button" onPress={onBack} hitSlop={12} style={s.back}><ArrowLeft size={15} color={c.accent} /><Text style={s.link}>Volver</Text></Pressable> : null}
-        <PageTitle title={title} description={description} />
+        <PageTitle title={title} description={description} action={action} />
         {error ? <><Notice text={error} />{!loaded && onReload ? <Button label="Reintentar" onPress={onReload} /> : null}</> : null}
         {busy && !loaded ? <ActivityIndicator style={{ marginTop: 32 }} color={c.accent} size="large" /> : null}
         {children}
@@ -115,10 +116,10 @@ export function Chips<T extends string | number>({ options, value, onChange }: {
   );
 }
 
-/** Cifras de un período en tarjetas de dos columnas. */
-export function Metrics({ items }: { items: [label: string, value: string][] }) {
+/** Cifras de un período en tarjetas de dos columnas, o de cuatro con `four` si la sección ocupa toda la pantalla ancha. */
+export function Metrics({ items, four }: { items: [label: string, value: string][]; four?: boolean }) {
   const s = useStyles();
-  return <View style={s.metrics}>{items.map(([label, value]) => <View key={label} style={s.metric}><Text style={s.small}>{label}</Text><Text style={s.metricValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text></View>)}</View>;
+  return <View style={s.metrics}>{items.map(([label, value]) => <View key={label} style={[s.metric, four && { flexBasis: "22%" }]}><Text style={s.small}>{label}</Text><Text style={s.metricValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text></View>)}</View>;
 }
 
 export const useStyles = themed((c) => ({

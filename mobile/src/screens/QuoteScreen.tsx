@@ -4,6 +4,7 @@ import { fetchQuote, type Quote } from "../api";
 import { dateOnly, money } from "../format";
 import { ArrowUpRight, Calculator } from "../icons";
 import { formatMoneyInput } from "../money-input";
+import { Columns, useLayout } from "../layout";
 import { Chips, Page, ShareButton, useStyles } from "../page";
 import { documentHtml, sharePdf } from "../share";
 import { openWeb } from "../Shell";
@@ -17,6 +18,7 @@ const groupLabel = (group: { first: number; last: number }) => group.first === g
 /** Cotizador rápido: mismas cuentas que /cotizador en la web (las hace el servidor). No guarda nada. */
 export function QuoteScreen() {
   const s = useStyles();
+  const { wide } = useLayout();
   const { c } = useTheme();
   const [price, setPrice] = useState("");
   const [down, setDown] = useState("");
@@ -39,10 +41,15 @@ export function QuoteScreen() {
   const every = (data?.frequency ?? frequency) === "fortnightly" ? "quincenal" : "mensual";
   const first = price && !failed ? data?.first : null;
 
+  const note = data ? <>
+    <Text style={s.small}>Interés simple de {Number(data.annualRatePercent)}% anual{data.termRates.map((rate) => ` (${rate.months} meses: ${rate.monthlyPercent}% mensual)`).join("")} y gastos legales de {money(data.legalExpenses)}, según la configuración. Es una cotización de referencia: no guarda nada ni reemplaza la solicitud.</Text>
+    <Button kind="secondary" iconRight={ArrowUpRight} label="Si le conviene, crear la solicitud en la web" onPress={() => openWeb("/solicitudes/nueva")} />
+  </> : null;
+
   return (
     <Page title="Cotizador rápido" description="Escribe el precio y mira cuánto pagaría el cliente, sin llenar la solicitud." error={error} busy={busy} loaded={Boolean(data)} onReload={reload}>
-      {data ? <>
-        <Panel style={{ gap: 16 }}>
+      {data ? <Columns gap={20} weights={[4, 5]}>
+        <><Panel style={{ gap: 16 }}>
           <Input label="Precio del equipo" value={price} onChangeText={(value) => setPrice(formatMoneyInput(value))} placeholder="0.00" keyboardType="decimal-pad" maxLength={18} />
           <Select label="Inicial" value={down || data.defaultDown} onChange={(value) => { setDownAmount(""); setDown(value); }} options={data.downOptions.map((value) => ({ value, label: `${Number(value)}%` }))} />
           <Input label="O inicial en pesos (opcional)" value={downAmount} onChangeText={(value) => setDownAmount(formatMoneyInput(value))} placeholder="Ej. 30,000.00" keyboardType="decimal-pad" maxLength={18} />
@@ -53,8 +60,9 @@ export function QuoteScreen() {
             <Chips<Frequency> value={frequency} onChange={setFrequency} options={[{ value: "fortnightly", label: "Quincenal" }, { value: "monthly", label: "Mensual" }]} />
           </View>
           {price && data.error ? <Notice tone="danger" text={data.error} /> : null}
-        </Panel>
+        </Panel>{wide ? note : null}</>
 
+        <>
         <Panel flush>
           <PanelHeading title="Lo que pagaría el cliente" description={first ? `Debe pagar de inicial ${money(first.downPayment)} (${Number(first.downPaymentPercent)}%).` : failed && price ? "No se pudo calcular. Desliza hacia abajo para intentarlo otra vez." : "Escribe el precio para ver las cuotas por plazo."} icon={Calculator} />
           <View style={{ opacity: stale && rows.length ? 0.5 : 1 }}>
@@ -76,9 +84,9 @@ export function QuoteScreen() {
             </View>
           ) : null}
         </Panel>
-        <Text style={s.small}>Interés simple de {Number(data.annualRatePercent)}% anual{data.termRates.map((rate) => ` (${rate.months} meses: ${rate.monthlyPercent}% mensual)`).join("")} y gastos legales de {money(data.legalExpenses)}, según la configuración. Es una cotización de referencia: no guarda nada ni reemplaza la solicitud.</Text>
-        <Button kind="secondary" iconRight={ArrowUpRight} label="Si le conviene, crear la solicitud en la web" onPress={() => openWeb("/solicitudes/nueva")} />
-      </> : null}
+          {wide ? null : note}
+        </>
+      </Columns> : null}
     </Page>
   );
 }
