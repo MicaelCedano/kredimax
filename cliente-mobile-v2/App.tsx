@@ -34,6 +34,7 @@ import {
   dinero,
   fecha,
   mensaje,
+  asesorNombre,
   type Resumen,
   type Pago,
   type Equipo,
@@ -208,7 +209,7 @@ export default function App() {
         " del " +
         fecha(c.dueDate) +
         "? Te llevamos al WhatsApp para coordinarlo" +
-        (r.profile?.seller ? " con " + r.profile.seller.trim().split(/\s+/)[0] : "") +
+        " con " + (asesorNombre(r) ?? "KrediMax") +
         ".",
       [
         { text: "Ahora no", style: "cancel" },

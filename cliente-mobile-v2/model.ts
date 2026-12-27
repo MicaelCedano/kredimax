@@ -127,8 +127,18 @@ export function pendientes(loans: Equipo[]) {
     )
     .sort((a, b) => a.c.dueDate.localeCompare(b.c.dueDate));
 }
+/** Primer nombre del vendedor, o null si es una cuenta genérica (Administrador, KrediMax…). */
+export function asesorNombre(r: Resumen) {
+  const nombre = r.profile?.seller?.trim().split(/\s+/)[0];
+  return nombre &&
+    !/^(admin|administrador|administradora|kredimax|sistema|usuario|prueba|test)$/i.test(
+      nombre,
+    )
+    ? nombre
+    : null;
+}
 export function mensaje(r: Resumen, e: Equipo, c: Cuota) {
-  const asesor = r.profile?.seller?.trim().split(/\s+/)[0];
+  const asesor = asesorNombre(r);
   return (
     "Hola" +
     (asesor ? " " + asesor : "") +
@@ -148,7 +158,7 @@ export function mensaje(r: Resumen, e: Equipo, c: Cuota) {
 
 /** Pregunta por un abono extra a capital (solo se aplica los días 15 y 30). */
 export function mensajeAbono(r: Resumen, e: Equipo) {
-  const asesor = r.profile?.seller?.trim().split(/\s+/)[0];
+  const asesor = asesorNombre(r);
   return (
     "Hola" +
     (asesor ? " " + asesor : "") +
