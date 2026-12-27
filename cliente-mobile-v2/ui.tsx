@@ -1,4 +1,10 @@
-import React, { createContext, useContext, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   View,
   Text,
@@ -6,11 +12,16 @@ import {
   TextInput,
   Image,
   ActivityIndicator,
+  Animated,
+  Easing,
+  Modal,
   type TextStyle,
   type ViewStyle,
 } from "react-native";
 import Eye from "lucide-react-native/icons/eye";
 import EyeOff from "lucide-react-native/icons/eye-off";
+import MessageCircle from "lucide-react-native/icons/message-circle";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type LucideIcon } from "lucide-react-native";
 export const light = {
   bg: "#F3F6FC",
@@ -235,5 +246,129 @@ export function Skeleton() {
         />
       ))}
     </View>
+  );
+}
+
+/** Panel que sube desde abajo para confirmar el pago de una cuota (reemplaza el aviso gris de Android). */
+export function PagoSheet({
+  open,
+  title,
+  amount,
+  date,
+  note,
+  confirm,
+  cancel,
+}: {
+  open: boolean;
+  title: string;
+  amount: string;
+  date: string;
+  note: string;
+  confirm: () => void;
+  cancel: () => void;
+}) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const slide = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (open)
+      Animated.timing(slide, {
+        toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    else slide.setValue(0);
+  }, [open, slide]);
+  return (
+    <Modal
+      visible={open}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={cancel}
+    >
+      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+        <Pressable
+          accessibilityLabel="Cerrar"
+          onPress={cancel}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "rgba(4,12,28,0.6)",
+          }}
+        />
+        <Animated.View
+          style={{
+            backgroundColor: t.card,
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            borderWidth: 1,
+            borderColor: t.line,
+            padding: 22,
+            paddingBottom: 22 + insets.bottom,
+            gap: 14,
+            transform: [
+              {
+                translateY: slide.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [320, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          <View
+            style={{
+              alignSelf: "center",
+              width: 44,
+              height: 5,
+              borderRadius: 3,
+              backgroundColor: t.line,
+            }}
+          />
+          <View style={row}>
+            <View
+              style={{ backgroundColor: t.mint, borderRadius: 16, padding: 11 }}
+            >
+              <MessageCircle color={t.green} size={24} />
+            </View>
+            <T bold size={19} style={{ flex: 1 }}>
+              {title}
+            </T>
+          </View>
+          <View
+            style={{
+              backgroundColor: t.tint,
+              borderRadius: 20,
+              padding: 18,
+              gap: 4,
+            }}
+          >
+            <T size={13} color={t.sub}>
+              Monto de la cuota
+            </T>
+            <T bold size={32} color={t.blue}>
+              {amount}
+            </T>
+            <T size={14} color={t.sub}>
+              Vence el {date}
+            </T>
+          </View>
+          <T color={t.sub} style={{ lineHeight: 22 }}>
+            {note}
+          </T>
+          <Button
+            label="Sí, ir a pagar"
+            icon={MessageCircle}
+            onPress={confirm}
+          />
+          <Button label="Ahora no" tone="plain" onPress={cancel} />
+        </Animated.View>
+      </View>
+    </Modal>
   );
 }

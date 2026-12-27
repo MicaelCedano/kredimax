@@ -9,7 +9,6 @@ import {
   useColorScheme,
   KeyboardAvoidingView,
   AppState,
-  Alert,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -24,7 +23,17 @@ import UserRound from "lucide-react-native/icons/user-round";
 import Sun from "lucide-react-native/icons/sun";
 import Moon from "lucide-react-native/icons/moon";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import { Theme, light, dark, T, Button, between, logo, Skeleton } from "./ui";
+import {
+  Theme,
+  light,
+  dark,
+  T,
+  Button,
+  between,
+  logo,
+  Skeleton,
+  PagoSheet,
+} from "./ui";
 import { Inicio, Cuotas, Todas, Pagar, Perfil, Historial } from "./Screens";
 import { Auth } from "./Auth";
 import { api, ErrorPortal } from "./api";
@@ -59,7 +68,8 @@ export default function App() {
   const t = night ? dark : light;
   const [token, setToken] = useState<string | null>(null),
     [forced, force] = useState(false),
-    [r, data] = useState<Resumen>();
+    [r, data] = useState<Resumen>(),
+    [asking, ask] = useState<{ eq: Equipo; c: Cuota }>();
   const [page, setPage] = useState<Page>("Inicio"),
     [id, select] = useState<string>(),
     [hoy, today] = useState(diaRD());
@@ -201,21 +211,7 @@ export default function App() {
     );
   }
   function quote(eq: Equipo, c: Cuota) {
-    if (!r) return;
-    Alert.alert(
-      "Pagar cuota " + c.sequence,
-      "¿Quieres ir a realizar el pago de " +
-        dinero(c.remaining) +
-        " del " +
-        fecha(c.dueDate) +
-        "? Te llevamos al WhatsApp para coordinarlo" +
-        " con " + (asesorNombre(r) ?? "KrediMax") +
-        ".",
-      [
-        { text: "Ahora no", style: "cancel" },
-        { text: "Sí, ir a pagar", onPress: () => send(mensaje(r, eq, c)) },
-      ],
-    );
+    if (r) ask({ eq, c });
   }
   const refresh = () => token && run(() => load(token));
   const auth = !token || forced || page === "Clave";
@@ -433,6 +429,25 @@ export default function App() {
             )}
           </KeyboardAvoidingView>
         </SafeAreaView>
+        {r && asking ? (
+          <PagoSheet
+            open
+            title={"Pagar cuota " + asking.c.sequence}
+            amount={dinero(asking.c.remaining)}
+            date={fecha(asking.c.dueDate)}
+            note={
+              "Te llevamos al WhatsApp para coordinar el pago con " +
+              (asesorNombre(r) ?? "KrediMax") +
+              "."
+            }
+            cancel={() => ask(undefined)}
+            confirm={() => {
+              const { eq, c } = asking;
+              ask(undefined);
+              send(mensaje(r, eq, c));
+            }}
+          />
+        ) : null}
       </Theme.Provider>
     </SafeAreaProvider>
   );
