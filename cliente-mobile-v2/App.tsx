@@ -43,6 +43,7 @@ import {
   dinero,
   fecha,
   mensaje,
+  mensajeAbono,
   asesorNombre,
   type Resumen,
   type Pago,
@@ -69,7 +70,7 @@ export default function App() {
   const [token, setToken] = useState<string | null>(null),
     [forced, force] = useState(false),
     [r, data] = useState<Resumen>(),
-    [asking, ask] = useState<{ eq: Equipo; c: Cuota }>();
+    [asking, ask] = useState<{ eq: Equipo; c?: Cuota }>();
   const [page, setPage] = useState<Page>("Inicio"),
     [id, select] = useState<string>(),
     [hoy, today] = useState(diaRD());
@@ -213,6 +214,9 @@ export default function App() {
   function quote(eq: Equipo, c: Cuota) {
     if (r) ask({ eq, c });
   }
+  function abono(eq: Equipo) {
+    if (r) ask({ eq });
+  }
   const refresh = () => token && run(() => load(token));
   const auth = !token || forced || page === "Clave";
   const e = r?.loans.find((l) => l.id === id);
@@ -350,6 +354,7 @@ export default function App() {
                       pay={pay}
                       all={() => go("Cuotas")}
                       quote={quote}
+                      abono={abono}
                     />
                   ) : page === "Cuotas" ? (
                     <Cuotas
@@ -360,7 +365,14 @@ export default function App() {
                     />
                   ) : page === "Calendario" ? (
                     e ? (
-                      <Todas key={e.id} e={e} hoy={hoy} pay={pay} quote={quote} />
+                      <Todas
+                        key={e.id}
+                        e={e}
+                        hoy={hoy}
+                        pay={pay}
+                        quote={quote}
+                        abono={abono}
+                      />
                     ) : (
                       <T>Equipo no disponible.</T>
                     )
@@ -371,6 +383,7 @@ export default function App() {
                       id={id}
                       select={select}
                       send={send}
+                      abono={abono}
                     />
                   ) : page === "Historial" ? (
                     <Historial r={r} active={active} download={download} />
@@ -432,19 +445,26 @@ export default function App() {
         {r && asking ? (
           <PagoSheet
             open
-            title={"Pagar cuota " + asking.c.sequence}
-            amount={dinero(asking.c.remaining)}
-            date={fecha(asking.c.dueDate)}
-            note={
-              "Te llevamos al WhatsApp para coordinar el pago con " +
-              (asesorNombre(r) ?? "KrediMax") +
-              "."
+            title={
+              asking.c ? "Pagar cuota " + asking.c.sequence : "Abonar a capital"
             }
+            amount={asking.c ? dinero(asking.c.remaining) : undefined}
+            date={asking.c ? fecha(asking.c.dueDate) : undefined}
+            note={
+              asking.c
+                ? "Te llevamos al WhatsApp para coordinar el pago con " +
+                  (asesorNombre(r) ?? "KrediMax") +
+                  "."
+                : "Adelanta dinero a tu deuda y baja el interés que te queda por pagar. El abono se aplica solo los días 15 y 30, y tus cuotas restantes se recalculan. Te llevamos al WhatsApp para coordinarlo con " +
+                  (asesorNombre(r) ?? "KrediMax") +
+                  "."
+            }
+            confirmLabel={asking.c ? undefined : "Sí, quiero abonar"}
             cancel={() => ask(undefined)}
             confirm={() => {
               const { eq, c } = asking;
               ask(undefined);
-              send(mensaje(r, eq, c));
+              send(c ? mensaje(r, eq, c) : mensajeAbono(r, eq));
             }}
           />
         ) : null}
