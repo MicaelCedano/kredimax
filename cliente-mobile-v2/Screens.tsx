@@ -489,11 +489,16 @@ function Calendario({
                   .slice(4)
                   .replace(/\.00$/, "");
                 const active = selectedKey === key;
+                const toca = equipo.installments
+                  .filter((x) => x.remaining > 0)
+                  .sort((x, y) => x.dueDate.localeCompare(y.dueDate))[0];
+                const bloqueada = !done && toca?.sequence !== c.sequence;
                 return (
                   <Pressable
                     key={key}
+                    disabled={bloqueada}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
+                    accessibilityState={{ selected: active, disabled: bloqueada }}
                     accessibilityLabel={
                       "Cuota " +
                       c.sequence +
@@ -506,9 +511,14 @@ function Calendario({
                     }
                     onPress={() => {
                       select(key);
-                      if (!done) quote(equipo, c);
+                      if (!done && !bloqueada) quote(equipo, c);
                     }}
-                    style={{ width: "25%", paddingHorizontal: 5, gap: 5 }}
+                    style={{
+                      width: "25%",
+                      paddingHorizontal: 5,
+                      gap: 5,
+                      opacity: bloqueada ? 0.55 : 1,
+                    }}
                   >
                     <Text
                       numberOfLines={1}
