@@ -8,6 +8,7 @@ import {
   plazo,
   pendientes,
   mensaje,
+  tieneCedula,
   dinero,
   textoSobre,
 } from "./model.ts";
@@ -70,4 +71,10 @@ test("el texto del nivel es legible sobre su color", () => {
   assert.equal(textoSobre("#E5E7EB"), "#1F2937");
   assert.equal(textoSobre(undefined), "#FFFFFF");
   assert.equal(textoSobre("rojo"), "#FFFFFF");
+});
+
+test("sin cédula no se arma el mensaje de WhatsApp", () => {
+  assert.equal(tieneCedula({ profile: null }), false);
+  assert.equal(tieneCedula({ profile: { cedula: "  " } }), false);
+  assert.equal(tieneCedula({ profile: { cedula: "000-0000000-0" } }), true);
 });

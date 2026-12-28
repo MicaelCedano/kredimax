@@ -15,6 +15,8 @@ import {
   Animated,
   Easing,
   Modal,
+  ScrollView,
+  useWindowDimensions,
   type TextStyle,
   type ViewStyle,
 } from "react-native";
@@ -271,6 +273,7 @@ export function PagoSheet({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const slide = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (open)
@@ -313,6 +316,8 @@ export function PagoSheet({
             padding: 22,
             paddingBottom: 22 + insets.bottom,
             gap: 14,
+            // Con letra grande en pantallas pequeñas no se sale por arriba.
+            maxHeight: height - insets.top - 16,
             transform: [
               {
                 translateY: slide.interpolate({
@@ -332,39 +337,49 @@ export function PagoSheet({
               backgroundColor: t.line,
             }}
           />
-          <View style={row}>
-            <View
-              style={{ backgroundColor: t.mint, borderRadius: 16, padding: 11 }}
-            >
-              <MessageCircle color={t.green} size={24} />
+          <ScrollView
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            contentContainerStyle={{ gap: 14 }}
+            showsVerticalScrollIndicator
+          >
+            <View style={row}>
+              <View
+                style={{
+                  backgroundColor: t.mint,
+                  borderRadius: 16,
+                  padding: 11,
+                }}
+              >
+                <MessageCircle color={t.green} size={24} />
+              </View>
+              <T bold size={19} style={{ flex: 1 }}>
+                {title}
+              </T>
             </View>
-            <T bold size={19} style={{ flex: 1 }}>
-              {title}
+            {amount ? (
+              <View
+                style={{
+                  backgroundColor: t.tint,
+                  borderRadius: 20,
+                  padding: 18,
+                  gap: 4,
+                }}
+              >
+                <T size={13} color={t.sub}>
+                  Monto de la cuota
+                </T>
+                <T bold size={32} color={t.blue}>
+                  {amount}
+                </T>
+                <T size={14} color={t.sub}>
+                  Vence el {date}
+                </T>
+              </View>
+            ) : null}
+            <T color={t.sub} style={{ lineHeight: 22 }}>
+              {note}
             </T>
-          </View>
-          {amount ? (
-            <View
-              style={{
-                backgroundColor: t.tint,
-                borderRadius: 20,
-                padding: 18,
-                gap: 4,
-              }}
-            >
-              <T size={13} color={t.sub}>
-                Monto de la cuota
-              </T>
-              <T bold size={32} color={t.blue}>
-                {amount}
-              </T>
-              <T size={14} color={t.sub}>
-                Vence el {date}
-              </T>
-            </View>
-          ) : null}
-          <T color={t.sub} style={{ lineHeight: 22 }}>
-            {note}
-          </T>
+          </ScrollView>
           <Button label={confirmLabel} icon={MessageCircle} onPress={confirm} />
           <Button label="Ahora no" tone="plain" onPress={cancel} />
         </Animated.View>

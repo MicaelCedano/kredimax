@@ -45,6 +45,7 @@ import {
   mensaje,
   mensajeAbono,
   asesorNombre,
+  tieneCedula,
   type Resumen,
   type Pago,
   type Equipo,
@@ -211,11 +212,17 @@ export default function App() {
       fail("No pudimos abrir WhatsApp. Contacta al " + r.pay.display),
     );
   }
+  const sinCedula =
+    "No pudimos obtener tu cédula. Desliza hacia abajo para actualizar.";
   function quote(eq: Equipo, c: Cuota) {
-    if (r) ask({ eq, c });
+    if (!r) return;
+    if (!tieneCedula(r)) return fail(sinCedula);
+    ask({ eq, c });
   }
   function abono(eq: Equipo) {
-    if (r) ask({ eq });
+    if (!r) return;
+    if (!tieneCedula(r)) return fail(sinCedula);
+    ask({ eq });
   }
   const refresh = () => token && run(() => load(token));
   const auth = !token || forced || page === "Clave";
@@ -464,6 +471,7 @@ export default function App() {
             confirm={() => {
               const { eq, c } = asking;
               ask(undefined);
+              if (!tieneCedula(r)) return fail(sinCedula);
               send(c ? mensaje(r, eq, c) : mensajeAbono(r, eq));
             }}
           />
