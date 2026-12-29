@@ -8,6 +8,8 @@ import { DOCUMENT_CONSENT_TEXT, customerDocumentTypes, type CustomerDocumentType
 
 export type CustomerDocumentRow = { id: string; document_type: CustomerDocumentType; created_at: string; consent_at: string | null; retention_until: string | null };
 
+const documentDate = (value: string) => new Intl.DateTimeFormat("es-DO", { dateStyle: "medium", timeZone: "America/Santo_Domingo" }).format(new Date(value));
+
 function UploadForm({ applicationId, type, consentRecorded }: { applicationId: string; type: CustomerDocumentType; consentRecorded: boolean }) {
   const [state, action, pending] = useActionState(uploadApplicationDocument, {} as CustomerDocumentUploadState);
   return <form action={action} className="mt-2 space-y-2">
@@ -20,10 +22,22 @@ function UploadForm({ applicationId, type, consentRecorded }: { applicationId: s
   </form>;
 }
 
+/** Factura con la que la tienda le vende el equipo a KrediMax. Uso interno; no es un documento del cliente. */
+export function EquipmentInvoicePanel({ applicationId, documents, consentRecorded, canUpload, title = "Factura del equipo" }: {
+  applicationId: string; documents: Pick<CustomerDocumentRow, "id" | "created_at">[]; consentRecorded: boolean; canUpload: boolean; title?: string;
+}) {
+  return <section id="factura-equipo" className="km-panel scroll-mt-24 p-5 sm:p-6">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-bold">{title}</h2><span className={`rounded-md px-2.5 py-1 text-xs font-semibold ${documents.length ? "bg-positive-soft text-positive" : "bg-warning-soft text-warning"}`}>{documents.length ? "Con factura" : "Falta la factura"}</span></div>
+    <p className="mt-2 text-xs leading-5 text-muted">La factura que la tienda le hace a KrediMax por este equipo. Es obligatoria para entregarlo y es solo de uso interno: el cliente no la ve.</p>
+    {documents.length > 0 && <ul className="mt-3 space-y-1 text-xs">{documents.map((doc) => <li key={doc.id}><a className="font-semibold text-accent hover:underline" href={`/api/solicitudes/${applicationId}/documentos-cliente/${doc.id}`}>Descargar · subida el {documentDate(doc.created_at)}</a></li>)}</ul>}
+    {canUpload && <UploadForm applicationId={applicationId} type="factura_equipo" consentRecorded={consentRecorded}/>}
+  </section>;
+}
+
 export function CustomerDocumentsPanel({ applicationId, documents, consentAt, canUploadCedula, canUploadContract }: {
   applicationId: string; documents: CustomerDocumentRow[]; consentAt: string | null; canUploadCedula: boolean; canUploadContract: boolean;
 }) {
-  const fmt = (value: string) => new Intl.DateTimeFormat("es-DO", { dateStyle: "medium", timeZone: "America/Santo_Domingo" }).format(new Date(value));
+  const fmt = documentDate;
   return <section className="km-panel p-5 sm:p-6">
     <h2 className="text-base font-bold">Documentos del cliente</h2>
     <p className="mt-2 text-xs leading-5 text-muted">{consentAt ? `Consentimiento del cliente registrado el ${fmt(consentAt)}.` : "Aún no hay consentimiento registrado para esta solicitud."} Los archivos se guardan en almacenamiento privado y solo el personal autorizado puede descargarlos.</p>

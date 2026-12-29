@@ -41,7 +41,10 @@ export async function loadHandoverContext(applicationId: string, access: Access)
   if (!loan || !customer || !companyResult.data || loan.customer_id !== customer.id || loan.branch_id !== application.branch_id || customer.branch_id !== application.branch_id) return null;
   const contractResult = await db.from("credit_contracts").select("id,contract_number,terms,document_path,signed_at,contract_evidence_attested")
     .eq("tenant_id", tenantId).eq("id", loan.contract_id).maybeSingle();
+  const invoiceResult = await db.from("customer_documents").select("id,created_at")
+    .eq("tenant_id", tenantId).eq("application_id", applicationId).eq("document_type", "factura_equipo").order("created_at", { ascending: false });
+  if (invoiceResult.error) throw new Error("HANDOVER_UNAVAILABLE");
   if (contractResult.error) throw new Error("HANDOVER_UNAVAILABLE");
   if (!contractResult.data) return null;
-  return { application, loan, customer, company: companyResult.data.name as string, contract: contractResult.data, quote: contractResult.data.terms as HandoverQuote };
+  return { application, loan, customer, company: companyResult.data.name as string, contract: contractResult.data, equipmentInvoices: (invoiceResult.data ?? []) as { id: string; created_at: string }[], quote: contractResult.data.terms as HandoverQuote };
 }
