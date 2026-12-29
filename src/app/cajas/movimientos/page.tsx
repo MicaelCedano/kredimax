@@ -8,7 +8,7 @@ import { formatDop } from "@/lib/format-money";
 import { getTenantAccess } from "@/lib/security/tenant-access";
 import type { CashRow } from "@/modules/cash/types";
 
-type Movement = { id: string; at: string; kind: string; amount: string; paymentId: string; receipt: string | null; method: string; reference: string | null; customer: string; contract: string; loanId: string };
+type Movement = { id: string; at: string; kind: string; type: string; amount: string; paymentId: string; receipt: string | null; method: string; reference: string | null; customer: string; contract: string; loanId: string };
 type Result = { count: number; total: string; rows: Movement[] };
 const dateTime = new Intl.DateTimeFormat("es-DO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Santo_Domingo" });
 const methods: Record<string, string> = { cash: "Efectivo", bank_transfer: "Transferencia", card: "Tarjeta", other: "Otro", unspecified: "No especificado" };
@@ -16,24 +16,24 @@ const methods: Record<string, string> = { cash: "Efectivo", bank_transfer: "Tran
 export default async function CashMovementsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [query, access] = await Promise.all([searchParams, getTenantAccess("cash.read")]);
   if (!access.ok) { if (access.reason === "unauthenticated") redirect("/login"); notFound(); }
-  const parsed = z.object({ dia: z.iso.date(), vendedor: z.uuid(), sucursal: z.uuid(), tipo: z.enum(["down_payment", "installment"]), pagina: z.coerce.number().int().min(1).max(100000).default(1) }).safeParse(query);
+  const parsed = z.object({ dia: z.iso.date(), vendedor: z.uuid(), sucursal: z.uuid(), pagina: z.coerce.number().int().min(1).max(100000).default(1) }).safeParse(query);
   if (!parsed.success) notFound();
   const filter = parsed.data;
   const [movements, report] = await Promise.all([
-    access.supabase.rpc("cash_day_movements", { p_tenant_id: access.membership.tenant_id, p_branch_id: filter.sucursal, p_seller_id: filter.vendedor, p_day: filter.dia, p_type: filter.tipo, p_page: filter.pagina }),
+    access.supabase.rpc("cash_day_movements", { p_tenant_id: access.membership.tenant_id, p_branch_id: filter.sucursal, p_seller_id: filter.vendedor, p_day: filter.dia, p_type: null, p_page: filter.pagina }),
     access.supabase.rpc("cash_day_report", { p_tenant_id: access.membership.tenant_id, p_day: filter.dia }),
   ]);
-  const row = (report.data as CashRow[] | null)?.find(row => row.sellerId === filter.vendedor && row.branchId === filter.sucursal && row.type === filter.tipo);
+  const row = (report.data as CashRow[] | null)?.find(row => row.sellerId === filter.vendedor && row.branchId === filter.sucursal);
   const result = movements.data as Result | null;
-  const href = (page: number) => `/cajas/movimientos?${new URLSearchParams({ dia: filter.dia, vendedor: filter.vendedor, sucursal: filter.sucursal, tipo: filter.tipo, pagina: String(page) })}`;
+  const href = (page: number) => `/cajas/movimientos?${new URLSearchParams({ dia: filter.dia, vendedor: filter.vendedor, sucursal: filter.sucursal, pagina: String(page) })}`;
   return <div className="min-h-screen bg-canvas"><Sidebar/><Topbar/><main id="main-content" tabIndex={-1} className="km-main px-4 sm:px-7 lg:ml-[244px]">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden"><Link href={`/cajas?dia=${filter.dia}&vendedor=${filter.vendedor}`} className="text-sm font-medium text-accent">← Volver al cuadre</Link><PrintButton/></div>
-    <h1 className="text-2xl font-semibold">Movimientos de caja · {filter.tipo === "down_payment" ? "Iniciales" : "Cuotas recurrentes"}</h1>
+    <h1 className="text-2xl font-semibold">Movimientos de caja</h1>
     <p className="mb-6 mt-2 text-sm text-muted">{row?.sellerName ?? "Caja"} · {row?.branchName ?? "Sucursal"} · {filter.dia}</p>
     {movements.error || report.error || !result || !row ? <p role="alert" className="km-panel p-5 text-danger">No se pudo consultar esta caja con tu sesión y alcance actuales.</p> : <section className="km-panel overflow-hidden">
       <p className="border-b border-line p-5 text-sm">{result.count} movimientos · Total neto del día: <b className="km-amount">{formatDop(result.total)}</b></p>
       <div className="overflow-x-auto"><table className="km-table text-left text-xs"><thead><tr>{["Fecha / movimiento", "Cliente / financiamiento", "Comprobante", "Método / referencia", "Importe"].map(label => <th key={label} className="px-5 py-3">{label}</th>)}</tr></thead><tbody>{result.rows.map(movement => <tr key={movement.id} className="border-t border-line">
-        <td className="px-5 py-4">{dateTime.format(new Date(movement.at))}<span className="mt-1 block text-muted">{movement.kind === "payment_reversal" ? "Reverso" : "Cobro recibido"}</span></td>
+        <td className="px-5 py-4">{dateTime.format(new Date(movement.at))}<span className="mt-1 block text-muted">{movement.kind === "payment_reversal" ? "Reverso de " : "Cobro de "}{movement.type === "down_payment" ? "inicial" : "cuota"}</span></td>
         <td className="px-5 py-4">{movement.customer}<Link href={`/financiamientos/${movement.loanId}`} className="mt-1 block font-medium text-accent">{movement.contract}</Link></td>
         <td className="px-5 py-4"><Link className="font-mono font-medium text-accent" href={`/recibos/${movement.paymentId}`}>{movement.receipt ?? movement.paymentId}</Link></td>
         <td className="px-5 py-4">{methods[movement.method] ?? movement.method}<span className="mt-1 block text-muted">{movement.reference ?? "Sin referencia"}</span></td>

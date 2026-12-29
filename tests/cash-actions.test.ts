@@ -8,7 +8,7 @@ import { closeCashDay } from "@/modules/cash/actions";
 const branch = "11000000-0000-4000-8000-000000000001", seller = "21000000-0000-4000-8000-000000000001";
 function form() {
   const data = new FormData();
-  for (const [key, value] of Object.entries({ branchId: branch, sellerId: seller, day: "2026-10-26", type: "down_payment", cash: "3300.00", transfer: "3600.00", other: "0.00", notes: "" })) data.set(key, value);
+  for (const [key, value] of Object.entries({ branchId: branch, sellerId: seller, day: "2026-10-26", cash: "3300.00", transfer: "3600.00", other: "0.00", notes: "" })) data.set(key, value);
   return data;
 }
 describe("closeCashDay", () => {
@@ -22,7 +22,7 @@ describe("closeCashDay", () => {
     expect((await closeCashDay({}, form())).error).toBeTruthy();
     expect(rpc).not.toHaveBeenCalled();
   });
-  it.each([["cash", "1.001"], ["cash", "NaN"], ["cash", "1000000000000"], ["day", "2026-02-30"], ["sellerId", "x"], ["type", "refund"]])("rejects malformed %s=%s", async (key, value) => {
+  it.each([["cash", "1.001"], ["cash", "NaN"], ["cash", "1000000000000"], ["day", "2026-02-30"], ["sellerId", "x"]])("rejects malformed %s=%s", async (key, value) => {
     const data = form(); data.set(key, value);
     expect((await closeCashDay({}, data)).error).toBeTruthy();
     expect(rpc).not.toHaveBeenCalled();
@@ -32,7 +32,7 @@ describe("closeCashDay", () => {
     expect(await closeCashDay({}, data)).toEqual({ saved: true });
     expect(getTenantAccess).toHaveBeenCalledWith("cash.close");
     expect(rpc).toHaveBeenCalledWith("close_cash_day", { p_tenant_id: "session-tenant", p_branch_id: branch, p_seller_id: seller,
-      p_day: "2026-10-26", p_type: "down_payment", p_cash: "3300.00", p_transfer: "3600.00", p_other: "0.00", p_notes: "" });
+      p_day: "2026-10-26", p_cash: "3300.00", p_transfer: "3600.00", p_other: "0.00", p_notes: "" });
     expect(revalidatePath).toHaveBeenCalledWith("/cajas");
   });
   it.each(["CLOSING_DIFFERENCE_REASON_REQUIRED", "CASH_ALREADY_CLOSED", "FORBIDDEN", "DATABASE_UNAVAILABLE"])("reports %s without confirming a saved close", async message => {

@@ -109,7 +109,7 @@ try {
     await asUser(context.user_id);
     const [{ rows }] = await tx`SELECT public.cash_day_report(${context.tenant_id},${today}::date) AS rows`;
     for (const seller of sellers) {
-      if (rows.filter(row => row.sellerId === seller.id).length !== 2) throw new Error("La caja demo no aparece en ambos tipos de cuadre.");
+      if (rows.filter(row => row.sellerId === seller.id).length !== 1) throw new Error("La caja demo no aparece en el cuadre.");
     }
     return { date: today, sellers: sellers.map(({ name, email, id }) => ({ name, email, id })), entries: report,
       cashRows: rows.filter(row => sellers.some(seller => seller.id === row.sellerId)) };

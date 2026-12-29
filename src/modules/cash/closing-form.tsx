@@ -5,29 +5,31 @@ import { CheckCircle2, CircleAlert } from "lucide-react";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { formatDopCents } from "@/lib/format-money";
 import { closeCashDay } from "@/modules/cash/actions";
-import { CASH_METHODS, CASH_TYPE_LABELS, cashExpected, cashRowTotal, compareCashDeclaration, type CashMethod } from "@/modules/cash/summary";
+import { CASH_METHODS, cashExpected, cashRowTotal, compareCashDeclaration, currentCashRow, type CashMethod } from "@/modules/cash/summary";
 import type { CashRow } from "@/modules/cash/types";
 
 const inputLabels = { cash: "Efectivo entregado", transfer: "Transferencias verificadas", other: "Tarjeta / otros verificados" };
 const methodLabels = { cash: "Efectivo", transfer: "Transferencias", other: "Tarjeta / otros" };
 const dayFormat = new Intl.DateTimeFormat("es-DO", { dateStyle: "medium", timeZone: "America/Santo_Domingo" });
 
-export function CashClosingForm({ row, day }: { row: CashRow; day: string }) {
+export function CashClosingForm({ row: saved, day }: { row: CashRow; day: string }) {
+  const row = currentCashRow(saved);
+  const updating = Boolean(saved.closing);
   const [state, action, pending] = useActionState(closeCashDay, {});
   const [amounts, setAmounts] = useState<Record<CashMethod, string>>({ cash: "", transfer: "", other: cashExpected(row, "other") === 0n ? "0" : "" });
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(saved.closing?.notes ?? "");
   const comparison = compareCashDeclaration(row, amounts);
-  const type = CASH_TYPE_LABELS[row.type].toLowerCase();
-  const title = `Cuadrar ${type}`;
+  const title = updating ? "Actualizar cuadre" : "Cuadrar el día";
   const feedback = !comparison.complete ? "Cuenta el efectivo y verifica las transferencias."
     : comparison.hasDifferences ? comparison.difference === 0n ? "El total coincide, pero hay diferencias entre métodos." : comparison.difference! < 0n ? "El importe entregado es menor de lo esperado." : "El importe entregado es mayor de lo esperado."
-    : "Todo coincide. Puedes guardar el cierre.";
+    : "Todo coincide. Puedes guardar el cuadre.";
   const FeedbackIcon = comparison.complete && !comparison.hasDifferences ? CheckCircle2 : CircleAlert;
   return <ActionDialog trigger={title} title={title} description={`${row.sellerName} · ${dayFormat.format(new Date(`${day}T12:00:00Z`))}`}>
-    {state.saved ? <p role="status" className="cash-feedback cash-feedback-success">Cierre guardado. Los importes quedaron registrados.</p> : <form action={action} className="cash-count-form">
+    {state.saved ? <p role="status" className="cash-feedback cash-feedback-success">Cuadre del día guardado.</p> : <form action={action} className="cash-count-form">
       <input type="hidden" name="sellerId" value={row.sellerId}/><input type="hidden" name="branchId" value={row.branchId ?? ""}/>
-      <input type="hidden" name="day" value={day}/><input type="hidden" name="type" value={row.type}/>
-      <div className="cash-count-expected"><span>Esperado en {type}</span><b className="km-amount">{formatDopCents(cashRowTotal(row))}</b></div>
+      <input type="hidden" name="day" value={day}/>
+      {updating && <p className="cash-feedback cash-feedback-neutral">Hubo movimientos después del último cuadre. Cuenta el total del día completo, incluido lo que ya habías cuadrado: se actualiza el mismo cuadre.</p>}
+      <div className="cash-count-expected"><span>Total del día: iniciales y cuotas</span><b className="km-amount">{formatDopCents(cashRowTotal(row))}</b></div>
       <div className="cash-count-column-labels" aria-hidden><span>Método / esperado</span><span>Entregado o verificado</span></div>
       <div className="cash-count-methods">{CASH_METHODS.map(method => <div className="cash-count-method" key={method}>
         <div><p>{methodLabels[method]}</p><b className="km-amount">{formatDopCents(cashExpected(row, method))}</b></div>
@@ -40,8 +42,8 @@ export function CashClosingForm({ row, day }: { row: CashRow; day: string }) {
       </div>
       <label className="cash-count-notes">Observación {comparison.hasDifferences ? <span className="text-danger">· obligatoria por la diferencia</span> : <span className="text-muted">· opcional</span>}<textarea name="notes" maxLength={1000} minLength={comparison.hasDifferences ? 5 : undefined} required={comparison.hasDifferences} disabled={pending} className="km-input" rows={2} value={notes} onChange={event => setNotes(event.target.value)} placeholder="Explica cualquier diferencia o detalle de la entrega."/></label>
       {state.error && <p role="alert" className="cash-feedback cash-feedback-danger">{state.error}</p>}
-      <p className="cash-count-warning">Al guardar, este cierre queda definitivo. No se podrán agregar cobros ni reversos para esta caja, fecha y tipo.</p>
-      <button disabled={pending || !comparison.complete} aria-busy={pending} className="km-primary w-full" type="submit">{pending ? "Guardando cierre…" : `Guardar cierre de ${type}`}</button>
+      <p className="cash-count-warning">Es un solo cuadre por día. Si entra otro cobro hoy, actualizas este mismo.</p>
+      <button disabled={pending || !comparison.complete} aria-busy={pending} className="km-primary w-full" type="submit">{pending ? "Guardando cuadre…" : "Guardar cuadre del día"}</button>
     </form>}
   </ActionDialog>;
 }

@@ -4,7 +4,6 @@ import type { CashRow } from "@/modules/cash/types";
 export const CASH_METHODS = ["cash", "transfer", "other"] as const;
 export type CashMethod = typeof CASH_METHODS[number];
 export const CASH_METHOD_LABELS = { cash: "Efectivo", transfer: "Transferencias", other: "Otros" };
-export const CASH_TYPE_LABELS = { down_payment: "Iniciales", installment: "Cuotas" };
 const expectedKeys = { cash: "expectedCash", transfer: "expectedTransfer", other: "expectedOther" } as const;
 
 export function cashRowTotal(row: CashRow) {
@@ -19,47 +18,36 @@ export function hasCashDifference(row: CashRow) {
   return Boolean(row.closing && CASH_METHODS.some(method => decimalToCents(row.closing![method]) !== cashExpected(row, method)));
 }
 
-export type SellerCashGroup = { key: string; sellerId: string; sellerName: string; branchName: string | null; rows: CashRow[] };
-export function groupCashRows(rows: CashRow[]): SellerCashGroup[] {
-  const groups = new Map<string, SellerCashGroup>();
-  for (const row of rows) {
-    const key = `${row.sellerId}:${row.branchId ?? "unassigned"}`;
-    const group = groups.get(key);
-    if (group) group.rows.push(row);
-    else groups.set(key, { key, sellerId: row.sellerId, sellerName: row.sellerName, branchName: row.branchName, rows: [row] });
-  }
-  return [...groups.values()];
+/** Hubo cobros o reversos después de guardar el cuadre: hay que actualizar ese mismo. */
+export function isCashOutdated(row: CashRow) {
+  return Boolean(row.closing && CASH_METHODS.some(method => decimalToCents(row[method]) !== cashExpected(row, method)));
 }
+/** Lo que se debe comparar ahora: los totales del día, no los del último cuadre guardado. */
+export const currentCashRow = (row: CashRow): CashRow => ({ ...row, closing: null });
 
-export function cashGroupStatus(rows: CashRow[]) {
-  if (rows.some(hasCashDifference)) return { tone: "danger", label: "Con diferencia" } as const;
-  if (rows.length && rows.every(row => row.closing)) return { tone: "success", label: "Cuadrada" } as const;
-  if (rows.some(row => row.closing)) {
-    const remaining = rows.filter(row => !row.closing);
-    return { tone: "warning", label: remaining.length === 1 ? `Falta cerrar ${CASH_TYPE_LABELS[remaining[0].type].toLowerCase()}` : "Cierre incompleto" } as const;
-  }
-  return { tone: "warning", label: "Por cuadrar" } as const;
+export function cashStatus(row: CashRow) {
+  if (!row.closing) return { tone: "warning", label: "Por cuadrar" } as const;
+  if (isCashOutdated(row)) return { tone: "warning", label: "Falta actualizar" } as const;
+  return hasCashDifference(row) ? { tone: "danger", label: "Con diferencia" } as const : { tone: "success", label: "Cuadrada" } as const;
 }
 
 export function summarizeCashRows(rows: CashRow[]) {
-  const sellers = new Map<string, CashRow[]>();
-  for (const row of rows) sellers.set(row.sellerId, [...(sellers.get(row.sellerId) ?? []), row]);
-  const closed = rows.filter(row => row.closing);
+  const sum = (values: bigint[]) => values.reduce((total, value) => total + value, 0n);
+  const saved = rows.filter(row => row.closing);
+  const complete = saved.filter(row => !isCashOutdated(row)).length;
   return {
-    total: rows.reduce((sum, row) => sum + cashRowTotal(row), 0n),
-    byMethod: Object.fromEntries(CASH_METHODS.map(method => [method, rows.reduce((sum, row) => sum + decimalToCents(row[method]), 0n)])) as Record<CashMethod, bigint>,
-    byType: {
-      down_payment: rows.filter(row => row.type === "down_payment").reduce((sum, row) => sum + cashRowTotal(row), 0n),
-      installment: rows.filter(row => row.type === "installment").reduce((sum, row) => sum + cashRowTotal(row), 0n),
-    },
-    sellerCount: sellers.size,
-    completedSellers: [...sellers.values()].filter(sellerRows => sellerRows.every(row => row.closing)).length,
-    closedCount: closed.length,
-    pendingCount: rows.length - closed.length,
-    differenceCount: closed.filter(hasCashDifference).length,
-    progress: rows.length ? Math.round(closed.length / rows.length * 100) : 0,
-    declared: closed.reduce((sum, row) => sum + CASH_METHODS.reduce((subtotal, method) => subtotal + decimalToCents(row.closing![method]), 0n), 0n),
-    difference: closed.reduce((sum, row) => sum + CASH_METHODS.reduce((subtotal, method) => subtotal + decimalToCents(row.closing![method]) - cashExpected(row, method), 0n), 0n),
+    total: sum(rows.map(cashRowTotal)),
+    byMethod: Object.fromEntries(CASH_METHODS.map(method => [method, sum(rows.map(row => decimalToCents(row[method])))])) as Record<CashMethod, bigint>,
+    downPayments: sum(rows.map(row => decimalToCents(row.downPayments))),
+    installments: sum(rows.map(row => decimalToCents(row.installments))),
+    count: rows.length,
+    complete,
+    pending: rows.length - complete,
+    savedCount: saved.length,
+    differenceCount: saved.filter(row => !isCashOutdated(row) && hasCashDifference(row)).length,
+    progress: rows.length ? Math.round(complete / rows.length * 100) : 0,
+    declared: sum(saved.flatMap(row => CASH_METHODS.map(method => decimalToCents(row.closing![method])))),
+    difference: sum(saved.flatMap(row => CASH_METHODS.map(method => decimalToCents(row.closing![method]) - cashExpected(row, method)))),
   };
 }
 

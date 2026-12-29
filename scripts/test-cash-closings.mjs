@@ -40,8 +40,8 @@ try {
       };
       const [{today, yesterday}] = await tx`SELECT (clock_timestamp() AT TIME ZONE 'America/Santo_Domingo')::date::text AS today,((clock_timestamp() AT TIME ZONE 'America/Santo_Domingo')::date-1)::text AS yesterday`;
       const report = async (day = today) => (await tx`SELECT public.cash_day_report(${tenant},${day}::date) AS rows`)[0].rows;
-      const details = async (seller, type, page=1, day=today) => (await tx`SELECT public.cash_day_movements(${tenant},${branch},${seller},${day}::date,${type},${page}) AS result`)[0].result;
-      const close = async (seller, type, cash, transfer, other="0", notes="") => (await tx`SELECT public.close_cash_day(${tenant},${branch},${seller},${today}::date,${type},${cash}::numeric,${transfer}::numeric,${other}::numeric,${notes}) AS id`)[0].id;
+      const details = async (seller, type=null, page=1, day=today) => (await tx`SELECT public.cash_day_movements(${tenant},${branch},${seller},${day}::date,${type},${page}) AS result`)[0].result;
+      const close = async (seller, cash, transfer, other="0", notes="") => (await tx`SELECT public.close_cash_day(${tenant},${branch},${seller},${today}::date,${cash}::numeric,${transfer}::numeric,${other}::numeric,${notes}) AS id`)[0].id;
       const loans = [];
       for (const [offset, seller] of sellers.entries()) {
         for (const method of ["cash","bank_transfer"]) {
@@ -57,11 +57,11 @@ try {
           const initialKey=randomUUID();
           const [{id:initial}] = await tx`SELECT public.activate_approved_loan_with_evidence(${loan},${method},'CASH-TEST',${initialKey},'DEMO/signed-test',true,${yesterday}::date,${evidence},true) AS id`;
           // Backdated delivery must still put the initial in today's drawer.
-          assert.equal((await report()).find(row=>row.type==='down_payment').movements,method==='cash'?1:2);
+          assert.equal(Number((await report())[0].downPayments),method==='cash'?3000:6000);
           const [{id:retry}] = await tx`SELECT public.activate_approved_loan_with_evidence(${loan},${method},'CASH-TEST',${initialKey},'DEMO/signed-test',true,${yesterday}::date,${evidence},true) AS id`;
           assert.equal(retry,initial);
           const [{id:payment}] = await tx`SELECT public.record_loan_payment_with_evidence(${loan},100,${randomUUID()},${method},'CASH-TEST',${evidence},true) AS id`;
-          assert.equal((await report()).length,2,"A seller only sees their own two drawers");
+          assert.equal((await report()).length,1,"A seller only sees their own drawer");
           await tx.unsafe("RESET ROLE");
           const [{receipt_number:number}] = await tx`SELECT receipt_number FROM public.payments WHERE id=${payment}`;
           assert.match(number,/^REC-\d{4}-\d{6}$/);
@@ -70,39 +70,58 @@ try {
       }
       await asUser(admin);
       const rows=await report();
-      assert.equal(rows.length,8,"Four sellers, two drawers each, including zero-collection drawers");
+      assert.equal(rows.length,4,"Four sellers, one drawer each, including zero-collection drawers");
       const demo=rows.filter(row=>sellers.includes(row.sellerId));
-      assert.equal(demo.filter(row=>row.type==='down_payment').reduce((sum,row)=>sum+Number(row.cash)+Number(row.transfer),0),18000);
-      assert.equal(demo.filter(row=>row.type==='installment').reduce((sum,row)=>sum+Number(row.cash)+Number(row.transfer),0),600);
+      assert.equal(demo.reduce((sum,row)=>sum+Number(row.downPayments),0),18000);
+      assert.equal(demo.reduce((sum,row)=>sum+Number(row.installments),0),600);
+      assert.equal(demo.reduce((sum,row)=>sum+Number(row.cash)+Number(row.transfer),0),18600);
+      const whole=await details(sellers[0]);
+      assert.equal(whole.count,4);assert.equal(whole.total,'6200.00');assert.deepEqual(whole.rows.map(row=>row.type).sort(),['down_payment','down_payment','installment','installment']);
       const detail=await details(sellers[0],'installment');
       assert.equal(detail.count,2);assert.equal(detail.total,'200.00');assert.equal(detail.rows.length,2);
       assert.match(detail.rows[0].receipt,/^REC-\d{4}-\d{6}$/);
       assert.equal((await details(sellers[0],'installment',2)).rows.length,0);
-      await asUser(auditor); assert.equal((await report()).length,6,"Auditor is branch scoped");
-      await failure(()=>close(sellers[0],'installment','100','100'),/42501/);
+      await asUser(auditor); assert.equal((await report()).length,3,"Auditor is branch scoped");
+      await failure(()=>close(sellers[0],'3100','3100'),/42501/);
       await asUser(outsider); await failure(()=>report(),/42501/);
-      await asUser(otherSeller); assert.equal((await report()).length,2);
-      await failure(()=>close(sellers[0],'installment','100','100'),/42501/);
+      await asUser(otherSeller); assert.equal((await report()).length,1);
+      await failure(()=>close(sellers[0],'3100','3100'),/42501/);
       await asUser(sellers[0]);
       await failure(()=>details(sellers[1],'installment'),/42501/);
       assert.equal((await details(sellers[0],'down_payment')).count,2);
-      await failure(()=>close(sellers[1],'installment','100','100'),/42501/);
-      await failure(()=>close(sellers[0],'installment','90','110'),/CLOSING_DIFFERENCE_REASON_REQUIRED/);
-      await failure(()=>close(sellers[0],'installment','100.001','100'),/INVALID_CLOSING/);
-      await failure(()=>close(sellers[0],'installment','NaN','100'),/INVALID_CLOSING/);
-      await failure(()=>close(sellers[0],'installment','100','100','0','x'.repeat(1001)),/INVALID_CLOSING/);
-      const mismatch=await close(sellers[0],'installment','90','110','0','Diferencia por método de prueba');
-      assert.equal(await close(sellers[0],'installment','90','110','0','Diferencia por método de prueba'),mismatch);
-      await failure(()=>close(sellers[0],'installment','100','100'),/CASH_ALREADY_CLOSED/);
+      await failure(()=>close(sellers[1],'3100','3100'),/42501/);
+      await failure(()=>close(sellers[0],'3090','3110'),/CLOSING_DIFFERENCE_REASON_REQUIRED/);
+      await failure(()=>close(sellers[0],'3100.001','3100'),/INVALID_CLOSING/);
+      await failure(()=>close(sellers[0],'NaN','3100'),/INVALID_CLOSING/);
+      await failure(()=>close(sellers[0],'3100','3100','0','x'.repeat(1001)),/INVALID_CLOSING/);
+      const mismatch=await close(sellers[0],'3090','3110','0','Diferencia por método de prueba');
+      assert.equal(await close(sellers[0],'3090','3110','0','Diferencia por método de prueba'),mismatch);
+      await failure(()=>close(sellers[0],'3100','3100'),/CASH_ALREADY_CLOSED/);
       await failure(sp=>sp`UPDATE public.cash_closings SET declared_cash=100 WHERE id=${mismatch}`,/42501/);
       await failure(sp=>sp`DELETE FROM public.cash_closings WHERE id=${mismatch}`,/42501/);
-      const firstLoan=loans[0];
-      await failure(sp=>sp`SELECT public.record_loan_payment_with_evidence(${firstLoan.loan},50,${randomUUID()},'cash','LATE',${evidence},true)`,/CASH_ALREADY_CLOSED/);
-      const row=(await report()).find(row=>row.type==='installment');
-      assert.equal(row.cash,'100.00');assert.equal(row.transfer,'100.00');assert.equal(row.closing.difference,'0.00');
-      assert.equal(row.closing.cash,'90.00');assert.equal(row.closing.transfer,'110.00');
+      const firstLoan=loans[0], mine=async()=>(await report()).find(row=>row.sellerId===sellers[0]);
+      let row=await mine();
+      assert.equal(row.cash,'3100.00');assert.equal(row.transfer,'3100.00');assert.equal(row.closing.difference,'0.00');
+      assert.equal(row.closing.cash,'3090.00');assert.equal(row.closing.transfer,'3110.00');
+      // Un cobro después del cuadre entra, y el cuadre que se guarda es el mismo.
+      const [{id:late}] = await tx`SELECT public.record_loan_payment_with_evidence(${firstLoan.loan},50,${randomUUID()},'cash','LATE',${evidence},true) AS id`;
+      row=await mine();
+      assert.equal(row.cash,'3150.00');assert.equal(row.closing.expectedCash,'3100.00',"The saved closing does not change by itself");
+      await failure(()=>close(sellers[0],'3100','3100'),/CLOSING_DIFFERENCE_REASON_REQUIRED/);
+      assert.equal(await close(sellers[0],'3150','3100'),mismatch,"The same closing is updated");
+      row=await mine();
+      assert.equal(row.closing.expectedCash,'3150.00');assert.equal(row.closing.cash,'3150.00');assert.equal(row.closing.notes,null);
+      // Un reverso después del cuadre también cuenta en el mismo.
       await asUser(admin);
-      await failure(sp=>sp`SELECT public.reverse_loan_payment(${firstLoan.payment},'After closing rejection')`,/CASH_ALREADY_CLOSED/);
+      await tx`SELECT public.reverse_loan_payment(${late},'After closing reversal')`;
+      assert.equal((await mine()).cash,'3100.00');
+      assert.equal(await close(sellers[0],'3100','3100'),mismatch);
+      await asUser(null);
+      const saved=await tx`SELECT id FROM public.cash_closings WHERE tenant_id=${tenant} AND seller_id=${sellers[0]}`;
+      assert.equal(saved.length,1,"One closing per seller and day");
+      const updates=await tx`SELECT metadata FROM public.audit_logs WHERE tenant_id=${tenant} AND action='cash.closing_updated' ORDER BY id`;
+      assert.equal(updates.length,2);assert.ok(updates.some(({metadata})=>Number(metadata.before.declared_cash)===3090),"The replaced count stays in the audit log");
+      await asUser(admin);
       // A previous day's receipt and today's reversal stay on their respective business dates.
       const target=loans.find(loan=>loan.seller===sellers[1] && loan.method==='cash');
       await asUser(null);
@@ -115,23 +134,21 @@ try {
         SELECT ${tenant},id,${historical},50,'payment_received','Historical test',${target.seller} FROM public.ledger_accounts WHERE tenant_id=${tenant} AND code='CASH_RECEIPTS'`;
       await asUser(admin);
       await tx`SELECT public.reverse_loan_payment(${historical},'Historical reversal test')`;
-      const yesterdayRow=(await report(yesterday)).find(row=>row.sellerId===target.seller && row.type==='installment');
+      const yesterdayRow=(await report(yesterday)).find(row=>row.sellerId===target.seller);
       assert.equal(yesterdayRow.cash,'50.00');
-      const todayRow=(await report()).find(row=>row.sellerId===target.seller && row.type==='installment');
-      assert.equal(todayRow.cash,'50.00'); assert.equal(todayRow.transfer,'100.00');
+      const todayRow=(await report()).find(row=>row.sellerId===target.seller);
+      assert.equal(todayRow.cash,'3050.00'); assert.equal(todayRow.transfer,'3100.00');
       const reversedDetail=await details(target.seller,'installment');
       assert.equal(reversedDetail.total,'150.00');assert.equal(reversedDetail.rows.find(row=>row.paymentId===historical).kind,'payment_reversal');
-      const initialClosing=await close(sellers[0],'down_payment','3000','3000');
-      assert.ok(initialClosing,"Initial and installment drawers close independently");
-      await close(sellers[1],'installment','50','100');
+      await close(sellers[1],'3050','3100');
       const [{count}] = await tx`SELECT count(*)::int AS count FROM public.audit_logs WHERE tenant_id=${tenant} AND action='cash.closed'`;
-      assert.equal(count,3);
+      assert.equal(count,2);
       await asUser(null);
       const [{numbers,unique_numbers}] = await tx`SELECT count(receipt_number)::int AS numbers,count(DISTINCT receipt_number)::int AS unique_numbers FROM public.payments WHERE tenant_id=${tenant}`;
-      assert.equal(numbers,13);assert.equal(numbers,unique_numbers);
+      assert.equal(numbers,14);assert.equal(numbers,unique_numbers);
       throw rollback;
     });
   } catch(error) { if(error!==rollback) throw error; }
   assert.equal((await sql`SELECT id FROM public.tenants WHERE id=${tenant}`).length,0);
-  console.log("Cash checks passed: three sellers; cash/transfer; initial vs installments; actual collection date; totals; zero drawers; role/branch/tenant isolation; numbered receipts; idempotency; differences by method; immutable closes; late posting/reversal rollback; historical reversal dates; audit. All fixtures rolled back.");
+  console.log("Cash checks passed: three sellers; cash/transfer; initial vs installments; actual collection date; totals; zero drawers; role/branch/tenant isolation; numbered receipts; idempotency; differences by method; one closing per seller and day; late payment and reversal update the same closing; historical reversal dates; audit. All fixtures rolled back.");
 } finally { await sql.end({timeout:5}); }
