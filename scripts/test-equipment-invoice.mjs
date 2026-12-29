@@ -7,14 +7,14 @@ const line=readFileSync(new URL('../.env.local',import.meta.url),'utf8').split(/
 const url=new URL(line.slice(13).trim().replace(/^['"]|['"]$/g,''));
 if(!['localhost','127.0.0.1'].includes(url.hostname))throw Error('Local database required');
 const sql=postgres(url.toString(),{max:1,prepare:false});
-const [tenant,outsideTenant,branch,seller,outside,customer,application,device,contract,loan]=Array.from({length:10},()=>randomUUID());
+const [tenant,outsideTenant,branch,seller,coworker,outside,customer,application,device,contract,loan]=Array.from({length:11},()=>randomUUID());
 const image=Buffer.concat([Buffer.from('RIFF'),Buffer.alloc(4),Buffer.from('WEBP'),Buffer.alloc(8)]);
 const rollback=Error('ROLLBACK_INVOICE');
 try{try{await sql.begin(async tx=>{
-  for(const id of [seller,outside])await tx`INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at,raw_app_meta_data,raw_user_meta_data) VALUES(${id},'authenticated','authenticated',${id+'@example.test'},'',now(),now(),now(),'{}','{}')`;
+  for(const id of [seller,coworker,outside])await tx`INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at,raw_app_meta_data,raw_user_meta_data) VALUES(${id},'authenticated','authenticated',${id+'@example.test'},'',now(),now(),now(),'{}','{}')`;
   await tx`INSERT INTO public.tenants(id,name,require_equipment_invoice) VALUES(${tenant},'Disposable invoice test',true),(${outsideTenant},'Outside invoice test',true)`;
   await tx`INSERT INTO public.branches(id,tenant_id,name,code) VALUES(${branch},${tenant},'Home','I-HOME')`;
-  await tx`INSERT INTO public.tenant_memberships(tenant_id,user_id,role,branch_id) VALUES(${tenant},${seller},'tenant_admin',${branch}),(${outsideTenant},${outside},'tenant_admin',NULL)`;
+  await tx`INSERT INTO public.tenant_memberships(tenant_id,user_id,role,branch_id) VALUES(${tenant},${seller},'tenant_admin',${branch}),(${tenant},${coworker},'sales',${branch}),(${outsideTenant},${outside},'tenant_admin',NULL)`;
   await tx`INSERT INTO public.customers(id,tenant_id,branch_id,full_name) VALUES(${customer},${tenant},${branch},'Invoice test customer')`;
   await tx`SELECT set_config('request.jwt.claim.sub',${seller},true)`;
   await tx`INSERT INTO public.devices(id,tenant_id,branch_id,imei,brand,model) VALUES(${device},${tenant},${branch},'990831000000001','Test','Invoice')`;
@@ -45,6 +45,10 @@ try{try{await sql.begin(async tx=>{
   await asUser(seller);
   await register(tx);
   assert.equal((await status()).has_invoice,true);
+  // Otro vendedor de la sucursal ve que tiene factura, sin ver de quién es la solicitud.
+  await asUser(coworker);
+  assert.equal((await status()).has_invoice,true);assert.equal((await status()).application_id,null);
+  await asUser(seller);
   await activate(tx);
   assert.equal((await status()).status,'active');
   await asUser(outside);assert.equal(await status(),undefined);

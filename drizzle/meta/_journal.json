@@ -876,6 +876,13 @@
       "when": 1797981400000,
       "tag": "0129_equipment_invoice",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1797981500000,
+      "tag": "0130_equipment_invoice_visibility",
+      "breakpoints": true
     }
   ]
 }
