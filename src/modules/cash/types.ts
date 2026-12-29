@@ -5,6 +5,6 @@ export type CashClosing = {
 };
 export type CashRow = {
   sellerId: string; sellerName: string; branchId: string | null; branchName: string | null;
-  type: "down_payment" | "installment"; cash: string; transfer: string; other: string;
-  movements: number; closing: CashClosing | null;
+  cash: string; transfer: string; other: string;
+  downPayments: string; installments: string; movements: number; closing: CashClosing | null;
 };

@@ -50,7 +50,7 @@ export function ExtensionForm({ people, hasKey }: { people: { userId: string; na
       <label className="block text-xs font-semibold text-secondary">Tiempo extra<select name="minutes" defaultValue="60" className="km-input mt-1.5 w-full">{EXTENSION_MINUTES.map((minutes) => <option key={minutes} value={minutes}>{minutes < 60 ? `${minutes} minutos` : minutes === 60 ? "1 hora" : `${minutes / 60} horas`}</option>)}</select></label>
     </div>
     <label className="block text-xs font-semibold text-secondary">Motivo <span className="font-normal text-muted">· opcional</span><input name="reason" maxLength={200} placeholder="Ej. Dos clientes vienen a pagar tarde" className="km-input mt-1.5 w-full"/></label>
-    <p className="text-xs leading-5 text-muted">Si la caja está abierta, el tiempo se suma a la hora de cierre. Si está cerrada, cuenta desde ahora. Una caja que ya se cuadró hoy no se vuelve a abrir.</p>
+    <p className="text-xs leading-5 text-muted">Si la caja está abierta, el tiempo se suma a la hora de cierre. Si está cerrada, cuenta desde ahora. Lo que cobre entra en el mismo cuadre del día, aunque ya lo haya hecho.</p>
     {state && (state.state === "granted" && state.until ? <Feedback tone="success">Prórroga dada. La caja queda abierta hasta las {formatInstantHour(state.until)}</Feedback> : <Problem state={state.state}/>)}
     <SubmitButton disabled={pending || !hasKey} className="km-primary disabled:opacity-60"><KeyRound size={16} aria-hidden/>{pending ? "Confirmando…" : "Dar prórroga con mi llave"}</SubmitButton>
   </form>;

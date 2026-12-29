@@ -818,7 +818,6 @@ export async function activateApprovedLoan(_previous: LoanActivationState, formD
   });
   if (error) {
     if (isOutsideHours(error)) return { error: OUTSIDE_HOURS_MESSAGE };
-    if (error.message.includes("CASH_ALREADY_CLOSED")) return { error: "Tu caja de iniciales ya está cerrada para hoy. Registra nuevas entregas en una jornada abierta." };
     if (error.message.includes("EQUIPMENT_INVOICE_REQUIRED")) return { error: "Sube la factura del equipo antes de registrar la entrega." };
     if (error.message.includes("LOAN_NOT_APPROVED")) return { error: "El préstamo ya no está pendiente de formalización." };
     if (error.message.includes("IDEMPOTENCY_EVIDENCE_CONFLICT")) return { error: "Este pago ya tiene otra evidencia. Consulta su voucher antes de volver a intentarlo." };

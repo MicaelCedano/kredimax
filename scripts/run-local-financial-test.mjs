@@ -131,18 +131,17 @@ async function verifyConcurrentActivationAndReversal() {
       throw new Error(`Concurrent activation/reversal left inconsistent records: ${JSON.stringify(state)}`);
     }
     process.stdout.write("Concurrent activation/reversal passed: same-key calls returned one initial payment; different keys produced one activation; each reversal wrote one compensating entry, restored approval, and audited once.\n");
-    const closeSql = "SELECT public.close_cash_day($1::uuid,$2::uuid,$3::uuid,(clock_timestamp() AT TIME ZONE 'America/Santo_Domingo')::date,'down_payment',0,0,0,'Concurrency test: declared zero') AS result";
+    const closeSql = "SELECT public.close_cash_day($1::uuid,$2::uuid,$3::uuid,(clock_timestamp() AT TIME ZONE 'America/Santo_Domingo')::date,0,0,0,'Concurrency test: declared zero') AS result";
     const closeRace = await race([activationSql, closeSql], [[fixture.loanId, randomUUID()], [fixture.tenantId, fixture.branchId, fixture.userId]]);
-    if (closeRace[1].status !== "fulfilled" || (closeRace[0].status === "rejected" && !String(closeRace[0].reason?.message).includes("CASH_ALREADY_CLOSED"))) {
+    if (closeRace.some(({ status }) => status !== "fulfilled")) {
       throw new Error("Concurrent posting/closing did not serialize as expected.");
     }
     const [closingState] = await sql`SELECT c.expected_cash,(SELECT coalesce(sum(e.amount),0) FROM public.ledger_entries e WHERE e.tenant_id=c.tenant_id) AS ledger_net
       FROM public.cash_closings c WHERE c.tenant_id=${fixture.tenantId}`;
-    if (!closingState || Number(closingState.expected_cash) !== Number(closingState.ledger_net)
-      || Number(closingState.ledger_net) !== (closeRace[0].status === "fulfilled" ? 10 : 0)) {
-      throw new Error("A concurrent payment changed a closed cash snapshot.");
+    if (!closingState || Number(closingState.ledger_net) !== 10 || ![0, 10].includes(Number(closingState.expected_cash))) {
+      throw new Error("A concurrent payment left a partial cash snapshot.");
     }
-    process.stdout.write("Concurrent posting/closing passed: payment was either included in the immutable close or rejected atomically.\n");
+    process.stdout.write("Concurrent posting/closing passed: payment was recorded whole, before or after the saved close.\n");
   } finally {
     await sql.begin(async (tx) => {
       await tx`DELETE FROM public.cash_closings WHERE tenant_id=${fixture.tenantId}`;
@@ -155,10 +154,13 @@ async function verifyConcurrentActivationAndReversal() {
       await tx`DELETE FROM public.loans WHERE tenant_id=${fixture.tenantId}`;
       await tx`DELETE FROM public.credit_contracts WHERE tenant_id=${fixture.tenantId}`;
       await tx`DELETE FROM public.devices WHERE tenant_id=${fixture.tenantId}`;
+      await tx`DELETE FROM public.customer_level_history WHERE tenant_id=${fixture.tenantId}`;
       await tx`DELETE FROM public.customers WHERE tenant_id=${fixture.tenantId}`;
       if (!cashAccount) await tx`DELETE FROM public.ledger_accounts a WHERE a.tenant_id=${fixture.tenantId} AND a.code='CASH_RECEIPTS'
         AND NOT EXISTS(SELECT 1 FROM public.ledger_entries e WHERE e.account_id=a.id)`;
       await tx`DELETE FROM public.tenant_memberships WHERE tenant_id=${fixture.tenantId}`;
+      await tx`DELETE FROM public.level_program_settings WHERE tenant_id=${fixture.tenantId}`;
+      await tx`DELETE FROM public.customer_levels WHERE tenant_id=${fixture.tenantId}`;
       await tx`DELETE FROM public.branches WHERE tenant_id=${fixture.tenantId}`;
       await tx`DELETE FROM app_private.document_counters WHERE tenant_id=${fixture.tenantId}`;
       await tx`DELETE FROM public.tenants WHERE id=${fixture.tenantId}`;
@@ -227,6 +229,8 @@ async function verifyConcurrentMembershipLockoutGuard() {
     await sql.begin(async (tx) => {
       await tx`DELETE FROM public.audit_logs WHERE tenant_id=${fixture.tenantId}`;
       await tx`DELETE FROM public.tenant_memberships WHERE tenant_id=${fixture.tenantId}`;
+      await tx`DELETE FROM public.level_program_settings WHERE tenant_id=${fixture.tenantId}`;
+      await tx`DELETE FROM public.customer_levels WHERE tenant_id=${fixture.tenantId}`;
       await tx`DELETE FROM public.tenants WHERE id=${fixture.tenantId}`;
       await tx`DELETE FROM auth.users WHERE id IN (${fixture.userA},${fixture.userB})`;
     });
@@ -364,6 +368,7 @@ async function cleanupConcurrencyFixture() {
     await tx`DELETE FROM public.credit_contracts WHERE tenant_id=${tenantId}`;
     await tx`DELETE FROM public.mdm_commands WHERE tenant_id=${tenantId}`;
     await tx`DELETE FROM public.devices WHERE tenant_id=${tenantId}`;
+    await tx`DELETE FROM public.customer_level_history WHERE tenant_id=${tenantId}`;
     await tx`DELETE FROM public.customers WHERE tenant_id=${tenantId}`;
     await tx`DELETE FROM public.ledger_accounts WHERE tenant_id=${tenantId}`;
     await tx`DELETE FROM public.notifications WHERE tenant_id=${tenantId}`;
@@ -371,6 +376,8 @@ async function cleanupConcurrencyFixture() {
     await tx`DELETE FROM public.tenant_settings WHERE tenant_id=${tenantId}`;
     await tx`DELETE FROM public.financing_settings WHERE tenant_id=${tenantId}`;
     await tx`DELETE FROM public.tenant_memberships WHERE tenant_id=${tenantId}`;
+    await tx`DELETE FROM public.level_program_settings WHERE tenant_id=${tenantId}`;
+    await tx`DELETE FROM public.customer_levels WHERE tenant_id=${tenantId}`;
     await tx`DELETE FROM public.branches WHERE tenant_id=${tenantId}`;
     await tx`DELETE FROM app_private.document_counters WHERE tenant_id=${tenantId}`;
     await tx`DELETE FROM public.tenants WHERE id=${tenantId}`;

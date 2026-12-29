@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { cashGroupStatus, compareCashDeclaration, groupCashRows, hasCashDifference, summarizeCashRows } from "@/modules/cash/summary";
+import { cashStatus, compareCashDeclaration, currentCashRow, hasCashDifference, isCashOutdated, summarizeCashRows } from "@/modules/cash/summary";
 import type { CashRow } from "@/modules/cash/types";
 
 function row(overrides: Partial<CashRow> = {}): CashRow {
-  return { sellerId: "seller-1", sellerName: "Vendedor 1", branchId: "branch-1", branchName: "Sucursal 1", type: "down_payment",
+  return { sellerId: "seller-1", sellerName: "Vendedor 1", branchId: "branch-1", branchName: "Sucursal 1", downPayments: "6000.00", installments: "900.00",
     cash: "3300.00", transfer: "3600.00", other: "0.00", movements: 2, closing: null, ...overrides };
 }
 function closed(overrides: Partial<CashRow> = {}) {
@@ -11,24 +11,24 @@ function closed(overrides: Partial<CashRow> = {}) {
 }
 
 describe("cash reconciliation presentation", () => {
-  it("groups both types under each seller without merging branches", () => {
-    const groups = groupCashRows([row(), row({ type: "installment" }), row({ branchId: "branch-2" }), row({ sellerId: "seller-2" })]);
-    expect(groups.map(group => group.rows.length)).toEqual([2, 1, 1]);
-    expect(new Set(groups.map(group => group.key)).size).toBe(3);
-  });
   it("keeps exact totals for mixed collection types and compensating reversals", () => {
-    const summary = summarizeCashRows([row(), row({ type: "installment", cash: "-50.25", transfer: "0.00", other: "10.10" })]);
+    const summary = summarizeCashRows([row(), row({ cash: "-50.25", transfer: "0.00", other: "10.10", downPayments: "0.00", installments: "-40.15" })]);
     expect(summary.total).toBe(685985n);
-    expect(summary.byType).toEqual({ down_payment: 690000n, installment: -4015n });
+    expect(summary.downPayments).toBe(600000n); expect(summary.installments).toBe(85985n);
     expect(summary.byMethod).toEqual({ cash: 324975n, transfer: 360000n, other: 1010n });
   });
-  it("a partial close advances progress without marking the seller complete", () => {
-    const rows = [closed(), row({ type: "installment" })];
-    const summary = summarizeCashRows(rows);
-    expect(summary.closedCount).toBe(1); expect(summary.pendingCount).toBe(1);
-    expect(summary.progress).toBe(50); expect(summary.completedSellers).toBe(0);
-    expect(summary.declared).toBe(690000n);
-    expect(cashGroupStatus(rows)).toEqual({ tone: "warning", label: "Falta cerrar cuotas" });
+  it("counts one closing per seller and leaves the rest pending", () => {
+    const summary = summarizeCashRows([closed(), row({ sellerId: "seller-2" })]);
+    expect(summary).toMatchObject({ count: 2, complete: 1, pending: 1, savedCount: 1, progress: 50, declared: 690000n });
+    expect(cashStatus(row())).toEqual({ tone: "warning", label: "Por cuadrar" });
+  });
+  it("asks to update the same closing when money moves after saving it", () => {
+    const later = closed({ cash: "3800.00", movements: 3 });
+    expect(isCashOutdated(later)).toBe(true); expect(isCashOutdated(closed())).toBe(false);
+    expect(cashStatus(later)).toEqual({ tone: "warning", label: "Falta actualizar" });
+    expect(summarizeCashRows([later])).toMatchObject({ complete: 0, pending: 1, savedCount: 1, differenceCount: 0 });
+    // El conteo nuevo se compara con el total del día completo.
+    expect(compareCashDeclaration(currentCashRow(later), { cash: "3800", transfer: "3600", other: "0" }).hasDifferences).toBe(false);
   });
   it("detects differences by method even when they cancel in the net total", () => {
     const base = closed();
@@ -36,20 +36,13 @@ describe("cash reconciliation presentation", () => {
     expect(hasCashDifference(mismatch)).toBe(true);
     const summary = summarizeCashRows([mismatch]);
     expect(summary.difference).toBe(0n); expect(summary.differenceCount).toBe(1);
-    expect(cashGroupStatus([mismatch]).tone).toBe("danger");
+    expect(cashStatus(mismatch).tone).toBe("danger");
   });
-  it("uses the saved expected values to assess a saved close", () => {
-    const saved = closed({ cash: "9999.00" });
-    expect(hasCashDifference(saved)).toBe(false);
-    expect(cashGroupStatus([saved])).toEqual({ tone: "success", label: "Cuadrada" });
+  it("shows a matching closing as balanced", () => {
+    expect(cashStatus(closed())).toEqual({ tone: "success", label: "Cuadrada" });
   });
-  it("an empty report does not show completed sellers or divide by zero", () => {
-    const summary = summarizeCashRows([]);
-    expect(summary.progress).toBe(0); expect(summary.completedSellers).toBe(0); expect(summary.sellerCount).toBe(0);
-  });
-  it("a seller is complete only when all of their visible branch drawers are closed", () => {
-    const summary = summarizeCashRows([closed(), closed({ type: "installment" }), row({ branchId: "branch-2" })]);
-    expect(summary.sellerCount).toBe(1); expect(summary.completedSellers).toBe(0);
+  it("an empty report does not divide by zero", () => {
+    expect(summarizeCashRows([])).toMatchObject({ progress: 0, complete: 0, count: 0 });
   });
   it("does not treat blank or malformed count fields as zero", () => {
     for (const value of ["", "NaN", "1e3", "1.001"]) {

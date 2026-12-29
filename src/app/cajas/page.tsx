@@ -12,7 +12,6 @@ import { getCashAccess } from "@/modules/cash/access.server";
 import { CashAccessNotice } from "@/modules/cash/access-notice";
 import { CashDaySummary } from "@/modules/cash/day-summary";
 import { SellerCashCard } from "@/modules/cash/seller-cash-card";
-import { groupCashRows } from "@/modules/cash/summary";
 import type { CashRow } from "@/modules/cash/types";
 import "./cash.css";
 
@@ -28,7 +27,6 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const allRows = (result?.data ?? []) as CashRow[];
   const rows = query.vendedor ? allRows.filter(row => row.sellerId === query.vendedor) : allRows;
   const sellers = [...new Map(allRows.map(row => [row.sellerId, row.sellerName])).entries()];
-  const groups = groupCashRows(rows);
   const hasError = !access.ok || !valid || result?.error || !result?.data;
   const canClose = closingAccess.ok && access.ok && closingAccess.membership.tenant_id === access.membership.tenant_id && day <= today;
   const ownDrawer = access.ok && ["sales", "cashier", "collections"].includes(access.membership.role);
@@ -45,12 +43,12 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
       {hasError ? <p role="alert" className="km-panel p-5 text-danger">{!valid ? "Selecciona una fecha y un vendedor válidos." : "No se pudieron cargar las cajas. Revisa tu sesión y vuelve a intentarlo."}</p> : <>
         <CashDaySummary rows={rows}/>
         <section className="cash-sellers" aria-labelledby="cash-sellers-title">
-          <header className="cash-section-header"><h2 id="cash-sellers-title">Cajas por vendedor</h2><p>Cada vendedor cierra sus iniciales y sus cuotas por separado.</p></header>
-          {groups.length ? <div className="cash-seller-list">{groups.map(group => <SellerCashCard key={group.key} group={group} day={day} canClose={canClose}/>)}</div>
+          <header className="cash-section-header"><h2 id="cash-sellers-title">Cuadre por empleado</h2><p>Un solo cuadre por día, con sus iniciales y sus cuotas juntas.</p></header>
+          {rows.length ? <div className="cash-seller-list">{rows.map(row => <SellerCashCard key={`${row.sellerId}:${row.branchId}`} row={row} day={day} canClose={canClose}/>)}</div>
             : <div className="km-panel"><EmptyState title="No hay cajas para esta selección" description="Prueba otra fecha o selecciona todos los vendedores." href="/cajas" action="Ver cajas de hoy"/></div>}
         </section>
         <details className="cash-help km-panel print:hidden"><summary><HelpCircle size={16} aria-hidden/><span>Cómo funciona el cuadre</span><ChevronDown size={16} className="cash-help-chevron" aria-hidden/></summary>
-          <div className="cash-help-content"><ol><li><b>Revisa los cobros.</b> Los iniciales se registran al entregar equipos; las cuotas son los abonos posteriores.</li><li><b>Cuenta y verifica.</b> Compara el efectivo que entrega el vendedor y las transferencias confirmadas con lo esperado.</li><li><b>Guarda cada cierre.</b> Si hay diferencias por método, explica el motivo. La caja queda cuadrada cuando todos los importes coinciden.</li></ol><p>La fecha corresponde al día real del cobro, en hora de República Dominicana. Los reversos restan en el día en que se registran, en la caja de quien recibió el pago original.</p><p>Un cierre guardado no acepta nuevos movimientos para ese vendedor, fecha y tipo de cobro. El total del día incluye los reversos; «Otros» agrupa tarjetas y métodos históricos.</p></div>
+          <div className="cash-help-content"><ol><li><b>Revisa los cobros.</b> Los iniciales se registran al entregar equipos; las cuotas son los abonos posteriores.</li><li><b>Cuenta y verifica.</b> Compara el efectivo que entrega el vendedor y las transferencias confirmadas con lo esperado.</li><li><b>Guarda el cuadre del día.</b> Si hay diferencias por método, explica el motivo. La caja queda cuadrada cuando todos los importes coinciden.</li></ol><p>La fecha corresponde al día real del cobro, en hora de República Dominicana. Los reversos restan en el día en que se registran, en la caja de quien recibió el pago original.</p><p>Si entra otro cobro o reverso el mismo día, incluso con una prórroga, se actualiza ese mismo cuadre; nunca se abre un segundo. El total del día incluye los reversos; «Otros» agrupa tarjetas y métodos históricos.</p></div>
         </details>
       </>}
     </main>

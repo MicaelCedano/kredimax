@@ -223,7 +223,6 @@ export const payments = pgTable("payments", {
 export const cashClosings = pgTable("cash_closings", {
   id: uuid("id").defaultRandom().primaryKey(), tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
   branchId: uuid("branch_id").notNull(), sellerId: uuid("seller_id").notNull(), businessDate: date("business_date").notNull(),
-  paymentType: varchar("payment_type", { length: 24 }).notNull(),
   expectedCash: numeric("expected_cash", { precision: 14, scale: 2 }).notNull(),
   expectedTransfer: numeric("expected_transfer", { precision: 14, scale: 2 }).notNull(),
   expectedOther: numeric("expected_other", { precision: 14, scale: 2 }).notNull(),
@@ -231,7 +230,7 @@ export const cashClosings = pgTable("cash_closings", {
   declaredTransfer: numeric("declared_transfer", { precision: 14, scale: 2 }).notNull(),
   declaredOther: numeric("declared_other", { precision: 14, scale: 2 }).notNull(),
   notes: text("notes"), closedBy: uuid("closed_by").notNull(), closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex("cash_closings_drawer_uidx").on(t.tenantId, t.branchId, t.sellerId, t.businessDate, t.paymentType),
+}, (t) => [uniqueIndex("cash_closings_drawer_uidx").on(t.tenantId, t.branchId, t.sellerId, t.businessDate),
   foreignKey({ columns: [t.tenantId, t.branchId], foreignColumns: [branches.tenantId, branches.id] }),
   foreignKey({ columns: [t.tenantId, t.sellerId], foreignColumns: [tenantMemberships.tenantId, tenantMemberships.userId] }),
 ]);

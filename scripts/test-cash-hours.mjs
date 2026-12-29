@@ -75,7 +75,7 @@ try{try{await sql.begin(async tx=>{
   await as(null);await tx`INSERT INTO public.cash_extensions(tenant_id,user_id,minutes,starts_at,ends_at,granted_by) VALUES(${tenant},${seller},60,now()-interval '61 minutes',now()-interval '1 minute',${owner})`;
   await as(seller);await reject(sp=>pay(sp,50),/CASH_OUTSIDE_HOURS/);
   // El cuadre sigue disponible después de la hora.
-  await tx`SELECT public.close_cash_day(${tenant},${branch},${seller},(now() AT TIME ZONE 'America/Santo_Domingo')::date,'down_payment',300,0,0,'')`;
+  await tx`SELECT public.close_cash_day(${tenant},${branch},${seller},(now() AT TIME ZONE 'America/Santo_Domingo')::date,450,0,0,'')`;
 
   // Datos inválidos y quitar el límite.
   await as(owner);await reject(sp=>save(sp,seller,[{day,opens:'18:00',closes:'08:00'}]),/cash_work_hours_range/);

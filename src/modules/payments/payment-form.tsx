@@ -35,7 +35,6 @@ const messages: Record<string, string> = {
   "capital-small": "El abono es muy pequeño para bajar la cuota (las cuotas se redondean a RD$50). Aumenta el monto.",
   "capital-none": "No quedan cuotas futuras sin pagos para recalcular.",
   "outside-hours": OUTSIDE_HOURS_MESSAGE,
-  "cash-closed": "Tu caja de cuotas ya está cerrada para hoy. No se guardó este pago.",
 };
 
 type PaymentFormProps = {
