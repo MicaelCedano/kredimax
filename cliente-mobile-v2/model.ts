@@ -156,6 +156,11 @@ export function mensaje(r: Resumen, e: Equipo, c: Cuota) {
   );
 }
 
+/** Sin cédula no se manda nada a WhatsApp: el mensaje no identificaría al cliente. */
+export function tieneCedula(r: Pick<Resumen, "profile">) {
+  return Boolean(r.profile?.cedula?.trim());
+}
+
 /** Pregunta por un abono extra a capital (solo se aplica los días 15 y 30). */
 export function mensajeAbono(r: Resumen, e: Equipo) {
   const asesor = asesorNombre(r);
