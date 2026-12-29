@@ -60,7 +60,7 @@ describe("activateApprovedLoan", () => {
     getTenantAccess.mockResolvedValue(allowedAccess());
     rpc.mockResolvedValue({ error: null });
     storeCustomerDocument.mockResolvedValue({ path: "tenant-test/cliente/contrato_firmado-1.pdf" });
-    loadHandoverContext.mockResolvedValue({ loan: { id: ids.loanId, branch_id: "branch-test", status: "approved" }, customer: { identity_number: "DEMO-01", phone: "809-555-0101", address: "Dirección de prueba", home_location: "Referencia de prueba para la vivienda", reference_name: "Referencia de prueba", reference_phone: "809-555-0102" } });
+    loadHandoverContext.mockResolvedValue({ loan: { id: ids.loanId, branch_id: "branch-test", status: "approved" }, equipmentInvoices: [{ id: "factura-1", created_at: "2026-10-20T12:00:00Z" }], customer: { identity_number: "DEMO-01", phone: "809-555-0101", address: "Dirección de prueba", home_location: "Referencia de prueba para la vivienda", reference_name: "Referencia de prueba", reference_phone: "809-555-0102" } });
     redirect.mockImplementation((path: string) => { throw new Error(`NEXT_REDIRECT:${path}`); });
   });
 
@@ -104,6 +104,14 @@ describe("activateApprovedLoan", () => {
     const result = await activateApprovedLoan({}, formData(true));
     expect(result.error).toContain("Ubicación de la vivienda");
     expect(result.error).toContain("Teléfono de la referencia personal");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("blocks delivery until the store's equipment invoice is uploaded", async () => {
+    const context = await loadHandoverContext();
+    loadHandoverContext.mockResolvedValue({ ...context, equipmentInvoices: [] });
+    expect((await activateApprovedLoan({}, formData(true))).error).toMatch(/factura del equipo/);
+    expect(storeCustomerDocument).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
 

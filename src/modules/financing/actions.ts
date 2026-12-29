@@ -775,6 +775,7 @@ export async function activateApprovedLoan(_previous: LoanActivationState, formD
   // profile for a new activation. A client flag cannot skip this check.
   const missing = missingHandoverFields(context.customer);
   if (loan.status === "approved" && missing.length) return { error: `Completa el expediente antes de entregar: ${missing.map((field) => field.label).join(", ")}.` };
+  if (loan.status === "approved" && !context.equipmentInvoices.length) return { error: "Sube la factura del equipo antes de registrar la entrega." };
   const paymentAccess = await getTenantAccess("payments.record");
   if (!paymentAccess.ok || paymentAccess.membership.tenant_id !== access.membership.tenant_id) {
     return { error: "Tu rol no puede registrar el pago inicial en esta sucursal." };
@@ -812,6 +813,7 @@ export async function activateApprovedLoan(_previous: LoanActivationState, formD
   });
   if (error) {
     if (error.message.includes("CASH_ALREADY_CLOSED")) return { error: "Tu caja de iniciales ya está cerrada para hoy. Registra nuevas entregas en una jornada abierta." };
+    if (error.message.includes("EQUIPMENT_INVOICE_REQUIRED")) return { error: "Sube la factura del equipo antes de registrar la entrega." };
     if (error.message.includes("LOAN_NOT_APPROVED")) return { error: "El préstamo ya no está pendiente de formalización." };
     if (error.message.includes("IDEMPOTENCY_EVIDENCE_CONFLICT")) return { error: "Este pago ya tiene otra evidencia. Consulta su voucher antes de volver a intentarlo." };
     if (error.message.includes("FORBIDDEN")) return { error: "No tienes permiso para formalizar y registrar el inicial en esta sucursal." };

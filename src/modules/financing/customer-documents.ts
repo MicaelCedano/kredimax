@@ -9,6 +9,8 @@ export const customerDocumentTypes = {
   cedula: "Cédula de identidad",
   carta_trabajo: "Carta de trabajo",
   contrato_firmado: "Contrato firmado",
+  /** Interna: la tienda le factura el equipo a KrediMax. Nunca se muestra al cliente. */
+  factura_equipo: "Factura del equipo",
 } as const;
 export type CustomerDocumentType = keyof typeof customerDocumentTypes;
 

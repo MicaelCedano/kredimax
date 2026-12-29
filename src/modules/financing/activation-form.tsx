@@ -11,17 +11,19 @@ import { activateApprovedLoan, type LoanActivationState } from "@/modules/financ
 
 const initialState: LoanActivationState = {};
 
-export function LoanActivationForm({ applicationId, loanId, idempotencyKey, initialAmount, today, profileComplete = true, consentRecorded = true, noInitialPayment = false }: {
+export function LoanActivationForm({ applicationId, loanId, idempotencyKey, initialAmount, today, profileComplete = true, invoiceUploaded = true, consentRecorded = true, noInitialPayment = false }: {
   applicationId: string;
   loanId: string;
   idempotencyKey: string;
   initialAmount: string;
   today: string;
   profileComplete?: boolean;
+  invoiceUploaded?: boolean;
   consentRecorded?: boolean;
   /** Inicial en cero (nivel con 0% de inicial): no se registra pago ni evidencia. */
   noInitialPayment?: boolean;
 }) {
+  const ready = profileComplete && invoiceUploaded;
   const [method, setMethod] = useState("cash");
   const [state, formAction, pending] = useActionState(activateApprovedLoan, initialState);
   const { formRef, preserve } = usePreservedFormValues(state.error);
@@ -30,7 +32,8 @@ export function LoanActivationForm({ applicationId, loanId, idempotencyKey, init
     <input type="hidden" name="loanId" value={loanId}/>
     <input type="hidden" name="idempotencyKey" value={idempotencyKey}/>
     {!profileComplete && <p role="status" className="km-feedback" data-tone="warning">Completa y guarda los datos del expediente en el paso 1 para habilitar la entrega.</p>}
-    <fieldset disabled={!profileComplete || pending} className="min-w-0 space-y-4 disabled:opacity-60">
+    {!invoiceUploaded && <p role="status" className="km-feedback" data-tone="warning">Sube la factura del equipo en el paso 3 para habilitar la entrega.</p>}
+    <fieldset disabled={!ready || pending} className="min-w-0 space-y-4 disabled:opacity-60">
     <div className="rounded-lg border border-accent-line bg-accent-soft p-3 text-xs leading-5 text-accent">
       {noInitialPayment ? <>Este financiamiento no lleva inicial (<b>{initialAmount}</b>) por el nivel del cliente. La operación registra la declaración de firma del expediente y la entrega, y activa el financiamiento.</> : <>Se registrará el inicial cotizado de <b>{initialAmount}</b>. La operación registra el pago, la declaración de firma del expediente y la entrega, y activa el financiamiento en una transacción.</>}
     </div>
@@ -65,7 +68,7 @@ export function LoanActivationForm({ applicationId, loanId, idempotencyKey, init
     <p className="text-[11px] text-muted">Responsable de la entrega: usuario de la sesión actual.</p>
     </fieldset>
     {state.error && <p role="alert" className="rounded-lg border border-danger-line bg-danger-soft p-3 text-xs leading-5 text-danger">{state.error}</p>}
-    <SubmitButton disabled={pending || !profileComplete} className="km-primary w-full">
+    <SubmitButton disabled={pending || !ready} className="km-primary w-full">
       {pending && <LoaderCircle size={15} className="motion-safe:animate-spin"/>}{pending ? "Registrando evidencia…" : noInitialPayment ? "Confirmar firma y entrega" : "Confirmar inicial, firma y entrega"}
     </SubmitButton>
   </form>;
