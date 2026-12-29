@@ -8,6 +8,8 @@ import { PrintButton } from "@/components/print-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getTenantAccess } from "@/lib/security/tenant-access";
 import { isoDateInTimeZone } from "@/lib/business-date";
+import { getCashAccess } from "@/modules/cash/access.server";
+import { CashAccessNotice } from "@/modules/cash/access-notice";
 import { CashDaySummary } from "@/modules/cash/day-summary";
 import { SellerCashCard } from "@/modules/cash/seller-cash-card";
 import { groupCashRows } from "@/modules/cash/summary";
@@ -21,6 +23,8 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const day = query.dia ?? today;
   const valid = z.iso.date().safeParse(day).success && (!query.vendedor || z.uuid().safeParse(query.vendedor).success);
   const result = access.ok && valid ? await access.supabase.rpc("cash_day_report", { p_tenant_id: access.membership.tenant_id, p_day: day }) : null;
+  const cashAccess = access.ok ? await getCashAccess(access.supabase, access.membership.tenant_id) : null;
+  const isAdmin = access.ok && access.membership.role === "tenant_admin";
   const allRows = (result?.data ?? []) as CashRow[];
   const rows = query.vendedor ? allRows.filter(row => row.sellerId === query.vendedor) : allRows;
   const sellers = [...new Map(allRows.map(row => [row.sellerId, row.sellerName])).entries()];
@@ -30,7 +34,8 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const ownDrawer = access.ok && ["sales", "cashier", "collections"].includes(access.membership.role);
   return <div className="min-h-screen bg-canvas"><Sidebar/><Topbar/>
     <main id="main-content" tabIndex={-1} className="cash-workspace km-main px-4 sm:px-7 lg:ml-[244px]">
-      <header className="cash-page-header"><div><h1 className="km-page-title">Cajas y cuadres</h1><p>Revisa lo cobrado y confirma la entrega de cada vendedor.</p></div><PrintButton label="Imprimir cuadre" className="km-secondary"/></header>
+      <header className="cash-page-header"><div><h1 className="km-page-title">Cajas y cuadres</h1><p>Revisa lo cobrado y confirma la entrega de cada vendedor.</p></div><div className="flex flex-wrap gap-2 print:hidden">{isAdmin && <Link href="/cajas/horarios" className="km-secondary">Horarios y prórrogas</Link>}<PrintButton label="Imprimir cuadre" className="km-secondary"/></div></header>
+      {cashAccess && <div className="print:hidden"><CashAccessNotice access={cashAccess}/></div>}
       <form className="cash-filters km-panel print:hidden">
         <label>Fecha del cuadre<input className="km-input" type="date" name="dia" defaultValue={day} required/></label>
         <label>Vendedor<select className="km-input" name="vendedor" defaultValue={query.vendedor ?? ""}><option value="">{ownDrawer ? "Mi caja" : "Todos los vendedores"}</option>{sellers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
