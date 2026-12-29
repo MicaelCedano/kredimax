@@ -7,6 +7,7 @@ import { getTenantAccess } from "@/lib/security/tenant-access";
 import { securityKeyState } from "@/modules/security-keys/catalog";
 import { parseMoneyToCents } from "@/modules/financing/calculator";
 import { computeAndPersistCustomerEvaluation } from "@/modules/credit-evaluation/service";
+import { isOutsideHours } from "@/modules/cash/hours";
 import { PaymentEvidenceError, readPaymentEvidence } from "@/modules/payments/evidence";
 
 const schema = z.object({
@@ -87,7 +88,7 @@ export async function recordLoanPayment(_previousState: PaymentActionState, form
       ["CAPITAL_TOO_SMALL", "capital-small"], ["CAPITAL_NO_REMAINING_INSTALLMENTS", "capital-none"],
     ];
     const capitalState = capitalErrors.find(([code]) => error.message.includes(code))?.[1];
-    const state = capitalState ?? (error.message.includes("CASH_ALREADY_CLOSED") ? "cash-closed" : error.message.includes("EXCEEDS_BALANCE") ? "exceeds-balance" : error.message.includes("IDEMPOTENCY_EVIDENCE_CONFLICT") ? "evidence-conflict" : "save-error");
+    const state = capitalState ?? (isOutsideHours(error) ? "outside-hours" : error.message.includes("CASH_ALREADY_CLOSED") ? "cash-closed" : error.message.includes("EXCEEDS_BALANCE") ? "exceeds-balance" : error.message.includes("IDEMPOTENCY_EVIDENCE_CONFLICT") ? "evidence-conflict" : "save-error");
     return { state };
   }
 
@@ -132,7 +133,7 @@ export async function reverseLoanPayment(_previousState: PaymentActionState, for
   const parsed = reversalSchema.safeParse({ paymentId: String(formData.get("paymentId") ?? ""), reason: String(formData.get("reason") ?? "") });
   if (!parsed.success) return { state: "reversal-invalid" };
   const { error } = await access.supabase.rpc("reverse_loan_payment", { p_payment_id: parsed.data.paymentId, p_reason: parsed.data.reason });
-  if (error) return { state: securityKeyState(error) ?? (error.message.includes("CASH_ALREADY_CLOSED") ? "cash-closed" : error.message.includes("FORBIDDEN") ? "forbidden" : "reversal-error") };
+  if (error) return { state: securityKeyState(error) ?? (isOutsideHours(error) ? "outside-hours" : error.message.includes("CASH_ALREADY_CLOSED") ? "cash-closed" : error.message.includes("FORBIDDEN") ? "forbidden" : "reversal-error") };
 
   try {
     const { data: payment } = await access.supabase

@@ -10,7 +10,7 @@ import { createTenantUser, changeOwnPassword, updateOwnProfile } from "@/modules
 
 const branchId="10000000-0000-4000-8000-000000000001";
 const newUser="10000000-0000-4000-8000-000000000002";
-function userForm(role="sales") {const form=new FormData();for(const [key,value] of Object.entries({fullName:"Vendedor de prueba",email:"qa@example.test",password:"Test-only-password-123",confirmation:"Test-only-password-123",role,branchId}))form.set(key,value);return form;}
+function userForm(role="sales") {const form=new FormData();for(const [key,value] of Object.entries({fullName:"Vendedor de prueba",email:"qa@example.test",password:"Test-only-password-123",confirmation:"Test-only-password-123",role,branchId,cashHours:JSON.stringify([{day:1,opens:"08:00",closes:"18:00"}])}))form.set(key,value);return form;}
 function passwordForm(current="Current-test-pass",confirmation="New-test-pass-123") {const form=new FormData();form.set("currentPassword",current);form.set("password","New-test-pass-123");form.set("confirmation",confirmation);return form;}
 
 describe("Account actions authorization",()=>{

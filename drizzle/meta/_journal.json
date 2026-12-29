@@ -883,6 +883,13 @@
       "when": 1797981500000,
       "tag": "0130_equipment_invoice_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1797981600000,
+      "tag": "0131_cash_hours",
+      "breakpoints": true
     }
   ]
 }

@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { useActionState, useState } from "react";
-import { Check, MapPin, Pencil, Trash2, Plus, Save, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { CalendarClock, Check, MapPin, Pencil, Trash2, Plus, Save, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { usePreservedFormValues } from "@/components/forms/preserved-action-form";
 import { CreateUserForm } from "@/modules/account/forms";
+import { CASH_ROLES } from "@/modules/cash/hours";
 import { accountRoles } from "@/modules/account/roles";
 import { UserDrawer } from "@/modules/account/user-drawer";
 import { updateMembership } from "@/modules/tenant/actions";
@@ -51,6 +52,7 @@ function MembershipEditForm({ member, branches, onCancel }: { member: DirectoryM
       <label className="block text-sm font-medium text-secondary">Sucursal<select name="branchId" defaultValue={member.branch_id ?? ""} className="km-input mt-2 block w-full"><option value="">Todas las sucursales (administrador)</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}{branch.active ? "" : " · Inactiva"}</option>)}</select></label>
       <label className="block text-sm font-medium text-secondary">Estado<select name="status" defaultValue={member.status} className="km-input mt-2 block w-full"><option value="active">Activo</option><option value="suspended">Suspendido</option></select></label>
       <p className="flex items-start gap-2.5 rounded-xl bg-accent-soft p-3.5 text-xs leading-5 text-accent"><ShieldCheck size={18} className="mt-0.5 shrink-0" aria-hidden/>El administrador tiene acceso a toda la empresa. Los demás roles trabajan en la sucursal asignada.</p>
+      {CASH_ROLES.includes(member.role) && <Link href="/cajas/horarios" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-accent"><CalendarClock size={16} aria-hidden/>Ver o cambiar su horario de caja</Link>}
       {state && <p role="alert" className="rounded-xl border border-danger-line bg-danger-soft p-3 text-sm leading-6 text-danger">{editMessages[state.state] ?? "No se pudieron actualizar los permisos. Intenta de nuevo."}</p>}
     </div>
     <footer className="flex shrink-0 justify-end gap-3 border-t border-line bg-surface px-5 py-4 sm:px-7"><button type="button" onClick={onCancel} disabled={pending} className="km-secondary disabled:opacity-50">Cancelar</button><SubmitButton type="submit" disabled={pending} className="km-primary"><Save size={16} aria-hidden/>{pending ? "Guardando…" : "Guardar permisos"}</SubmitButton></footer>

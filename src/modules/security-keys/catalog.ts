@@ -15,10 +15,13 @@ export const SENSITIVE_ACTIONS = [
 
 /** Administrar las propias llaves y la exigencia: siempre protegido mientras la exigencia esté activa. */
 export const MANAGE_KEYS_ACTION = "security.manage";
+/** Prórroga de caja fuera de horario: pide la llave siempre, aunque la exigencia esté apagada. */
+export const EXTEND_CASH_ACTION = "cash.extend";
 
 const labels: Record<string, string> = {
   ...Object.fromEntries(SENSITIVE_ACTIONS.map(({ key, label }) => [key, label])),
   [MANAGE_KEYS_ACTION]: "Administrar llaves de seguridad",
+  [EXTEND_CASH_ACTION]: "Dar una prórroga de caja",
 };
 
 export const sensitiveActionKeys: string[] = SENSITIVE_ACTIONS.map(({ key }) => key);

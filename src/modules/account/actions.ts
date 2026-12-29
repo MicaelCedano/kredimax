@@ -7,6 +7,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient, isUserProvisioningConfigured } from "@/lib/supabase/admin";
 import { getTenantAccess } from "@/lib/security/tenant-access";
 import { passwordProblem, replacePassword } from "@/modules/account/password.server";
+import { CASH_ROLES, parseCashHours } from "@/modules/cash/hours";
 import { securityKeyState } from "@/modules/security-keys/catalog";
 
 export type AccountActionState = { state: string } | null;
@@ -52,6 +53,8 @@ export async function createTenantUser(_previous: AccountActionState, form: Form
   if (!access.ok || access.membership.role!=="tenant_admin") return {state:"forbidden"};
   const parsed=userSchema.safeParse(Object.fromEntries(["fullName","email","password","confirmation","branchId","role"].map(name=>[name,value(form,name)])));
   if (!parsed.success) return {state:"invalid-user"};
+  const cashHours = CASH_ROLES.includes(parsed.data.role) ? parseCashHours(form.get("cashHours")) : [];
+  if (!cashHours) return {state:"invalid-hours"};
   const branchId = parsed.data.role === "tenant_admin" ? null : parsed.data.branchId;
   if (branchId !== null) {
     if (!branchId) return {state:"invalid-branch"};
@@ -73,6 +76,11 @@ export async function createTenantUser(_previous: AccountActionState, form: Form
     user_metadata:metadata,app_metadata:{kredimax_created_for_tenant:access.membership.tenant_id,kredimax_created_by:access.userId}});
   if (created.error || !created.data.user) return {state:created.error?.code==="email_exists" || created.error?.code==="user_already_exists" ? "email-exists" : "user-save-error"};
   const userId=created.data.user.id;
+  if (cashHours.length) {
+    // Antes de darle acceso: si el horario no se guarda, la cuenta no llega a existir sin límite.
+    const scheduled=await admin.rpc("provision_cash_hours",{p_tenant_id:access.membership.tenant_id,p_actor_id:access.userId,p_user_id:userId,p_hours:cashHours});
+    if (scheduled.error) return {state:(await admin.auth.admin.deleteUser(userId)).error ? "provisioning-uncertain" : "user-save-error"};
+  }
   const provisioned=await admin.rpc("provision_tenant_user",{p_tenant_id:access.membership.tenant_id,p_actor_id:access.userId,p_user_id:userId,p_role:parsed.data.role,p_branch_id:branchId});
   if (provisioned.error) {
     // A lost response may follow a commit. Never delete an account with a membership.

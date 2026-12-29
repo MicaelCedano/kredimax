@@ -6,6 +6,8 @@ import { after } from "next/server";
 import { z } from "zod";
 import { getTenantAccess } from "@/lib/security/tenant-access";
 import { securityKeyRequired, securityKeyState } from "@/modules/security-keys/catalog";
+import { getCashAccess } from "@/modules/cash/access.server";
+import { isOutsideHours, OUTSIDE_HOURS_MESSAGE } from "@/modules/cash/hours";
 import { PaymentEvidenceError, readPaymentEvidence } from "@/modules/payments/evidence";
 import { calculateFinancingQuote, DEFAULT_FINANCING_SETTINGS, hasAdvisoryRecovery, parseMoneyToCents, resolveDownPaymentPercent, type FinancingSettings } from "@/modules/financing/calculator";
 import { PRODUCT_CATEGORY_VALUES, identifierValidationMessage, storageLabel } from "@/modules/catalog/categories";
@@ -781,6 +783,9 @@ export async function activateApprovedLoan(_previous: LoanActivationState, formD
     return { error: "Tu rol no puede registrar el pago inicial en esta sucursal." };
   }
 
+  // Antes de subir nada: con la caja cerrada por horario la base rechazaría el inicial al final.
+  if (loan.status === "approved" && Number(loan.down_payment) > 0 && !(await getCashAccess(access.supabase, access.membership.tenant_id)).open) return { error: OUTSIDE_HOURS_MESSAGE };
+
   // Nivel con inicial 0%: no hay pago inicial que registrar, así que tampoco hay evidencia de pago.
   const noInitialPayment = Number(loan.down_payment) === 0;
   let evidence: { image: string | null; signedReceiptAttested: boolean } = { image: null, signedReceiptAttested: false };
@@ -812,6 +817,7 @@ export async function activateApprovedLoan(_previous: LoanActivationState, formD
     p_signed_receipt_attested: evidence.signedReceiptAttested,
   });
   if (error) {
+    if (isOutsideHours(error)) return { error: OUTSIDE_HOURS_MESSAGE };
     if (error.message.includes("CASH_ALREADY_CLOSED")) return { error: "Tu caja de iniciales ya está cerrada para hoy. Registra nuevas entregas en una jornada abierta." };
     if (error.message.includes("EQUIPMENT_INVOICE_REQUIRED")) return { error: "Sube la factura del equipo antes de registrar la entrega." };
     if (error.message.includes("LOAN_NOT_APPROVED")) return { error: "El préstamo ya no está pendiente de formalización." };

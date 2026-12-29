@@ -10,6 +10,7 @@ import { recordLoanPayment } from "@/modules/payments/actions";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { withSecurityKey } from "@/modules/security-keys/client";
 import { SECURITY_KEY_CANCELLED_MESSAGE } from "@/modules/security-keys/catalog";
+import { OUTSIDE_HOURS_MESSAGE } from "@/modules/cash/hours";
 import { formatDop } from "@/lib/format-money";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { BUSINESS_TIME_ZONE, isoDateInTimeZone } from "@/lib/business-date";
@@ -33,6 +34,7 @@ const messages: Record<string, string> = {
   "capital-large": "El abono es demasiado grande para recalcular las cuotas que quedan. Cobra la deuda con un pago normal.",
   "capital-small": "El abono es muy pequeño para bajar la cuota (las cuotas se redondean a RD$50). Aumenta el monto.",
   "capital-none": "No quedan cuotas futuras sin pagos para recalcular.",
+  "outside-hours": OUTSIDE_HOURS_MESSAGE,
   "cash-closed": "Tu caja de cuotas ya está cerrada para hoy. No se guardó este pago.",
 };
 

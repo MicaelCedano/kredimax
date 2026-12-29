@@ -8,6 +8,8 @@ import { usePreservedFormValues } from "@/components/forms/preserved-action-form
 import { changeOwnPassword, createTenantUser, updateOwnProfile } from "@/modules/account/actions";
 import { SECURITY_KEY_CANCELLED_MESSAGE } from "@/modules/security-keys/catalog";
 import { withSecurityKey } from "@/modules/security-keys/client";
+import { CASH_ROLES } from "@/modules/cash/hours";
+import { CashHoursFields } from "@/modules/cash/hours-fields";
 import { tenantRoles } from "@/modules/account/roles";
 
 const securedCreate = withSecurityKey(createTenantUser);
@@ -18,6 +20,7 @@ const messages: Record<string,string> = {
   "invalid-password":"Las contraseñas nuevas deben coincidir y tener entre 12 y 256 caracteres.","same-password":"La contraseña nueva debe ser diferente de la actual.",
   "current-password-invalid":"La contraseña actual no es correcta.","password-save-error":"No se pudo cambiar la contraseña. Intenta de nuevo.",
   "invalid-user":"Revisa el nombre, usuario o correo, sucursal y rol. Las contraseñas deben coincidir y tener al menos 6 caracteres.",
+  "invalid-hours":"Marca al menos un día en el horario de caja y revisa que la hora de cierre sea después de la de apertura.",
   "invalid-branch":"Selecciona una sucursal activa de tu empresa.","email-exists":"Ese usuario o correo ya tiene una cuenta. No se cambió su contraseña ni su acceso.",
   "user-save-error":"No se pudo crear el usuario. Vuelve a escribir la contraseña e intenta de nuevo.",
   "provisioning-uncertain":"No se pudo confirmar el alta completa. Revisa la lista antes de volver a crear esta cuenta.",
@@ -80,6 +83,7 @@ export function CreateUserForm({branches,defaultBranchId,onCancel}:{branches:{id
         {isAdmin ? <div className="text-sm font-semibold text-secondary">Sucursal<p className="mt-2 py-2 font-normal">Todas las sucursales</p></div> :
           <Field label="Sucursal"><select name="branchId" required value={branchId} onChange={event=>setBranchId(event.target.value)} className="km-input mt-2 w-full"><option value="" disabled>Selecciona una sucursal</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></Field>}</>}
       </div></fieldset>
+      {CASH_ROLES.includes(role) && <fieldset className="border-t border-line pt-5"><legend className="float-left mb-4 w-full text-sm font-bold text-ink">Horario de caja</legend><div className="clear-both"><CashHoursFields disabled={pending}/></div></fieldset>}
       <div className="space-y-4 border-t border-line pt-5"><InitialPasswordField label="Contraseña inicial" name="password" minLength={6}/><InitialPasswordField label="Confirmar contraseña" name="confirmation" minLength={6}/><p className="text-xs text-muted">Mínimo 6 caracteres. Podrá cambiarla desde Mi perfil.</p></div>
       <p className="flex items-start gap-2.5 rounded-xl bg-accent-soft p-3.5 text-xs leading-5 text-accent"><ShieldCheck size={18} className="mt-0.5 shrink-0" aria-hidden/>{roleDescriptions[role]}</p>
       <ErrorMessage state={state}/>
