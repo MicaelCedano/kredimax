@@ -1,8 +1,8 @@
 import { formatDop } from "@/lib/format-money";
 
-/** WhatsApp para pagos. Por ahora es el mismo para todos los clientes (pedido del usuario, 19 dic). */
-export const PAYMENT_WHATSAPP = "18299357592";
-export const PAYMENT_WHATSAPP_DISPLAY = "829-935-7592";
+/** WhatsApp para pagos. Por ahora es el mismo para todos los clientes (pedido del usuario; número nuevo desde el 31 dic). */
+export const PAYMENT_WHATSAPP = "18298120404";
+export const PAYMENT_WHATSAPP_DISPLAY = "829-812-0404";
 
 const months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 function longDate(iso: string) { const [, m, d] = iso.slice(0, 10).split("-").map(Number); return `${d} de ${months[m - 1]}`; }
