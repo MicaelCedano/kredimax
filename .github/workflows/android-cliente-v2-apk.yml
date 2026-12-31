@@ -57,3 +57,15 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "KrediMax Cliente · $BUILD" \
             --notes "APK de prueba de la app principal de clientes. Se instala por separado de la versión anterior."
+      - name: Subir al servidor Kredimax
+        # Deja el APK en https://app.kredimax.com.do/descargas/cliente, a donde lleva el QR de clientes.
+        # Se salta si no está el secreto KREDIMAX_APK_UPLOAD_TOKEN.
+        env:
+          UPLOAD_TOKEN: ${{ secrets.KREDIMAX_APK_UPLOAD_TOKEN }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          if [ -z "$UPLOAD_TOKEN" ]; then echo "Sin KREDIMAX_APK_UPLOAD_TOKEN: no se sube al servidor."; exit 0; fi
+          curl --fail-with-body --silent --show-error --max-time 600 -X POST \
+            -H "Authorization: Bearer $UPLOAD_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @kredimax-cliente-v2.apk \
+            "https://app.kredimax.com.do/api/apps/subir?app=cliente&build=$BUILD"
