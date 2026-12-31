@@ -32,3 +32,7 @@ Ejecuta **Android APK (Cliente)** manualmente en GitHub Actions. El resultado se
 Si Ninja informa rutas demasiado largas, usa una copia en una ruta corta. En la prueba local, tras el prebuild, se configuró en el bloque `android` del archivo generado `android/app/build.gradle` una ruta corta de trabajo mediante `externalNativeBuild { cmake { buildStagingDirectory "C:/kmv2-a14320f/c" } }` y se agregó `externalNativeBuild { cmake { arguments "-DCMAKE_OBJECT_PATH_MAX=230" } }` dentro de `defaultConfig`. Adapta el directorio a tu copia. El workflow usa Linux y el prebuild estándar.
 
 [Acceso en Android](./capturas/android.png) muestra el APK release en el emulador KrediMax_Ligero.
+
+### Variante para el servidor local
+
+**Android APK (Servidor local)** arma esta app y Kredimax ADM con `APP_VARIANT=local` y `EXPO_PUBLIC_API_URL=https://app.kredimax.com.do`. Salen como **KrediMax Local** (`com.kredimax.cliente.v2.local`) y **Kredimax ADM Local** (`com.kredimax.solicitudes.local`), se instalan junto a las normales y se publican como prerelease `local-N` que nunca queda como la más reciente.
