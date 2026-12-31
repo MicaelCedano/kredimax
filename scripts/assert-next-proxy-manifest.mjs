@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 const manifestPath = resolve(".next/server/functions-config-manifest.json");
 const middlewarePath = resolve(".next/server/middleware.js");
-const expectedMatcher = "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)";
+const expectedMatcher = "/((?!_next/static|_next/image|favicon.ico|api/apps/subir$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)";
 
 if (!existsSync(manifestPath) || !existsSync(middlewarePath)) {
   throw new Error("Next.js build did not emit the authentication proxy entry point.");

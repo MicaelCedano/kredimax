@@ -67,3 +67,16 @@ jobs:
           gh release create "apk-${{ github.run_number }}" kredimax-solicitudes.apk \
             --title "App Solicitudes (build ${{ github.run_number }})" \
             --notes "APK de la app Android de solicitudes. Instalar en el teléfono (permitir fuentes desconocidas)."
+      - name: Subir al servidor Kredimax
+        working-directory: .
+        # Deja el APK en https://app.kredimax.com.do/descargas/adm, donde lo busca el aviso de actualización.
+        # Se salta si no está el secreto KREDIMAX_APK_UPLOAD_TOKEN.
+        env:
+          UPLOAD_TOKEN: ${{ secrets.KREDIMAX_APK_UPLOAD_TOKEN }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          if [ -z "$UPLOAD_TOKEN" ]; then echo "Sin KREDIMAX_APK_UPLOAD_TOKEN: no se sube al servidor."; exit 0; fi
+          curl --fail-with-body --silent --show-error --max-time 600 -X POST \
+            -H "Authorization: Bearer $UPLOAD_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @kredimax-solicitudes.apk \
+            "https://app.kredimax.com.do/api/apps/subir?app=adm&build=$BUILD"
