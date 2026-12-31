@@ -93,7 +93,7 @@
 .fin-list b { color: #fff; font-size: .98rem; }
 .fin-list span { font-size: .9rem; color: rgba(255, 255, 255, .72); }
 .fin-foot { margin-top: 18px !important; color: #ffb3bc !important; font-weight: 600; }
-.fin-example { grid-column: span 2; }
+.fin-example { grid-column: 1 / -1; }
 .levels { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
 .lv { font-size: .82rem; font-weight: 800; padding: 6px 12px; border-radius: 999px; }
 .lv-b { background: #f6e7da; color: #8a4f1c; }
