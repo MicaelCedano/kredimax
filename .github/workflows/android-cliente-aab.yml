@@ -21,10 +21,10 @@ jobs:
     defaults:
       run:
         working-directory: cliente-mobile-v2
-    env:
-      # Play exige que cada subida tenga un versionCode mayor que la anterior.
-      APP_BUILD: ${{ 100 + github.run_number }}
     steps:
+      # Play exige que cada subida tenga un versionCode mayor que la anterior.
+      - run: echo "APP_BUILD=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+        working-directory: .
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
