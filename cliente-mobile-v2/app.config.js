@@ -8,6 +8,8 @@ module.exports = {
     userInterfaceStyle: "automatic",
     android: {
       package: "com.kredimax.cliente.v2",
+      // React Native lo agrega solo para depurar; la app no dibuja sobre otras apps.
+      blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW"],
       versionCode: Number(process.env.APP_BUILD) || 1,
       adaptiveIcon: {
         foregroundImage: "./assets/icon.png",

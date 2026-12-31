@@ -1,5 +1,10 @@
 import type { Resumen } from "./model";
 const origin = "https://app.kredimax.com.do";
+/** Páginas públicas que Google Play exige enlazar desde la app. */
+export const enlaces = {
+  privacidad: origin + "/privacidad/app-clientes",
+  eliminarCuenta: origin + "/eliminar-cuenta",
+};
 export class ErrorPortal extends Error {
   readonly status: number;
   readonly reason?: string;

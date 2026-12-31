@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Pressable, Text } from "react-native";
+import { View, Pressable, Text, Linking } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Award from "lucide-react-native/icons/award";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
@@ -12,6 +12,8 @@ import Share2 from "lucide-react-native/icons/share-2";
 import ReceiptText from "lucide-react-native/icons/receipt-text";
 import LockKeyhole from "lucide-react-native/icons/lock-keyhole";
 import LogOut from "lucide-react-native/icons/log-out";
+import ShieldCheck from "lucide-react-native/icons/shield-check";
+import UserX from "lucide-react-native/icons/user-x";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import {
   type Equipo,
@@ -27,6 +29,7 @@ import {
   textoSobre,
 } from "./model";
 import { useTheme, Card, T, Button, row, between } from "./ui";
+import { enlaces } from "./api";
 export function Nivel({ r }: { r: Resumen }) {
   const l = r.profile?.level;
   const t = useTheme();
@@ -921,6 +924,18 @@ export function Perfil({
         icon={LogOut}
         label="Cerrar sesión"
         onPress={logout}
+      />
+      <Button
+        tone="plain"
+        icon={ShieldCheck}
+        label="Política de privacidad"
+        onPress={() => Linking.openURL(enlaces.privacidad)}
+      />
+      <Button
+        tone="plain"
+        icon={UserX}
+        label="Eliminar mi cuenta"
+        onPress={() => Linking.openURL(enlaces.eliminarCuenta)}
       />
     </>
   );
