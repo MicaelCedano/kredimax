@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { businessDocumentExtensions, businessDocumentsMaxBytes, type BusinessDocumentField } from "@/modules/financing/application-income";
 import type { BusinessApplicationDocument } from "@/modules/financing/application-documents";
+import { downloadLocalApplicationDocument, isLocalApplicationStorage, uploadLocalApplicationDocuments } from "@/lib/financing/application-local.server";
 
 const driveApi = "https://www.googleapis.com/drive/v3/files";
 const driveUploadApi = "https://www.googleapis.com/upload/drive/v3/files";
@@ -19,7 +20,7 @@ function driveConfig(tenantId: string) {
 }
 
 export function isApplicationDriveConfigured(tenantId: string) {
-  return driveConfig(tenantId) !== null;
+  return isLocalApplicationStorage() || driveConfig(tenantId) !== null;
 }
 
 async function getApplicationDriveAccessToken(config: NonNullable<ReturnType<typeof driveConfig>>) {
@@ -59,6 +60,7 @@ async function deleteDriveFiles(token: string, ids: string[]) {
 }
 
 export async function uploadBusinessApplicationDocuments(documents: BusinessApplicationDocument[], context: DriveContext) {
+  if (isLocalApplicationStorage()) return uploadLocalApplicationDocuments(documents, context);
   const config = driveConfig(context.tenantId);
   if (!config) throw new Error("Drive de solicitudes sin configurar.");
   const token = await getApplicationDriveAccessToken(config);
@@ -113,6 +115,7 @@ export async function uploadBusinessApplicationDocuments(documents: BusinessAppl
 }
 
 export async function downloadBusinessApplicationDocument(id: string, field: BusinessDocumentField, context: DriveContext) {
+  if (isLocalApplicationStorage()) return downloadLocalApplicationDocument(id, field, context);
   const config = driveConfig(context.tenantId);
   if (!config) throw new Error("Drive de solicitudes sin configurar.");
   const token = await getApplicationDriveAccessToken(config);
