@@ -1,5 +1,5 @@
 const publicAuthRoutes = new Set(["/login", "/login/recover", "/auth/callback"]);
-const publicInfoRoutes = new Set(["/acerca", "/privacidad", "/condiciones"]);
+const publicInfoRoutes = new Set(["/acerca", "/privacidad", "/privacidad/app-clientes", "/condiciones", "/eliminar-cuenta"]);
 
 export function isPublicAuthRoute(pathname: string): boolean {
   return publicAuthRoutes.has(pathname);

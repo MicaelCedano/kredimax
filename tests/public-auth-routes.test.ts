@@ -12,7 +12,7 @@ describe("isPublicAuthRoute", () => {
 });
 
 describe("isPublicRoute", () => {
-  it.each(["/acerca", "/privacidad", "/condiciones", "/login", "/api/movil/login", "/api/movil/solicitudes/abc/revision", "/cliente", "/cliente/entrar", "/cliente/clave", "/cliente.webmanifest", "/api/cliente/login", "/api/cliente/resumen"])("allows public page %s", (path) => {
+  it.each(["/acerca", "/privacidad", "/privacidad/app-clientes", "/condiciones", "/eliminar-cuenta", "/login", "/api/movil/login", "/api/movil/solicitudes/abc/revision", "/cliente", "/cliente/entrar", "/cliente/clave", "/cliente.webmanifest", "/api/cliente/login", "/api/cliente/resumen"])("allows public page %s", (path) => {
     expect(isPublicRoute(path)).toBe(true);
   });
 

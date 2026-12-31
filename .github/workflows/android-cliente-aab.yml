@@ -1,0 +1,60 @@
+name: Android AAB (Cliente, Play Store)
+
+# Arma el paquete AAB de la app de clientes para subirlo a Google Play. No publica nada:
+# deja el AAB como artefacto del run. La firma de subida se pone fuera de GitHub (ver
+# docs/play-store-cliente.md), así que aquí sale con la firma de prueba de la plantilla.
+on:
+  workflow_dispatch:
+  push:
+    branches: [playstore-cliente]
+    paths:
+      - "cliente-mobile-v2/**"
+      - ".github/workflows/android-cliente-aab.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: cliente-mobile-v2
+    env:
+      # Play exige que cada subida tenga un versionCode mayor que la anterior.
+      APP_BUILD: ${{ 100 + github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: cliente-mobile-v2/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx expo prebuild --platform android --no-install
+      - name: Compilar AAB
+        working-directory: cliente-mobile-v2/android
+        run: ./gradlew bundleRelease --no-daemon
+      - name: Mostrar versión, SDK y permisos
+        run: |
+          m=$(find android/app/build/intermediates -path '*release*' -name AndroidManifest.xml | grep -i merged | head -1)
+          echo "Manifiesto: $m"
+          grep -oE 'android:(versionCode|versionName|minSdkVersion|targetSdkVersion)="[^"]*"' "$m" || true
+          grep -oE 'uses-permission[^>]*android:name="[^"]*"' "$m" | sort -u || true
+          grep -rhoE 'targetSdk(Version)?\s*=?\s*[0-9]+' android/build.gradle android/app/build.gradle android/gradle.properties 2>/dev/null || true
+      - run: cp android/app/build/outputs/bundle/release/app-release.aab kredimax-cliente-play-${APP_BUILD}.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kredimax-cliente-aab
+          path: cliente-mobile-v2/kredimax-cliente-play-*.aab
+          if-no-files-found: error
+          retention-days: 14
