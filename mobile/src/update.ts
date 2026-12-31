@@ -16,7 +16,6 @@ export function currentBuild(): number {
 /** Devuelve la versión nueva si el último release tiene un número de compilación mayor al instalado. */
 export async function checkForUpdate(): Promise<AvailableUpdate | null> {
   if (Platform.OS !== "android") return null;
-  if ((Constants.expoConfig?.extra as { checkUpdates?: boolean } | undefined)?.checkUpdates === false) return null;
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);

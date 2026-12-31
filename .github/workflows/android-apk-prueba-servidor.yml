@@ -1,9 +1,8 @@
-name: Android APK (Servidor local)
+name: Android APK (Prueba servidor)
 
-# Arma las apps "Kredimax ADM Local" y "KrediMax Local", que usan https://app.kredimax.com.do
-# (el servidor propio) en vez de la nube. Se instalan junto a las normales, con otro identificador,
-# y no buscan actualizaciones. Se publican como prerelease que nunca queda como "latest",
-# para no cruzarse con la actualización automática de Kredimax ADM.
+# Arma Kredimax ADM y KrediMax (cliente) de prueba, con el nombre y la firma de siempre, para
+# instalarlas encima de las actuales. Se publican como prerelease que nunca queda como "latest":
+# así la actualización automática de ADM y el QR de siempre no las ofrecen a nadie.
 on:
   workflow_dispatch:
   push:
@@ -11,7 +10,7 @@ on:
     paths:
       - "mobile/**"
       - "cliente-mobile-v2/**"
-      - ".github/workflows/android-apk-servidor-local.yml"
+      - ".github/workflows/android-apk-prueba-servidor.yml"
 
 permissions:
   contents: read
@@ -26,19 +25,21 @@ jobs:
         include:
           - dir: mobile
             node: 22
-            apk: kredimax-adm-local.apk
+            apk: kredimax-adm.apk
             test: false
+            # Una más que el último apk-N publicado, para que se instale como actualización.
+            build: 21
           - dir: cliente-mobile-v2
             node: 24
-            apk: kredimax-cliente-local.apk
+            apk: kredimax-cliente.apk
             test: true
+            # Una más que el último cliente-v2-N publicado.
+            build: 13
     defaults:
       run:
         working-directory: ${{ matrix.dir }}
     env:
-      APP_VARIANT: local
-      EXPO_PUBLIC_API_URL: https://app.kredimax.com.do
-      APP_BUILD: ${{ github.run_number }}
+      APP_BUILD: ${{ matrix.build }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,9 +56,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - if: matrix.test
-        # Las pruebas comprueban la dirección de siempre, kredimax.com.do.
-        env:
-          EXPO_PUBLIC_API_URL: ""
         run: npm test
       - run: npx expo prebuild --platform android --no-install
       - name: Compilar APK
@@ -83,7 +81,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD: ${{ github.run_number }}
         run: |
-          gh release create "local-$BUILD" kredimax-adm-local.apk kredimax-cliente-local.apk \
+          gh release create "prueba-servidor-$BUILD" kredimax-adm.apk kredimax-cliente.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "Apps KrediMax · servidor local · $BUILD" \
-            --notes "APK de prueba que usan https://app.kredimax.com.do. Se instalan aparte de las apps normales."
+            --title "Apps KrediMax de prueba · app.kredimax.com.do · $BUILD" \
+            --notes "APK de prueba que usan https://app.kredimax.com.do. Se instalan encima de las apps actuales."

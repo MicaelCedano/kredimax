@@ -33,13 +33,13 @@ test("contrato de acceso, clave, resumen y salida", async (t) => {
   });
 });
 test("recibos piden un enlace nuevo por POST y rechazan otro dominio", async (t) => {
-  const url = "https://kredimax.com.do/api/cliente/recibo?t=abc";
+  const url = "https://app.kredimax.com.do/api/cliente/recibo?t=abc";
   const fetch = t.mock.method(globalThis, "fetch", async () =>
     Response.json({ url }),
   );
   assert.equal(await api.enlace("token", "p1"), url);
   const [path, options] = fetch.mock.calls[0].arguments;
-  assert.equal(path, "https://kredimax.com.do/api/cliente/recibos/p1/enlace");
+  assert.equal(path, "https://app.kredimax.com.do/api/cliente/recibos/p1/enlace");
   assert.equal(options.method, "POST");
   assert.equal(options.headers.Authorization, "Bearer token");
   fetch.mock.mockImplementation(async () =>

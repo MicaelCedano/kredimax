@@ -1,8 +1,5 @@
 import type { Resumen } from "./model";
-// Expo copia EXPO_PUBLIC_API_URL dentro del APK al compilar; sin ella se usa kredimax.com.do.
-const origin = (
-  process.env.EXPO_PUBLIC_API_URL || "https://kredimax.com.do"
-).replace(/\/+$/, "");
+const origin = "https://app.kredimax.com.do";
 export class ErrorPortal extends Error {
   readonly status: number;
   readonly reason?: string;

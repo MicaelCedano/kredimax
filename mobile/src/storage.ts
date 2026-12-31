@@ -32,8 +32,12 @@ export async function loadWidgetData<T>(): Promise<T | null> {
 }
 export async function saveWidgetData(data: unknown) { await SecureStore.setItemAsync(KEYS.widget, JSON.stringify(data)).catch(() => undefined); }
 
+// Dirección que guardaban las versiones anteriores al entrar; ahora el servidor es app.kredimax.com.do.
+const OLD_SERVERS = new Set(["https://kredimax.com.do", "https://www.kredimax.com.do"]);
+
 export async function loadServerUrl(): Promise<string> {
   const stored = await SecureStore.getItemAsync(KEYS.server).catch(() => null);
-  return stored || defaultServerUrl;
+  if (!stored || OLD_SERVERS.has(normalizeServerUrl(stored).toLowerCase())) return defaultServerUrl;
+  return stored;
 }
 export async function saveServerUrl(url: string) { await SecureStore.setItemAsync(KEYS.server, url); }
