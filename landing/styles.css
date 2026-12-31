@@ -94,7 +94,7 @@ p { margin: 0; }
 .ex { display: grid; grid-template-columns: 260px 1fr; gap: 34px; align-items: center; }
 .slot { aspect-ratio: 1; border-radius: 22px; border: 2px dashed #d4a800; background: #fffbea; display: grid; place-items: center; text-align: center; color: #6b5300; font-weight: 600; padding: 16px; }
 .ex-fig { margin: 0; }
-.ex-img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 22px; background: var(--gray); }
+.ex-img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 22px; background: var(--gray); }
 .ex-fig figcaption { color: var(--muted); font-size: .8rem; margin-top: 8px; text-align: center; }
 .pend { background: #fff4c2; color: #6b5300; border-radius: 8px; padding: 2px 8px; font-weight: 600; }
 
