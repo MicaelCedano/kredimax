@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { formatIdentityInput, formatPhoneInput } from "@/modules/financing/input-format";
+import { isCompanyPhone } from "@/lib/validation/company-phone";
 
 const phone = z.string().trim().max(40).transform(formatPhoneInput).refine((value) => /^[+\d\s().-]+$/.test(value) && /^\d{7,15}$/.test(value.replace(/\D/g, "")));
 export const handoverProfileSchema = z.object({
   identity_number: z.string().trim().min(3).max(40).transform(formatIdentityInput),
-  phone,
+  // Un número de KrediMax en la ficha cuenta como teléfono faltante: hay que corregirlo antes de entregar.
+  phone: phone.refine((value) => !isCompanyPhone(value)),
   address: z.string().trim().min(5).max(500),
   home_location: z.string().trim().min(5).max(500),
   reference_name: z.string().trim().min(2).max(160),

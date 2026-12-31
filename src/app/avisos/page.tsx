@@ -14,6 +14,7 @@ import { EVENT_LABELS, UPCOMING_DAYS } from "@/modules/notices/pending";
 import { NoticeWhatsapp } from "@/modules/notices/notice-whatsapp";
 import { NoticeReply } from "@/modules/notices/notice-reply";
 import { NO_REPLY_AFTER_HOURS } from "@/modules/notices/pending.server";
+import { checkNoticePhone } from "@/lib/validation/company-phone";
 
 const dateTime = new Intl.DateTimeFormat("es-DO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Santo_Domingo" });
 const shortDate = (iso: string) => iso.split("-").reverse().join("/");
@@ -53,10 +54,15 @@ export default async function NoticesPage({ searchParams }: { searchParams: Prom
       {board.events.length && notices ? <ul className="divide-y divide-line">{board.events.map((event) => {
         const customer = board.customerById.get(event.customerId);
         const vars = notices.vars[event.customerId];
+        // undefined: no se pudo leer el contrato, así que no se compara.
+        const contractPhone = board.contractPhoneByLoan.has(event.loanId) ? board.contractPhoneByLoan.get(event.loanId) ?? null : undefined;
+        const phoneCheck = checkNoticePhone(customer?.phone, contractPhone);
         return <li key={`${event.customerId}-${event.kind}`} className="flex flex-col gap-2 px-4 py-4 sm:px-5 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0">
             <Link href={`/clientes/${event.customerId}`} className="font-semibold text-ink hover:text-accent">{customer?.name ?? "Cliente"}</Link>
             <p className="mt-1 text-xs text-muted">{customer?.phone ?? "Sin teléfono"}</p>
+            {phoneCheck.kind === "company" && <p role="alert" className="mt-1 text-xs font-semibold text-danger">Ese teléfono es de KrediMax ({phoneCheck.label}), no del cliente. Corrígelo en su ficha.</p>}
+            {phoneCheck.kind === "contract-mismatch" && <p role="alert" className="mt-1 text-xs font-semibold text-warning">No coincide con el teléfono del contrato: {phoneCheck.contractPhone}.</p>}
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary">
               <span className={`rounded-full border px-2 py-0.5 font-semibold ${event.kind === "recordatorio" ? "border-accent-line bg-accent-soft text-accent" : "border-danger-line bg-danger-soft text-danger"}`}>{EVENT_LABELS[event.kind]}</span>
               <span>{event.kind === "aviso_mora" ? "Mora" : "Cuota"}: <b>{formatDopCents(event.amountCents)}</b></span>
@@ -65,7 +71,7 @@ export default async function NoticesPage({ searchParams }: { searchParams: Prom
             </p>
             {event.state === "opened" && <p className="mt-2 text-[11px] font-semibold text-warning">Abierto en WhatsApp, falta confirmar el envío.</p>}
           </div>
-          {vars && <NoticeWhatsapp customerId={event.customerId} loanId={event.loanId} phone={customer?.phone ?? null} templates={notices.templates} vars={vars} defaultTemplate={event.kind} installmentId={event.installmentId} eventKind={event.kind} noticeId={event.noticeId} label={event.state === "opened" ? "Confirmar o reenviar" : "Enviar aviso"}/>}
+          {vars && <NoticeWhatsapp customerId={event.customerId} loanId={event.loanId} phone={customer?.phone ?? null} contractPhone={contractPhone} templates={notices.templates} vars={vars} defaultTemplate={event.kind} installmentId={event.installmentId} eventKind={event.kind} noticeId={event.noticeId} label={event.state === "opened" ? "Confirmar o reenviar" : "Enviar aviso"}/>}
         </li>;
       })}</ul> : <EmptyState title="No hay avisos pendientes" description="Todos los clientes con cuotas por vencer, vencidas o con mora ya tienen su aviso confirmado."/>}
     </section>}

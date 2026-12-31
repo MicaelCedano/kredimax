@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { logWhatsappNotice, markNoticeSent } from "./actions";
 import { renderNotice, whatsappNumber, whatsappUrl, variablesUsed, type NoticeTemplate, type NoticeVars } from "./templates";
+import { checkNoticePhone } from "@/lib/validation/company-phone";
 
 type Props = {
   customerId: string; loanId?: string | null; phone: string | null;
@@ -15,11 +16,13 @@ type Props = {
   installmentId?: string | null; eventKind?: string | null;
   /** Aviso ya abierto antes y aún sin confirmar. */
   noticeId?: string | null;
+  /** Teléfono del cliente en el contrato. Sin este dato (undefined) no se compara con el contrato. */
+  contractPhone?: string | null;
 };
 
 const variableLabels: Record<string, string> = { monto: "monto", fecha_vencimiento: "fecha de vencimiento", numero_prestamo: "número de contrato", saldo: "saldo", recibo: "recibo", monto_pago: "monto del pago" };
 
-export function NoticeWhatsapp({ customerId, loanId = null, phone: initialPhone, templates, vars, defaultTemplate, label = "WhatsApp", installmentId = null, eventKind = null, noticeId: initialNoticeId = null }: Props) {
+export function NoticeWhatsapp({ customerId, loanId = null, phone: initialPhone, templates, vars, defaultTemplate, label = "WhatsApp", installmentId = null, eventKind = null, noticeId: initialNoticeId = null, contractPhone }: Props) {
   const router = useRouter();
   const [noticeId, setNoticeId] = useState<string | null>(initialNoticeId);
   const [confirmed, setConfirmed] = useState(false);
@@ -31,7 +34,9 @@ export function NoticeWhatsapp({ customerId, loanId = null, phone: initialPhone,
   const [message, setMessage] = useState(() => renderNotice(bodyOf(initialKey), vars).text);
   const missing = renderNotice(bodyOf(templateKey), vars).missing.filter((key) => variablesUsed(bodyOf(templateKey)).includes(key));
   const number = whatsappNumber(phone);
-  const url = whatsappUrl(phone, message);
+  const phoneCheck = checkNoticePhone(phone, contractPhone);
+  // Un número de KrediMax abriría el chat de KrediMax en vez del cliente: no se deja abrir.
+  const url = phoneCheck.kind === "company" ? null : whatsappUrl(phone, message);
 
   function choose(key: string) {
     setTemplateKey(key);
@@ -46,7 +51,13 @@ export function NoticeWhatsapp({ customerId, loanId = null, phone: initialPhone,
       <p className="mt-1 text-[11px] leading-4 text-muted">Para números fuera de RD, incluye el código de país con +.</p>
       <label className="mt-3 block font-semibold text-secondary">Mensaje editable<textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={6} className="km-input mt-1 w-full"/></label>
       {missing.length > 0 && <p className="mt-2 text-[11px] leading-4 text-warning">Falta información para: {missing.map((key) => variableLabels[key] ?? key).join(", ")}. Aparece como «—»; corrígelo o elige otra plantilla.</p>}
-      {!number && <p className="mt-2 text-[11px] text-danger">Escribe un número válido para abrir WhatsApp.</p>}
+      {phoneCheck.kind === "company" && <p role="alert" className="mt-1 text-[11px] font-semibold leading-4 text-danger">Ese número es de KrediMax ({phoneCheck.label}), no del cliente. El aviso te llegaría a ti; escribe el teléfono del cliente.</p>}
+      {phoneCheck.kind === "contract-mismatch" && <div role="alert" className="mt-1 rounded-lg border border-warning-line bg-warning-soft p-2 text-[11px] leading-4 text-warning">
+        Este número no coincide con el del contrato ({phoneCheck.contractPhone}). Confirma que sea el del cliente antes de enviar.
+        <button type="button" className="mt-1 block font-semibold underline" onClick={() => setPhone(phoneCheck.contractPhone)}>Usar el del contrato</button>
+      </div>}
+      {phoneCheck.kind === "no-contract-phone" && <p className="mt-1 text-[11px] leading-4 text-warning">El contrato no tiene un teléfono del cliente para comparar; confirma el número antes de enviar.</p>}
+      {!number && phoneCheck.kind !== "company" && <p className="mt-2 text-[11px] text-danger">Escribe un número válido para abrir WhatsApp.</p>}
       {url
         ? <a href={url} target="_blank" rel="noopener noreferrer" onClick={() => { void logWhatsappNotice({ customerId, loanId, templateKey, installmentId, eventKind }).then((result) => { if (result.ok) setNoticeId(result.id); }); }} className="km-primary mt-3 inline-flex">Abrir WhatsApp</a>
         : <span className="km-secondary mt-3 inline-flex opacity-50" aria-disabled="true">Abrir WhatsApp</span>}

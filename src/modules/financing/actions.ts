@@ -28,6 +28,7 @@ import { loadHandoverContext } from "@/modules/financing/handover-context.server
 import { missingHandoverFields } from "@/modules/financing/handover-requirements";
 import { customerDocumentErrorMessages, readCustomerDocumentFile, storeCustomerDocument } from "@/lib/customer-documents.server";
 import { DOCUMENT_CONSENT_VERSION } from "@/modules/financing/customer-documents";
+import { COMPANY_PHONE_EXISTING_MESSAGE, COMPANY_PHONE_MESSAGE, isCompanyPhone } from "@/lib/validation/company-phone";
 import { loadCustomerTerms } from "@/modules/levels/data.server";
 import { effectiveMinDownPercent, isCreditBlocked, resolveLevelDownPayment } from "@/modules/levels/terms";
 
@@ -349,6 +350,10 @@ export async function createCreditApplication(_previousState: CreditApplicationA
     if (!parsedCustomer.success) return { state: "invalid-customer", fieldErrors: applicationIssueFields(parsedCustomer.error.issues.map(issue => ({ ...issue, path: [new Map([["fullName", "customerFullName"], ["identityNumber", "customerIdentityNumber"], ["phone", "customerPhone"], ["address", "customerAddress"]]).get(String(issue.path[0])) ?? issue.path[0]] }))) };
     customer = { id: null, branch_id: null, full_name: parsedCustomer.data.fullName, identity_number: parsedCustomer.data.identityNumber, phone: parsedCustomer.data.phone, address: parsedCustomer.data.address };
   }
+  // El teléfono pasa a la solicitud y al contrato: nunca puede ser un número de KrediMax.
+  if (isCompanyPhone(customer.phone)) return parsed.data.customerMode === "new"
+    ? { state: "company-phone", fieldErrors: { customerPhone: COMPANY_PHONE_MESSAGE } }
+    : { state: "company-phone-existing", fieldErrors: { customerId: COMPANY_PHONE_EXISTING_MESSAGE } };
 
   if (!parsed.data.employer) return { state: "invalid-customer", fieldErrors: { employer: incomeSource?.data === "business_owner" ? "Escribe el nombre del negocio." : "Escribe el empleo o la empresa." } };
   let businessDocuments: BusinessApplicationDocument[] = [];

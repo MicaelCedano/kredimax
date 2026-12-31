@@ -29,12 +29,13 @@ export async function loadNoticeBoard(access: Access) {
 
   const loanIds = [...new Set([...installmentRows.map((r) => r.loan_id), ...feeRows.map((r) => r.loan_id)])];
   const loans = (await Promise.all(chunks(loanIds).map(async (ids) => {
-    const { data, error } = await access.supabase.from("loans").select("id,customer_id").eq("tenant_id", tenantId).eq("status", "active").in("id", ids);
+    const { data, error } = await access.supabase.from("loans").select("id,customer_id,contract_id").eq("tenant_id", tenantId).eq("status", "active").in("id", ids);
     if (error) throw error;
     return data ?? [];
   }))).flat();
   const customerOfLoan = new Map(loans.map((loan) => [loan.id, loan.customer_id as string]));
   const customerIds = [...new Set(loans.map((loan) => loan.customer_id as string))];
+  const contractPhoneByLoan = await loadContractPhones(access, loans.map((loan) => ({ id: loan.id as string, contractId: loan.contract_id as string })));
 
   const customers = (await Promise.all(chunks(customerIds).map(async (ids) => {
     const { data, error } = await access.supabase.from("customers").select("id,full_name,phone").eq("tenant_id", tenantId).in("id", ids);
@@ -81,5 +82,24 @@ export async function loadNoticeBoard(access: Access) {
   const toNotice = (r: (typeof sentRows)[number]): SentNotice => ({ id: r.id, customerId: r.customer_id, customerName: customerById.get(r.customer_id)?.name ?? "Cliente", templateKey: r.template_key, eventKind: r.event_kind, sentAt: r.sent_at as string, sentByName: r.sent_by_name, replyStatus: r.reply_status, replyNote: r.reply_note, replyAt: r.reply_at, replyByName: r.reply_by_name });
   const sent = sentRows.map(toNotice);
   const unanswered = unansweredRows.map(toNotice);
-  return { today, events, customerById, sent, unanswered };
+  return { today, events, customerById, contractPhoneByLoan, sent, unanswered };
+}
+
+/**
+ * Teléfono del cliente tal como quedó en el contrato firmado (terms.applicant.phone), por préstamo.
+ * Si la consulta falla, el préstamo no aparece en el mapa y el aviso no se compara con el contrato,
+ * para no frenar la pantalla de avisos por esto.
+ */
+async function loadContractPhones(access: Access, loans: { id: string; contractId: string }[]) {
+  const byLoan = new Map<string, string | null>();
+  const contractIds = [...new Set(loans.map((loan) => loan.contractId).filter(Boolean))];
+  const phoneByContract = new Map<string, string | null>();
+  for (const ids of chunks(contractIds)) {
+    const { data, error } = await access.supabase.from("credit_contracts").select("id,contract_phone:terms->applicant->>phone")
+      .eq("tenant_id", access.membership.tenant_id).in("id", ids);
+    if (error) return byLoan;
+    for (const row of (data ?? []) as { id: string; contract_phone: string | null }[]) phoneByContract.set(row.id, row.contract_phone ?? null);
+  }
+  for (const loan of loans) if (phoneByContract.has(loan.contractId)) byLoan.set(loan.id, phoneByContract.get(loan.contractId) ?? null);
+  return byLoan;
 }

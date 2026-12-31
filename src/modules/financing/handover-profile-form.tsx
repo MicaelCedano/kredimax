@@ -3,10 +3,12 @@ import { PreservedActionForm } from "@/components/forms/preserved-action-form";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { completeHandoverProfile } from "@/modules/financing/handover-actions";
 import type { HandoverProfile } from "@/modules/financing/handover-requirements";
+import { COMPANY_PHONE_MESSAGE } from "@/lib/validation/company-phone";
 
 export function HandoverProfileForm({ applicationId, profile }: { applicationId: string; profile: HandoverProfile }) {
   return <PreservedActionForm action={completeHandoverProfile} className="mt-5 flex flex-col gap-5" messages={{
     invalid: "Completa los seis datos obligatorios. Los teléfonos deben contener entre 7 y 15 dígitos; dirección y ubicación necesitan al menos 5 caracteres.",
+    "company-phone": COMPANY_PHONE_MESSAGE,
     "reference-consent-required": "Confirma la autorización para registrar la ubicación y los datos de la referencia personal.",
     forbidden: "Tu rol no puede actualizar este expediente en la sucursal actual.",
     "not-pending": "La solicitud ya no está pendiente de entrega o no está disponible para tu usuario.",
