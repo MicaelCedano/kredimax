@@ -96,6 +96,14 @@ p { margin: 0; }
 .ex-fig { margin: 0; }
 .ex-img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 22px; background: var(--gray); }
 .ex-fig figcaption { color: var(--muted); font-size: .8rem; margin-top: 8px; text-align: center; }
+.ex-nums { display: flex; gap: 32px; margin: 18px 0 0; }
+.ex-nums dt { font-size: .85rem; color: var(--muted); font-weight: 600; }
+.ex-nums dd { margin: 2px 0 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
+.ex-table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: .98rem; }
+.ex-table th { text-align: left; font-size: .8rem; color: var(--muted); font-weight: 600; padding: 0 8px 8px 0; border-bottom: 1px solid var(--line); }
+.ex-table td { padding: 10px 8px 10px 0; border-bottom: 1px solid #ececf0; }
+.ex-table td:nth-child(2) { font-weight: 700; color: var(--blue); }
+.ex-note { color: var(--muted); font-size: .85rem !important; margin-top: 14px !important; }
 .pend { background: #fff4c2; color: #6b5300; border-radius: 8px; padding: 2px 8px; font-weight: 600; }
 
 /* Niveles */
