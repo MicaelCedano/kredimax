@@ -55,6 +55,9 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - if: matrix.test
+        # Las pruebas comprueban la dirección de siempre, kredimax.com.do.
+        env:
+          EXPO_PUBLIC_API_URL: ""
         run: npm test
       - run: npx expo prebuild --platform android --no-install
       - name: Compilar APK
