@@ -1,7 +1,8 @@
 name: Android AAB (Cliente, Play Store)
 
-# Arma el paquete AAB de la app de clientes para subirlo a Google Play. No publica nada:
-# deja el AAB como artefacto del run. La firma de subida se pone fuera de GitHub (ver
+# Arma el paquete AAB de la app de clientes para subirlo a Google Play. No lo publica:
+# lo deja como artefacto del run y en un borrador de release (solo visible para quien
+# administra el repositorio). La firma de subida se pone fuera de GitHub (ver
 # docs/play-store-cliente.md), así que aquí sale con la firma de prueba de la plantilla.
 on:
   workflow_dispatch:
@@ -58,3 +59,21 @@ jobs:
           path: cliente-mobile-v2/kredimax-cliente-play-*.aab
           if-no-files-found: error
           retention-days: 14
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kredimax-cliente-aab
+      - name: Guardar el AAB en un borrador de release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f=$(ls kredimax-cliente-play-*.aab)
+          n=${f#kredimax-cliente-play-}; n=${n%.aab}
+          gh release create "play-cliente-$n" "$f" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "KrediMax Cliente para Play · $n" \
+            --notes "AAB para Google Play. Sale con la firma de prueba: hay que firmarlo con la clave de subida antes de subirlo."
