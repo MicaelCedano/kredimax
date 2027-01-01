@@ -13,7 +13,7 @@ npm run typecheck
 npm run android
 ```
 
-La app consulta https://kredimax.com.do. Usa una cuenta de prueba autorizada. El token se conserva en SecureStore en Android. Las claves solo se usan durante el acceso y el cambio de clave. La vista web de Expo sirve para revisar la interfaz y mantiene la sesión en memoria.
+La app consulta https://app.kredimax.com.do, el servidor propio. Usa una cuenta de prueba autorizada. El token se conserva en SecureStore en Android. Las claves solo se usan durante el acceso y el cambio de clave. La vista web de Expo sirve para revisar la interfaz y mantiene la sesión en memoria.
 
 ## Decisiones de producto
 

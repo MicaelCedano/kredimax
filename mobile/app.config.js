@@ -34,7 +34,7 @@ module.exports = {
     ],
     extra: {
       // Dirección del servidor Kredimax. Se puede cambiar en la pantalla de acceso sin recompilar.
-      apiUrl: process.env.EXPO_PUBLIC_API_URL || "https://kredimax.com.do",
+      apiUrl: process.env.EXPO_PUBLIC_API_URL || "https://app.kredimax.com.do",
     },
   },
 };

@@ -1,0 +1,87 @@
+name: Android APK (Prueba servidor)
+
+# Arma Kredimax ADM y KrediMax (cliente) de prueba, con el nombre y la firma de siempre, para
+# instalarlas encima de las actuales. Se publican como prerelease que nunca queda como "latest":
+# así la actualización automática de ADM y el QR de siempre no las ofrecen a nadie.
+on:
+  workflow_dispatch:
+  push:
+    branches: [apk-servidor-local]
+    paths:
+      - "mobile/**"
+      - "cliente-mobile-v2/**"
+      - ".github/workflows/android-apk-prueba-servidor.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dir: mobile
+            node: 22
+            apk: kredimax-adm.apk
+            test: false
+            # Una más que el último apk-N publicado, para que se instale como actualización.
+            build: 21
+          - dir: cliente-mobile-v2
+            node: 24
+            apk: kredimax-cliente.apk
+            test: true
+            # Una más que el último cliente-v2-N publicado.
+            build: 13
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    env:
+      APP_BUILD: ${{ matrix.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      - if: matrix.test
+        run: npm test
+      - run: npx expo prebuild --platform android --no-install
+      - name: Compilar APK
+        working-directory: ${{ matrix.dir }}/android
+        run: ./gradlew assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk ${{ matrix.apk }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.apk }}
+          path: ${{ matrix.dir }}/${{ matrix.apk }}
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publicar APK de prueba
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          gh release create "prueba-servidor-$BUILD" kredimax-adm.apk kredimax-cliente.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Apps KrediMax de prueba · app.kredimax.com.do · $BUILD" \
+            --notes "APK de prueba que usan https://app.kredimax.com.do. Se instalan encima de las apps actuales."

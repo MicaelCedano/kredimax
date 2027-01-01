@@ -43,7 +43,7 @@ export function LoginScreen({ initialServer, onLoggedIn }: { initialServer: stri
             <Input label="Usuario o correo electrónico" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} autoComplete="username" keyboardType="email-address" maxLength={254} />
             <Input label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry={!visible} autoCapitalize="none" autoComplete="password" maxLength={256} onSubmitEditing={submit}
               right={<Pressable accessibilityRole="button" accessibilityLabel={visible ? "Ocultar contraseña" : "Mostrar contraseña"} onPress={() => setVisible(!visible)} style={s.eye}>{visible ? <EyeOff size={18} color={c.muted} /> : <Eye size={18} color={c.muted} />}</Pressable>} />
-            {showServer ? <Input label="Servidor" value={server} onChangeText={setServer} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://kredimax.com.do" /> : null}
+            {showServer ? <Input label="Servidor" value={server} onChangeText={setServer} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://app.kredimax.com.do" /> : null}
             {error ? <Notice text={error} /> : null}
             <Button label="Entrar" iconRight={ArrowRight} onPress={submit} busy={busy} />
           </View>

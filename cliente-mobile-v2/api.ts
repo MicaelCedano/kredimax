@@ -1,5 +1,5 @@
 import type { Resumen } from "./model";
-const origin = "https://kredimax.com.do";
+const origin = "https://app.kredimax.com.do";
 export class ErrorPortal extends Error {
   readonly status: number;
   readonly reason?: string;
