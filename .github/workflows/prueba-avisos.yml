@@ -71,18 +71,21 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          sudo chmod 666 /dev/kvm; ls -l /dev/kvm; df -h / | tail -1
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           img="system-images;android-35;google_apis;x86_64"
-          sdkmanager --install emulator platform-tools "$img" </dev/null | tail -3
+          timeout 600 sdkmanager --install emulator platform-tools "$img" </dev/null | tail -3; date
           echo no | avdmanager create avd -n prueba -k "$img" -d pixel_6 --force
           mkdir -p resultados
           emulator -avd prueba -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > resultados/emulador.log 2>&1 &
-          adb wait-for-device
-          timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          timeout 180 adb wait-for-device || { echo "no arranca"; tail -40 resultados/emulador.log; exit 1; }
+          timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { echo "no termina de arrancar"; tail -40 resultados/emulador.log; exit 1; }
+          date
           adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
           node prueba-avisos/servidor.mjs > resultados/servidor.log 2>&1 &
           sleep 3; set +e
-          timeout 2000 python3 -u prueba-avisos/prueba.py resultados emulador/prueba.apk 2>&1 | tee resultados/prueba.txt; r=${PIPESTATUS[0]}
+          timeout 1500 python3 -u prueba-avisos/prueba.py resultados emulador/prueba.apk 2>&1 | tee resultados/prueba.txt; r=${PIPESTATUS[0]}
           adb logcat -d | grep -iE "BackgroundTask|ReactNativeJS|AndroidRuntime|ExpoModules|expo.modules.notif" | tail -400 > resultados/logcat.txt
           exit $r
       - if: always()
@@ -152,7 +155,7 @@ jobs:
           xcrun simctl install "$udid" "$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app)"
           node prueba-avisos/servidor.mjs > /tmp/capturas-ios/servidor.log 2>&1 &
           vence=$(python3 -c 'import datetime as d; print((d.datetime.now(d.timezone(d.timedelta(hours=-4)))+d.timedelta(days=10)).strftime("%Y-%m-%d"))')
-          sleep 2; curl -s "http://localhost:8787/control?vence=$vence&saldo=2000"
+          curl -s --retry 30 --retry-delay 2 --retry-connrefused "http://localhost:8787/control?vence=$vence&saldo=2000"
           cd "$RUNNER_TEMP/ui"
           xcodebuild build-for-testing -project Prueba.xcodeproj -scheme Prueba -destination "id=$udid" -derivedDataPath dd > build.log 2>&1 || { grep -E "error" build.log; tail -30 build.log; exit 1; }
           prueba() { xcodebuild test-without-building -project Prueba.xcodeproj -scheme Prueba -destination "id=$udid" -derivedDataPath dd -only-testing:"Prueba/Prueba/$1" > "/tmp/capturas-ios/$1.log" 2>&1 \
