@@ -15,7 +15,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
-      - run: npm ci
+      - run: npm ci && npm ci --prefix mobile
       - run: npx vitest run 2>&1 | tee vitest.log | tail -60; exit ${PIPESTATUS[0]}
         shell: bash
       - run: npx tsc --noEmit
@@ -88,8 +88,85 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: resultados, path: resultados }
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults: { run: { working-directory: cliente-mobile-v2 } }
+    env: { APP_BUILD: 14, IPA: kredimax-cliente-iphone-prueba.ipa }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: cliente-mobile-v2/package-lock.json }
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - run: pod install
+        working-directory: cliente-mobile-v2/ios
+      - name: Compilar para iPhone
+        working-directory: cliente-mobile-v2/ios
+        run: |
+          w=$(ls -d *.xcworkspace)
+          xcodebuild -workspace "$w" -scheme "${w%.xcworkspace}" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/x.log" 2>&1 \
+            || { grep -nE 'error:|BUILD FAILED' "$RUNNER_TEMP/x.log" | head -40; tail -40 "$RUNNER_TEMP/x.log"; exit 1; }
+      - name: Empaquetar y revisar
+        run: |
+          mkdir -p "$RUNNER_TEMP/pkg/Payload" ../salida
+          cp -R "$RUNNER_TEMP"/dd/Build/Products/Release-iphoneos/*.app "$RUNNER_TEMP/pkg/Payload/"
+          (cd "$RUNNER_TEMP/pkg" && zip -qry "$RUNNER_TEMP/$IPA" Payload) && cp "$RUNNER_TEMP/$IPA" ../salida/
+          app=$(ls -d "$RUNNER_TEMP"/pkg/Payload/*.app)
+          { for k in CFBundleIdentifier CFBundleVersion MinimumOSVersion UIBackgroundModes BGTaskSchedulerPermittedIdentifiers; do
+              echo "$k: $(plutil -extract $k json -o - "$app/Info.plist" 2>/dev/null || plutil -extract $k raw -o - "$app/Info.plist")"; done
+            echo "permisos especiales:"; cat ios/*/*.entitlements; ls "$app/PlugIns" 2>/dev/null || echo "sin extensiones"
+            grep -c "app.kredimax.com.do" "$app/main.jsbundle"
+            cp -R "$app" "$RUNNER_TEMP/ensayo.app"
+            for f in "$RUNNER_TEMP"/ensayo.app/Frameworks/*; do [ -e "$f" ] && codesign -f -s - "$f"; done
+            codesign -f -s - "$RUNNER_TEMP/ensayo.app" && codesign --verify --deep --strict "$RUNNER_TEMP/ensayo.app" && echo "firma de ensayo OK"
+            shasum -a 256 "$RUNNER_TEMP/$IPA"; } 2>&1 | tee ../salida/ipa.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: salida-ios, path: salida, retention-days: 1 }
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: cliente-mobile-v2/package-lock.json }
+      - run: npm ci && python3 ../prueba-avisos/ios/variante.py && npm run typecheck && npx expo prebuild --platform ios --no-install && (cd ios && pod install)
+        working-directory: cliente-mobile-v2
+      - name: Compilar para el simulador
+        working-directory: cliente-mobile-v2/ios
+        run: |
+          w=$(ls -d *.xcworkspace)
+          xcodebuild -workspace "$w" -scheme "${w%.xcworkspace}" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 CODE_SIGN_IDENTITY=- build > "$RUNNER_TEMP/x.log" 2>&1 \
+            || { grep -nE 'error:|BUILD FAILED' "$RUNNER_TEMP/x.log" | head -40; tail -40 "$RUNNER_TEMP/x.log"; exit 1; }
+      - name: Probar en el simulador
+        run: |
+          mkdir -p /tmp/capturas-ios "$RUNNER_TEMP/ui" && cp prueba-avisos/ios/Prueba.swift "$RUNNER_TEMP/ui/"
+          ruby -e 'require "xcodeproj"' 2>/dev/null || export "$(grep -oE 'GEM_HOME="[^"]+"' "$(which pod)" | tr -d '"' | sed 's/\${GEM_HOME:-//; s/}//')"
+          ruby prueba-avisos/ios/proyecto.rb "$RUNNER_TEMP/ui"
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl boot "$udid" || true; xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app)"
+          node prueba-avisos/servidor.mjs > /tmp/capturas-ios/servidor.log 2>&1 &
+          vence=$(python3 -c 'import datetime as d; print((d.datetime.now(d.timezone(d.timedelta(hours=-4)))+d.timedelta(days=10)).strftime("%Y-%m-%d"))')
+          sleep 2; curl -s "http://localhost:8787/control?vence=$vence&saldo=2000"
+          cd "$RUNNER_TEMP/ui"
+          xcodebuild build-for-testing -project Prueba.xcodeproj -scheme Prueba -destination "id=$udid" -derivedDataPath dd > build.log 2>&1 || { grep -E "error" build.log; tail -30 build.log; exit 1; }
+          prueba() { xcodebuild test-without-building -project Prueba.xcodeproj -scheme Prueba -destination "id=$udid" -derivedDataPath dd -only-testing:"Prueba/Prueba/$1" > "/tmp/capturas-ios/$1.log" 2>&1 \
+            && echo "BIEN $1" || { echo "FALLA $1"; grep -vE "^\s*$" "/tmp/capturas-ios/$1.log" | tail -60; exit 1; }; }
+          revisar() { python3 "$GITHUB_WORKSPACE/prueba-avisos/ios/revisar.py" "$@"; }
+          prueba test1Activar; revisar activos "$vence"
+          prueba test2SalenConLaAppCerrada
+          curl -s "http://localhost:8787/control?saldo=0"; prueba test3PagoRegistrado; revisar pagado
+          curl -s "http://localhost:8787/control?saldo=2000"; prueba test4CerrarSesion; revisar sesion-cerrada
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: resultados-ios, path: /tmp/capturas-ios, retention-days: 1 }
   borrador:
-    needs: [servidor, apk, emulador]
+    needs: [servidor, apk, emulador, ipa, iphone]
     if: always()
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -101,5 +178,6 @@ jobs:
           N: ${{ github.run_number }}
         run: |
           [ -d todo/resultados ] && tar czf resultados.tgz -C todo/resultados .
-          gh release create "prueba-avisos-$N" $(ls resultados.tgz todo/salida/* 2>/dev/null) --repo "$GITHUB_REPOSITORY" \
+          [ -d todo/resultados-ios ] && tar czf resultados-ios.tgz -C todo/resultados-ios .
+          gh release create "prueba-avisos-$N" $(ls resultados*.tgz todo/salida/* todo/salida-ios/* 2>/dev/null) --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --draft --latest=false --title "Prueba de recordatorios · $N" --notes "Borrador de prueba. No repartir."

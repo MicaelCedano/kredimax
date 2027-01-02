@@ -1,5 +1,6 @@
 // Servidor simulado con datos inventados. Solo para la prueba en el emulador.
 import { createServer } from "node:http";
+let informe = {};
 let vence = "2027-01-01", saldo = 2000, caido = false, consultas = 0;
 const json = (res, code, body) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
 createServer((req, res) => {
@@ -10,6 +11,11 @@ createServer((req, res) => {
     if (q.has("saldo")) saldo = Number(q.get("saldo"));
     if (q.has("caido")) caido = q.get("caido") === "1";
     return json(res, 200, { vence, saldo, caido, consultas });
+  }
+  if (url.pathname === "/informe") {
+    if (req.method === "GET") return json(res, 200, informe);
+    let b = ""; req.on("data", (x) => (b += x)).on("end", () => { informe = JSON.parse(b); console.log("informe", b); json(res, 200, {}); });
+    return;
   }
   console.log(new Date().toISOString(), req.method, url.pathname);
   if (caido) return json(res, 503, { error: "caído" });
