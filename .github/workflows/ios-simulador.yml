@@ -28,8 +28,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { dir: mobile, node: 22, test: false, app: adm, bundle: com.kredimax.solicitudes }
-          - { dir: cliente-mobile-v2, node: 24, test: true, app: cliente, bundle: com.kredimax.cliente.v2 }
+          - { dir: mobile, node: 22, test: false, app: adm, bundle: com.kredimax.solicitudes, texto: Bienvenido a KrediMax }
+          - { dir: cliente-mobile-v2, node: 24, test: true, app: cliente, bundle: com.kredimax.cliente.v2, texto: Entra a tu cuenta }
     defaults:
       run:
         working-directory: ${{ matrix.dir }}
@@ -77,6 +77,19 @@ jobs:
           xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/${{ matrix.app }}.png"
           # Si la app se cerró sola, ya no aparece entre los procesos del simulador.
           xcrun simctl spawn "$udid" launchctl list | grep "${{ matrix.bundle }}"
+      - name: Leer la pantalla de acceso
+        # Una app abierta puede quedarse en blanco: aquí se comprueba que se ve el acceso.
+        run: |
+          cat > "$RUNNER_TEMP/leer.swift" <<'SWIFT'
+          import Foundation
+          import Vision
+          let request = VNRecognizeTextRequest()
+          request.recognitionLanguages = ["es-ES"]
+          try VNImageRequestHandler(url: URL(fileURLWithPath: CommandLine.arguments[1])).perform([request])
+          for item in request.results ?? [] { print(item.topCandidates(1).first?.string ?? "") }
+          SWIFT
+          swift "$RUNNER_TEMP/leer.swift" "$RUNNER_TEMP/${{ matrix.app }}.png" | tee "$RUNNER_TEMP/pantalla.txt"
+          grep -qi "${{ matrix.texto }}" "$RUNNER_TEMP/pantalla.txt"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
