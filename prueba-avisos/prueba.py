@@ -29,7 +29,7 @@ def buscar(pat, seg=30):
 def tocar(pat, seg=30):
     p = buscar(pat, seg)
     if not p:
-        print("no encontré", pat, [ (n.get("text"), n.get("content-desc")) for n in nodos() if n.get("text") or n.get("content-desc")][:40]); return False
+        foto("busca-" + re.sub(r"\W+", "_", pat)[:20]); print("no encontré", pat, [ (n.get("text"), n.get("content-desc")) for n in nodos() if n.get("text") or n.get("content-desc")][:40]); return False
     shell(f"input tap {p[0]} {p[1]}"); time.sleep(1.5); return True
 def avisos():
     """Títulos de las notificaciones de la app que están en pantalla."""
@@ -70,7 +70,7 @@ control(vence=dia(2), saldo=2000)
 print(sh("install", "-r", sys.argv[2], t=300))
 shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(12)
 ok(tocar("Cédula", 90), "abre y muestra el acceso"); shell("input text 00000000000")
-tocar("Clave"); shell("input text prueba"); shell("input keyevent 111"); time.sleep(1)
+tocar("Clave"); shell("input text prueba"); time.sleep(1)
 tocar("Entrar")
 ok(buscar("¿Te recordamos tus cuotas\\?", 40) is not None, "al entrar ofrece los recordatorios"); foto("1-inicio")
 if fallos: sys.exit(1)

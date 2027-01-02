@@ -130,6 +130,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: salida-ios, path: salida, retention-days: 1 }
   iphone:
+    if: ${{ !contains(github.event.head_commit.message, 'sin iphone') }}
     runs-on: macos-26
     timeout-minutes: 75
     steps:
@@ -184,4 +185,4 @@ jobs:
           [ -d todo/resultados ] && tar czf resultados.tgz -C todo/resultados .
           [ -d todo/resultados-ios ] && tar czf resultados-ios.tgz -C todo/resultados-ios .
           gh release create "prueba-avisos-$N" $(ls resultados*.tgz todo/salida/* todo/salida-ios/* 2>/dev/null) --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --draft --latest=false --title "Prueba de recordatorios · $N" --notes "Borrador de prueba. No repartir."
+            --draft --latest=false --title "Prueba de recordatorios · $N" --notes "Borrador de prueba. No repartir."
