@@ -1,0 +1,71 @@
+name: iPhone (IPA de prueba sin firma)
+
+# Arma un IPA de cada app para instalarlo en un iPhone propio con Sideloadly, que lo firma con el Apple ID de quien prueba.
+# Queda en un borrador de release, que solo ve quien administra el repositorio. No usa artefactos: en un repositorio
+# público los puede bajar cualquiera con cuenta de GitHub.
+on:
+  push:
+    branches: [claude/ipa-prueba]
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { dir: mobile, node: 22, app: adm }
+          - { dir: cliente-mobile-v2, node: 24, app: cliente }
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    env:
+      APP_BUILD: ${{ github.run_number }}
+      IPA: kredimax-${{ matrix.app }}-iphone-prueba.ipa
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - run: pod install
+        working-directory: ${{ matrix.dir }}/ios
+      - name: Compilar para iPhone
+        working-directory: ${{ matrix.dir }}/ios
+        run: |
+          workspace=$(ls -d *.xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "${workspace%.xcworkspace}" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/xcodebuild.log" 2>&1 \
+            || { grep -nE 'error:|BUILD FAILED' "$RUNNER_TEMP/xcodebuild.log" | head -40; tail -40 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+      - name: Empaquetar y revisar
+        run: |
+          mkdir -p "$RUNNER_TEMP/pkg/Payload"
+          cp -R "$RUNNER_TEMP"/dd/Build/Products/Release-iphoneos/*.app "$RUNNER_TEMP/pkg/Payload/"
+          (cd "$RUNNER_TEMP/pkg" && zip -qry "$RUNNER_TEMP/$IPA" Payload)
+          app=$(ls -d "$RUNNER_TEMP"/pkg/Payload/*.app)
+          exe="$app/$(plutil -extract CFBundleExecutable raw "$app/Info.plist")"
+          echo "arquitectura: $(lipo -archs "$exe")"; vtool -show-build "$exe" | grep -E "platform|minos"
+          ls "$app/Frameworks" 2>/dev/null; ls -la "$app/main.jsbundle"; ls "$app/PlugIns" 2>/dev/null || echo "sin extensiones"
+          cat ios/*/*.entitlements
+          # Firma local de ensayo: confirma que el paquete se puede firmar entero.
+          cp -R "$app" "$RUNNER_TEMP/ensayo.app"
+          for f in "$RUNNER_TEMP"/ensayo.app/Frameworks/*; do [ -e "$f" ] && codesign -f -s - "$f"; done
+          codesign -f -s - "$RUNNER_TEMP/ensayo.app" && codesign --verify --deep --strict "$RUNNER_TEMP/ensayo.app" && echo "firma de ensayo OK"
+          shasum -a 256 "$RUNNER_TEMP/$IPA"
+      - name: Guardar en un borrador de release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "ipa-prueba-${{ matrix.app }}-${{ github.run_number }}" "$RUNNER_TEMP/$IPA" --draft \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "IPA de prueba · ${{ matrix.app }} · ${{ github.run_number }}" \
+            --notes "Sin firma. Se instala con Sideloadly en un iPhone propio. No publicar."
