@@ -17,6 +17,8 @@ muestra las solicitudes pendientes y evaluadas y permite **aprobar, rechazar o p
   (`src/modules/financing/review.ts` + función SQL `review_credit_application`).
 - La dirección del servidor se cambia en la pantalla de acceso (sirve para pasar al VPS local con Cloudflare Tunnel sin recompilar).
 
+También compila para iPhone, sin widget y con avisos menos puntuales: ver [docs/iphone.md](../docs/iphone.md).
+
 ## Avisos de solicitudes nuevas (sin Firebase)
 La app revisa el servidor en segundo plano (Android la despierta cada ~15 minutos o más, según el ahorro de batería)
 y muestra una notificación local si hay solicitudes nuevas; al tocarla abre esa solicitud. Con la app abierta se actualiza cada 45 segundos.

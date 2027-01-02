@@ -1,5 +1,4 @@
 import * as Notifications from "expo-notifications";
-import { Platform } from "react-native";
 import { ensureChannel, startBackgroundChecks } from "./background";
 
 Notifications.setNotificationHandler({
@@ -10,7 +9,6 @@ export type PushStatus = { state: "active" | "denied" | "unavailable"; token: st
 
 /** Pide permiso de notificaciones y activa la revisión en segundo plano. No usa Firebase. Nunca lanza. */
 export async function enablePush(): Promise<PushStatus> {
-  if (Platform.OS !== "android") return { state: "unavailable", token: null };
   try {
     await ensureChannel();
     let { status } = await Notifications.getPermissionsAsync();

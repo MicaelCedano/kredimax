@@ -14,6 +14,25 @@ module.exports = {
         backgroundColor: "#12294B",
       },
     },
-    plugins: ["expo-secure-store", "expo-sharing", "expo-font"],
+    ios: {
+      bundleIdentifier: "com.kredimax.cliente.v2",
+      // TestFlight exige que cada subida tenga un número mayor que la anterior.
+      buildNumber: String(Number(process.env.APP_BUILD) || 1),
+      supportsTablet: false,
+      // Solo usa HTTPS, que Apple exime del trámite de cifrado.
+      config: { usesNonExemptEncryption: false },
+      infoPlist: { CFBundleDevelopmentRegion: "es" },
+    },
+    plugins: [
+      [
+        "expo-secure-store",
+        {
+          faceIDPermission:
+            "KrediMax puede usar Face ID para proteger tu sesión.",
+        },
+      ],
+      "expo-sharing",
+      "expo-font",
+    ],
   },
 };
