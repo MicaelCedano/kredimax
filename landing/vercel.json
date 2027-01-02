@@ -1,0 +1,37 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://app.kredimax.com.do/api/:path*" },
+    { "source": "/cliente", "destination": "https://app.kredimax.com.do/cliente" },
+    { "source": "/cliente/:path*", "destination": "https://app.kredimax.com.do/cliente/:path*" },
+    { "source": "/cliente.webmanifest", "destination": "https://app.kredimax.com.do/cliente.webmanifest" },
+    { "source": "/_next/:path*", "destination": "https://app.kredimax.com.do/_next/:path*" },
+    { "source": "/icon.svg", "destination": "https://app.kredimax.com.do/icon.svg" },
+    { "source": "/kredimax-logo.png", "destination": "https://app.kredimax.com.do/kredimax-logo.png" },
+    { "source": "/acerca", "destination": "https://app.kredimax.com.do/acerca" },
+    { "source": "/privacidad", "destination": "https://app.kredimax.com.do/privacidad" },
+    { "source": "/condiciones", "destination": "https://app.kredimax.com.do/condiciones" }
+  ],
+  "redirects": [
+    { "source": "/login", "destination": "https://app.kredimax.com.do/login", "permanent": false },
+    { "source": "/login/:path*", "destination": "https://app.kredimax.com.do/login/:path*", "permanent": false },
+    { "source": "/auth/:path*", "destination": "https://app.kredimax.com.do/auth/:path*", "permanent": false },
+    { "source": "/:section(avisos|notificaciones|cajas|configuracion|recibos|usuarios|financiamientos|mfa|mdm|clientes|dispositivos|perfil|catalogo|solicitudes|cotizador|buscar|reportes|cobros|auditoria|sucursales)", "destination": "https://app.kredimax.com.do/:section", "permanent": false },
+    { "source": "/:section(avisos|notificaciones|cajas|configuracion|recibos|usuarios|financiamientos|mfa|mdm|clientes|dispositivos|perfil|catalogo|solicitudes|cotizador|buscar|reportes|cobros|auditoria|sucursales)/:path*", "destination": "https://app.kredimax.com.do/:section/:path*", "permanent": false }
+  ]
+}
