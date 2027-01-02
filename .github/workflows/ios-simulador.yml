@@ -1,0 +1,120 @@
+name: iPhone (compilar y abrir en el simulador)
+
+# Comprueba que Kredimax ADM y KrediMax (clientes) compilan para iPhone y abren sin cerrarse.
+# No necesita cuenta de Apple: sale sin firma, así que solo sirve en el simulador y no se reparte.
+# También arma el APK de Android para confirmar que sigue compilando; no lo publica.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "mobile/**"
+      - "cliente-mobile-v2/**"
+      - ".github/workflows/ios-simulador.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulador-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    # Con el repositorio privado los minutos de macOS se cobran: ahí solo corre a mano.
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: macos-26
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { dir: mobile, node: 22, test: false, app: adm, bundle: com.kredimax.solicitudes }
+          - { dir: cliente-mobile-v2, node: 24, test: true, app: cliente, bundle: com.kredimax.cliente.v2 }
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - if: matrix.test
+        run: npm test
+      - run: npx expo prebuild --platform ios --no-install
+      - run: xcodebuild -version && pod install
+        working-directory: ${{ matrix.dir }}/ios
+      - name: Compilar para el simulador
+        working-directory: ${{ matrix.dir }}/ios
+        run: |
+          set -o pipefail
+          workspace=$(ls -d *.xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "${workspace%.xcworkspace}" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/xcodebuild.log" 2>&1 \
+            || { grep -nE 'error:|BUILD FAILED' "$RUNNER_TEMP/xcodebuild.log" | head -40; tail -40 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+      - name: Revisar la configuración de la app
+        run: |
+          app=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app)
+          echo "APP=$app" >> "$GITHUB_ENV"
+          for key in CFBundleIdentifier CFBundleDisplayName CFBundleVersion CFBundleDevelopmentRegion MinimumOSVersion ITSAppUsesNonExemptEncryption NSFaceIDUsageDescription UIDeviceFamily UIBackgroundModes BGTaskSchedulerPermittedIdentifiers; do
+            echo "$key: $(plutil -extract "$key" json -o - "$app/Info.plist" 2>/dev/null || plutil -extract "$key" raw -o - "$app/Info.plist" 2>/dev/null || echo '-')"
+          done
+          cat ios/*/*.entitlements
+      - name: Abrir en el simulador
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$APP"
+          xcrun simctl launch "$udid" ${{ matrix.bundle }}
+          sleep 30
+          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/${{ matrix.app }}.png"
+          # Si la app se cerró sola, ya no aparece entre los procesos del simulador.
+          xcrun simctl spawn "$udid" launchctl list | grep "${{ matrix.bundle }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-${{ matrix.app }}
+          path: |
+            ${{ runner.temp }}/${{ matrix.app }}.png
+            ${{ runner.temp }}/xcodebuild.log
+          retention-days: 14
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { dir: mobile, node: 22 }
+          - { dir: cliente-mobile-v2, node: 24 }
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: ${{ matrix.dir }}/android
+      - name: Paquete, versión y permisos
+        run: |
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt" dump badging android/app/build/outputs/apk/release/app-release.apk | grep -E "^package|uses-permission|sdkVersion|targetSdkVersion"

@@ -2,6 +2,8 @@
 
 Esta es la **aplicación Android principal para clientes** de KrediMax. Los nuevos cambios se hacen en `cliente-mobile-v2/`. Se instala como **KrediMax** con el identificador `com.kredimax.cliente.v2`, independiente de la versión anterior.
 
+También compila para iPhone: ver [docs/iphone.md](../docs/iphone.md).
+
 ## Desarrollo
 
 Usa Node 24, Java 17 y Android SDK. Desde esta carpeta ejecuta lo siguiente.
