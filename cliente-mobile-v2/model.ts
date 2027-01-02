@@ -181,3 +181,101 @@ export function textoSobre(hex?: string) {
     255;
   return l > 0.62 ? "#1F2937" : "#FFFFFF";
 }
+
+// Recordatorios de cuota. Aquí solo se decide qué avisar; recordatorios.ts lo muestra en el teléfono.
+const HORA = 3600000,
+  ABRE = 8,
+  CIERRA = 20,
+  DIAS_ANTES = 3;
+/** Avisos ya dados: clave de la cuota → momento en que salió (o saldrá). */
+export type Enviados = Record<string, number>;
+export type Aviso = {
+  /** Uno por fecha de vencimiento: el de "vence hoy" reemplaza en la pantalla al de días antes. */
+  id: string;
+  vence: string;
+  title: string;
+  body: string;
+  keys: string[];
+  /** null = mostrar ya; si no, a las 8 a. m. porque ahora es de noche. */
+  at: number | null;
+};
+/** De 8 a. m. a 8 p. m. se avisa al momento; de noche se deja para las 8 a. m. siguientes. */
+function momento(now: number) {
+  const hora = new Date(now - 4 * HORA).getUTCHours();
+  if (hora >= ABRE && hora < CIERRA)
+    return { at: null, hoy: diaRD(new Date(now)) };
+  const hoy = diaRD(new Date(hora < ABRE ? now : now + 24 * HORA));
+  return { at: Date.parse(hoy + "T00:00:00Z") + (ABRE + 4) * HORA, hoy };
+}
+const semana = "domingo lunes martes miércoles jueves viernes sábado".split(
+  " ",
+);
+function cuando(iso: string, hoy: string) {
+  const n = dias(iso, hoy);
+  if (n === 0) return "hoy";
+  if (n === 1) return "mañana";
+  const d = new Date(iso + "T00:00:00Z");
+  return (
+    "el " +
+    semana[d.getUTCDay()] +
+    " " +
+    d.getUTCDate() +
+    " de " +
+    nombres[d.getUTCMonth()].toLowerCase()
+  );
+}
+/**
+ * Avisos que tocan ahora: uno en los 3 días antes de vencer y otro el mismo día, por cuota sin saldar.
+ * No llevan nombre, monto ni equipo, porque la pantalla bloqueada la puede ver cualquiera.
+ */
+export function avisos(loans: Equipo[], enviados: Enviados, now: number) {
+  const { at, hoy } = momento(now);
+  const porFecha = new Map<string, string[]>();
+  for (const { e, c } of pendientes(loans)) {
+    const n = dias(c.dueDate, hoy);
+    if (n < 0 || n > DIAS_ANTES) continue;
+    const key = [c.dueDate, n ? "antes" : "hoy", e.id, c.sequence].join("|");
+    if (enviados[key] !== undefined) continue;
+    porFecha.set(c.dueDate, [...(porFecha.get(c.dueDate) ?? []), key]);
+  }
+  return [...porFecha].map(([vence, keys]): Aviso => {
+    const una = keys.length === 1;
+    return {
+      id: "cuota-" + vence,
+      vence,
+      keys,
+      at,
+      title: una
+        ? "Tu cuota vence " + cuando(vence, hoy)
+        : "Tienes " + keys.length + " cuotas que vencen " + cuando(vence, hoy),
+      body: una
+        ? "Abre KrediMax para ver los detalles. Si ya la pagaste, no tienes que hacer nada."
+        : "Abre KrediMax para ver los detalles. Si ya las pagaste, no tienes que hacer nada.",
+    };
+  });
+}
+/**
+ * Lo ya avisado que sigue valiendo. Lo programado que aún no sale (`enEspera`, por fecha de vencimiento)
+ * se vuelve a decidir con los datos nuevos.
+ */
+export function avisados(
+  enviados: Enviados,
+  enEspera: string[],
+  now: number,
+): Enviados {
+  const hoy = diaRD(new Date(now));
+  return Object.fromEntries(
+    Object.entries(enviados).filter(([key, at]) => {
+      const vence = key.slice(0, 10);
+      // El teléfono puede sacar el aviso de las 8 unos minutos tarde: si sigue en espera, no ha salido.
+      return at <= now && vence >= hoy && !enEspera.includes(vence);
+    }),
+  );
+}
+/** Un aviso en pantalla sobra si su fecha ya pasó o si todas las cuotas de ese día se saldaron. */
+export function avisoVigente(loans: Equipo[], vence: string, now: number) {
+  return (
+    vence >= diaRD(new Date(now)) &&
+    pendientes(loans).some(({ c }) => c.dueDate === vence)
+  );
+}

@@ -23,6 +23,19 @@ La app consulta https://app.kredimax.com.do, el servidor propio. Usa una cuenta 
 - Cada descarga o envío solicita un enlace nuevo con `POST /api/cliente/recibos/:id/enlace`. El navegador descarga el PDF. Para compartir se utiliza un archivo temporal y el selector de Android.
 - Las [capturas](./capturas) corresponden a la vista móvil de Expo Web con datos simulados. No se incluyen credenciales de prueba ni una API simulada en la aplicación.
 
+## Recordatorios de cuota
+
+El cliente los activa desde Inicio o Perfil. Son notificaciones locales, sin Firebase: el sistema despierta la app cada 3 horas o más (`expo-background-task`), la app consulta `GET /api/cliente/resumen` y avisa de las cuotas sin saldar.
+
+- **Cuándo:** una vez en los 3 días antes del vencimiento y otra el mismo día, de 8 a. m. a 8 p. m. De noche el aviso queda puesto para las 8 a. m. No avisa de cuotas atrasadas ni de mora.
+- **Qué dice:** «Tu cuota vence mañana». Sin nombre, monto, equipo ni contrato, porque la pantalla bloqueada la ve cualquiera.
+- **Si ya pagó:** antes de avisar siempre se consulta el servidor. Sin conexión o sin sesión no se avisa. Al registrar el pago se cancela lo programado y se retira lo que siga en pantalla, en la próxima revisión.
+- **Sesión:** dura 14 días y cada consulta de la app la renueva (`renewPortalSession`). Con un servidor sin ese cambio, los recordatorios paran a los 14 días de entrar.
+- **Al cerrar sesión** se apagan y se borra lo guardado.
+- **Límite:** Android decide cuándo despierta la app. Con ahorro de batería fuerte, o si el cliente fuerza el cierre de la app, pueden llegar tarde o no llegar.
+
+La decisión de qué avisar está en `model.ts` (`avisos`, `avisados`, `avisoVigente`) y se prueba con `npm test`. `recordatorios.ts` habla con el teléfono.
+
 ## APK de prueba
 
 Ejecuta **Android APK (Cliente)** manualmente en GitHub Actions. El resultado se guarda como artefacto y se publica con la etiqueta `cliente-v2-N` y `--latest=false`. La compilación utiliza la firma de prueba de la plantilla de Expo. Para distribución comercial configura una clave de firma propia.

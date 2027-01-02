@@ -38,6 +38,7 @@ import { Inicio, Cuotas, Todas, Pagar, Perfil, Historial } from "./Screens";
 import { Auth } from "./Auth";
 import { api, ErrorPortal } from "./api";
 import { session, recibo } from "./device";
+import { recordatorios, type Recordatorios } from "./recordatorios";
 import {
   diaRD,
   dinero,
@@ -77,7 +78,8 @@ export default function App() {
   const [busy, loading] = useState(true),
     [active, downloading] = useState(""),
     [error, fail] = useState(""),
-    [notice, notify] = useState("");
+    [notice, notify] = useState(""),
+    [avisos, setAvisos] = useState<Recordatorios>("no-disponible");
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [boot, starting] = useState(true);
   const lock = useRef(false);
@@ -127,8 +129,26 @@ export default function App() {
     }
   }
   async function load(key: string) {
-    data(await api.resumen(key));
+    const nuevo = await api.resumen(key);
+    data(nuevo);
     today(diaRD());
+    // Los recordatorios nunca estorban: si fallan, la app sigue igual.
+    void recordatorios
+      .actualizar(nuevo)
+      .catch(() => undefined)
+      .finally(verAvisos);
+  }
+  function verAvisos() {
+    recordatorios.estado().then(setAvisos, () => undefined);
+  }
+  async function cambiarAvisos(activar: boolean) {
+    try {
+      await (activar ? recordatorios.activar() : recordatorios.apagar());
+      if (activar && r) await recordatorios.actualizar(r);
+    } catch {
+      fail("No pudimos cambiar los recordatorios. Inténtalo de nuevo.");
+    }
+    verAvisos();
   }
   useEffect(() => {
     void run(async () => {
@@ -140,10 +160,22 @@ export default function App() {
     }).finally(() => starting(false));
     const tick = () => today(diaRD());
     const timer = setInterval(tick, 60000);
-    const sub = AppState.addEventListener("change", tick);
+    const sub = AppState.addEventListener("change", (state) => {
+      tick();
+      // Puede volver de los ajustes del teléfono con el permiso cambiado.
+      if (state === "active") verAvisos();
+    });
+    const soltar = recordatorios.alTocar(() => {
+      go("Inicio");
+      void run(async () => {
+        const key = await session.read();
+        if (key) await load(key);
+      });
+    });
     return () => {
       clearInterval(timer);
       sub.remove();
+      soltar();
     };
   }, []);
   function back() {
@@ -166,6 +198,7 @@ export default function App() {
     void run(async () => {
       const old = token;
       await session.clear();
+      await recordatorios.olvidar().catch(() => undefined);
       reset();
       if (old)
         void api
@@ -355,6 +388,8 @@ export default function App() {
                       all={() => go("Cuotas")}
                       quote={quote}
                       abono={abono}
+                      avisos={avisos}
+                      cambiarAvisos={cambiarAvisos}
                     />
                   ) : page === "Cuotas" ? (
                     <Cuotas
@@ -388,7 +423,13 @@ export default function App() {
                   ) : page === "Historial" ? (
                     <Historial r={r} active={active} download={download} />
                   ) : (
-                    <Perfil r={r} change={() => go("Clave")} logout={logout} />
+                    <Perfil
+                      r={r}
+                      change={() => go("Clave")}
+                      logout={logout}
+                      avisos={avisos}
+                      cambiarAvisos={cambiarAvisos}
+                    />
                   )}
                 </ScrollView>
                 {!auth && r && (

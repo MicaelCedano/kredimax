@@ -111,6 +111,20 @@ export async function getPortalSessionByToken(token: string | undefined | null):
   };
 }
 
+/**
+ * La app del cliente sigue abierta mientras se use: cada consulta deja la sesión con SESSION_DAYS días por delante.
+ * Sin esto, a los 14 días de entrar el teléfono ya no podría consultar las cuotas y dejaría de recordarlas.
+ * Una sesión vencida no revive, y solo se escribe una vez al día. Si falla, la sesión vale lo que le quedaba.
+ */
+export async function renewPortalSession(token: string, now = Date.now()) {
+  const expires = now + SESSION_DAYS * 86400000;
+  try {
+    await createSupabaseAdminClient().from("customer_portal_sessions")
+      .update({ expires_at: new Date(expires).toISOString() }).eq("token_hash", hashToken(token))
+      .gt("expires_at", new Date(now).toISOString()).lt("expires_at", new Date(expires - 86400000).toISOString());
+  } catch { /* se intenta otra vez en la próxima consulta */ }
+}
+
 export async function portalLogout(tokenOverride?: string) {
   const jar = tokenOverride ? null : await cookies();
   const token = tokenOverride ?? jar?.get(PORTAL_COOKIE)?.value;

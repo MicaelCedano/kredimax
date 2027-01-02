@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { View, Pressable, Text } from "react-native";
+import { Linking, View, Pressable, Text } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Award from "lucide-react-native/icons/award";
+import Bell from "lucide-react-native/icons/bell";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 
 import Smartphone from "lucide-react-native/icons/smartphone";
@@ -26,6 +27,7 @@ import {
   mensaje,
   textoSobre,
 } from "./model";
+import { type Recordatorios } from "./recordatorios";
 import { useTheme, Card, T, Button, row, between } from "./ui";
 export function Nivel({ r }: { r: Resumen }) {
   const l = r.profile?.level;
@@ -181,6 +183,68 @@ function EquipoInfo({ e }: { e: Equipo }) {
     </View>
   );
 }
+type Avisos = {
+  avisos: Recordatorios;
+  cambiarAvisos: (activar: boolean) => Promise<void>;
+};
+function AvisosCuota({
+  avisos,
+  cambiarAvisos,
+  inicio = false,
+}: Avisos & { inicio?: boolean }) {
+  const t = useTheme();
+  const [busy, wait] = useState(false);
+  function cambiar(activar: boolean) {
+    wait(true);
+    void cambiarAvisos(activar).finally(() => wait(false));
+  }
+  if (avisos === "no-disponible") return null;
+  return (
+    <Card>
+      <View style={row}>
+        <Bell color={t.blue} size={22} />
+        <T bold size={16} style={{ flex: 1 }}>
+          {inicio ? "¿Te recordamos tus cuotas?" : "Recordatorios de cuota"}
+        </T>
+      </View>
+      <T color={t.sub} style={{ lineHeight: 21 }}>
+        {avisos === "activos"
+          ? "Están activos. Te avisamos unos días antes de cada cuota y el día que vence."
+          : avisos === "bloqueados"
+            ? "El teléfono tiene apagadas las notificaciones de KrediMax. Actívalas en los ajustes para recibirlos."
+            : "Te avisamos en este teléfono unos días antes de cada cuota y el día que vence. El aviso no muestra montos."}
+      </T>
+      {avisos === "activos" ? (
+        <Button
+          label="Apagar recordatorios"
+          tone="soft"
+          busy={busy}
+          onPress={() => cambiar(false)}
+        />
+      ) : avisos === "bloqueados" ? (
+        <Button
+          label="Abrir ajustes"
+          tone="soft"
+          onPress={() => void Linking.openSettings()}
+        />
+      ) : (
+        <Button
+          label="Activar recordatorios"
+          busy={busy}
+          onPress={() => cambiar(true)}
+        />
+      )}
+      {inicio && (
+        <Button
+          label="Ahora no"
+          tone="plain"
+          disabled={busy}
+          onPress={() => cambiar(false)}
+        />
+      )}
+    </Card>
+  );
+}
 type Props = { r: Resumen; hoy: string; pay: (id: string) => void };
 export function Inicio({
   r,
@@ -189,7 +253,9 @@ export function Inicio({
   all,
   quote,
   abono,
-}: { all: () => void; quote: Quote; abono: Abono } & Props) {
+  avisos,
+  cambiarAvisos,
+}: { all: () => void; quote: Quote; abono: Abono } & Props & Avisos) {
   const t = useTheme();
   return (
     <>
@@ -199,6 +265,9 @@ export function Inicio({
         </T>
         <Nivel r={r} />
       </View>
+      {avisos === "preguntar" && pendientes(r.loans).length > 0 ? (
+        <AvisosCuota avisos={avisos} cambiarAvisos={cambiarAvisos} inicio />
+      ) : null}
       <Calendario
         equipos={r.loans}
         hoy={hoy}
@@ -853,11 +922,13 @@ export function Perfil({
   r,
   change,
   logout,
+  avisos,
+  cambiarAvisos,
 }: {
   r: Resumen;
   change: () => void;
   logout: () => void;
-}) {
+} & Avisos) {
   const t = useTheme(),
     p = r.profile;
   return (
@@ -910,6 +981,7 @@ export function Perfil({
         )}
       </Card>
       <MiNivel r={r} />
+      <AvisosCuota avisos={avisos} cambiarAvisos={cambiarAvisos} />
       <Button
         tone="soft"
         icon={LockKeyhole}

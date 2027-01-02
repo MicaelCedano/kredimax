@@ -14,6 +14,15 @@ module.exports = {
         backgroundColor: "#12294B",
       },
     },
-    plugins: ["expo-secure-store", "expo-sharing", "expo-font"],
+    plugins: [
+      "expo-secure-store",
+      "expo-sharing",
+      "expo-font",
+      "expo-background-task",
+      [
+        "expo-notifications",
+        { icon: "./assets/notification-icon.png", color: "#1456DE" },
+      ],
+    ],
   },
 };
