@@ -7,9 +7,11 @@ import { getTenantAccess } from "@/lib/security/tenant-access";
 import type { PreservedFormState } from "@/components/forms/preserved-action-form";
 import { handoverFields, handoverProfileSchema } from "@/modules/financing/handover-requirements";
 import { loadHandoverContext } from "@/modules/financing/handover-context.server";
+import { isCompanyPhone } from "@/lib/validation/company-phone";
 
 export async function completeHandoverProfile(_previous: PreservedFormState, formData: FormData): Promise<PreservedFormState> {
   const applicationId = String(formData.get("applicationId") ?? "");
+  if (isCompanyPhone(String(formData.get("phone") ?? ""))) return { state: "company-phone" };
   const parsed = handoverProfileSchema.safeParse(Object.fromEntries(handoverFields.map(({ key }) => [key, String(formData.get(key) ?? "")])));
   if (!z.string().uuid().safeParse(applicationId).success || !parsed.success) return { state: "invalid" };
   if (formData.get("referenceConsent") !== "on") return { state: "reference-consent-required" };

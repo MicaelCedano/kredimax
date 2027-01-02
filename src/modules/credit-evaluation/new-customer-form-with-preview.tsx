@@ -10,6 +10,7 @@ import { PreservedActionForm } from "@/components/forms/preserved-action-form";
 import { formatDop } from "@/lib/format-money";
 import { formatIdentityInput } from "@/modules/financing/input-format";
 import { createCustomer } from "@/modules/customers/actions";
+import { COMPANY_PHONE_MESSAGE } from "@/lib/validation/company-phone";
 import {
   DEFAULT_CREDIT_POLICY_SETTINGS,
   EMPTY_PAYMENT_HISTORY,
@@ -100,6 +101,7 @@ export function NewCustomerFormWithPreview({
       messages={{
         invalid: "Revisa los datos del cliente; los campos se conservaron.",
         duplicate: "Ya existe un cliente con ese documento. Verifica la cédula.",
+        "company-phone": COMPANY_PHONE_MESSAGE,
         "save-error": "No se pudo guardar. Tus datos siguen en el formulario.",
         "branch-required": "Selecciona una sucursal disponible.",
         forbidden: "No tienes permiso para guardar en esa sucursal.",

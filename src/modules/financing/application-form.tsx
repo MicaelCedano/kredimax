@@ -37,6 +37,7 @@ import { FinancingPeriodSelector } from "@/modules/financing/period-selector";
 import { RecoverySummary } from "@/modules/financing/recovery-summary";
 import { firstPaymentDate } from "@/modules/financing/schedule-dates";
 import { formatIdentityInput, formatInputElement, formatMoneyInput, formatPhoneInput, normalizeMoneyInput, REFERENCE_RELATIONSHIPS, uppercaseCustomerName } from "@/modules/financing/input-format";
+import { COMPANY_PHONE_EXISTING_MESSAGE, COMPANY_PHONE_MESSAGE } from "@/lib/validation/company-phone";
 
 type CustomerOption = {
   id: string;
@@ -79,6 +80,8 @@ const applicationErrorMessages: Record<string, string> = {
   "customer-document-invalid": "Revisa el archivo de la cédula.",
   "application-drive-upload-failed": "No se pudieron guardar los archivos. Vuelve a intentarlo.",
   "invalid-customer": "Revisa el nombre y los datos del cliente.",
+  "company-phone": COMPANY_PHONE_MESSAGE,
+  "company-phone-existing": COMPANY_PHONE_EXISTING_MESSAGE,
   "customer-not-found": "El cliente seleccionado ya no está disponible. Búscalo de nuevo.",
   "branch-required": "Selecciona una sucursal válida.",
   "customer-branch-mismatch": "La sucursal debe coincidir con la asignada al cliente.",

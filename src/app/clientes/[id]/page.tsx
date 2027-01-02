@@ -29,6 +29,7 @@ import { getTenantAccess } from "@/lib/security/tenant-access";
 import { NoticeWhatsapp } from "@/modules/notices/notice-whatsapp";
 import { loadNoticeData } from "@/modules/notices/data.server";
 import { updateCustomer } from "@/modules/customers/actions";
+import { COMPANY_PHONE_MESSAGE } from "@/lib/validation/company-phone";
 import { CreditProfilePanel } from "@/modules/credit-evaluation/credit-profile-panel";
 import { evaluateCustomerFile, resolveCustomerFile } from "@/modules/credit-evaluation/customer-evaluation";
 import {
@@ -331,6 +332,7 @@ export default async function CustomerDetailPage({
               className="mt-6 space-y-6"
               messages={{
                 invalid: "Revisa los campos; los cambios se conservaron.",
+                "company-phone": COMPANY_PHONE_MESSAGE,
                 "save-error":
                   "No se pudieron guardar los cambios. Tus datos siguen en el formulario.",
                 "not-found": "El expediente ya no está disponible.",

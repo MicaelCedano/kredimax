@@ -7,6 +7,7 @@ import { getTenantAccess } from "@/lib/security/tenant-access";
 import { computeAndPersistCustomerEvaluation } from "@/modules/credit-evaluation/service";
 
 import { formatIdentityInput } from "@/modules/financing/input-format";
+import { isCompanyPhone } from "@/lib/validation/company-phone";
 
 const optionalText = (max: number) => z.string().trim().max(max).transform((value) => value || null);
 const optionalEmail = z.string().trim().max(200).toLowerCase().refine((value) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "Correo electrónico inválido").transform((value) => value || null);
@@ -113,6 +114,7 @@ export async function createCustomer(_previousState: CustomerActionState, formDa
 
   const parsed = customerValues(formData);
   if (!parsed.success) return { state: "invalid" };
+  if (isCompanyPhone(parsed.data.phone)) return { state: "company-phone" };
   const canChooseAnyBranch = access.membership.role === "tenant_admin";
   const branchId = canChooseAnyBranch ? parsed.data.branchId ?? "" : access.membership.branch_id ?? parsed.data.branchId ?? "";
   if (!z.string().uuid().safeParse(branchId).success || (!canChooseAnyBranch && access.membership.branch_id && parsed.data.branchId !== access.membership.branch_id)) return { state: "branch-required" };
@@ -181,6 +183,7 @@ export async function updateCustomer(_previousState: CustomerActionState, formDa
   const id = String(formData.get("id") ?? "");
   const parsed = customerValues(formData);
   if (!z.string().uuid().safeParse(id).success || !parsed.success) return { state: "invalid" };
+  if (isCompanyPhone(parsed.data.phone)) return { state: "company-phone" };
   const { data: target, error: targetError } = await access.supabase.from("customers")
     .select("branch_id,financial_data_consent_at").eq("id", id).eq("tenant_id", access.membership.tenant_id).maybeSingle();
   if (targetError) return { state: "save-error" };
