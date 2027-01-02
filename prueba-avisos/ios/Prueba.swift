@@ -21,13 +21,13 @@ final class Prueba: XCTestCase {
     app.launch()
     _ = con("Entra a tu cuenta", en: app, segundos: 90)
     app.textFields["Cédula"].tap(); app.textFields["Cédula"].typeText("00000000000")
-    app.secureTextFields["Clave"].tap(); app.secureTextFields["Clave"].typeText("prueba")
+    app.secureTextFields["Clave"].tap(); app.secureTextFields["Clave"].typeText("prueba\n"); sleep(1) // el teclado tapa Entrar
     app.buttons["Entrar"].tap()
-    let ahoraNo = sistema.buttons["Not Now"]
+    let ahoraNo = sistema.buttons.matching(NSPredicate(format: "label IN {'Not Now', 'Ahora no'}")).firstMatch
     if ahoraNo.waitForExistence(timeout: 5) { ahoraNo.tap() }
     _ = con("¿Te recordamos tus cuotas?", en: app); foto("1-inicio")
     app.buttons["Activar recordatorios"].tap()
-    let permitir = sistema.buttons["Allow"]
+    let permitir = sistema.buttons.matching(NSPredicate(format: "label IN {'Allow', 'Permitir'}")).firstMatch
     XCTAssertTrue(permitir.waitForExistence(timeout: 20), "no pide el permiso"); foto("2-permiso")
     permitir.tap(); sleep(4)
     XCTAssertFalse(app.buttons["Ahora no"].exists, "la tarjeta sigue en Inicio")

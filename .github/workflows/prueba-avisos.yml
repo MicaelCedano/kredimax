@@ -160,7 +160,7 @@ jobs:
           cd "$RUNNER_TEMP/ui"
           xcodebuild build-for-testing -project Prueba.xcodeproj -scheme Prueba -destination "id=$udid" -derivedDataPath dd > build.log 2>&1 || { grep -E "error" build.log; tail -30 build.log; exit 1; }
           prueba() { xcodebuild test-without-building -project Prueba.xcodeproj -scheme Prueba -destination "id=$udid" -derivedDataPath dd -only-testing:"Prueba/Prueba/$1" > "/tmp/capturas-ios/$1.log" 2>&1 \
-            && echo "BIEN $1" || { echo "FALLA $1"; grep -vE "^\s*$" "/tmp/capturas-ios/$1.log" | tail -60; exit 1; }; }
+            && echo "BIEN $1" || { echo "FALLA $1"; grep -vE "^\s*$" "/tmp/capturas-ios/$1.log" | grep -E "error:|    t = " | tail -40; exit 1; }; }
           revisar() { python3 "$GITHUB_WORKSPACE/prueba-avisos/ios/revisar.py" "$@"; }
           prueba test1Activar; revisar activos "$vence"
           prueba test2SalenConLaAppCerrada
