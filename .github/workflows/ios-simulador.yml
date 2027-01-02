@@ -1,7 +1,7 @@
 name: iPhone (compilar y abrir en el simulador)
 
 # Comprueba que Kredimax ADM y KrediMax (clientes) compilan para iPhone y abren sin cerrarse.
-# No necesita cuenta de Apple: sale sin firma, así que solo sirve en el simulador y no se reparte.
+# No necesita cuenta de Apple: sale con firma local, así que solo sirve en el simulador y no se reparte.
 # También arma el APK de Android para confirmar que sigue compilando; no lo publica.
 on:
   workflow_dispatch:
@@ -50,13 +50,14 @@ jobs:
       - run: xcodebuild -version && pod install
         working-directory: ${{ matrix.dir }}/ios
       - name: Compilar para el simulador
+        # Firma local (-), sin cuenta: sin ninguna firma iOS no deja usar el llavero, donde se guarda la sesión.
         working-directory: ${{ matrix.dir }}/ios
         run: |
           set -o pipefail
           workspace=$(ls -d *.xcworkspace)
           xcodebuild -workspace "$workspace" -scheme "${workspace%.xcworkspace}" -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
-            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/xcodebuild.log" 2>&1 \
+            ARCHS=arm64 CODE_SIGN_IDENTITY=- build > "$RUNNER_TEMP/xcodebuild.log" 2>&1 \
             || { grep -nE 'error:|BUILD FAILED' "$RUNNER_TEMP/xcodebuild.log" | head -40; tail -40 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
       - name: Revisar la configuración de la app
         run: |
@@ -90,6 +91,8 @@ jobs:
           SWIFT
           swift "$RUNNER_TEMP/leer.swift" "$RUNNER_TEMP/${{ matrix.app }}.png" | tee "$RUNNER_TEMP/pantalla.txt"
           grep -qi "${{ matrix.texto }}" "$RUNNER_TEMP/pantalla.txt"
+          # Sin sesión guardada no debe salir ningún error al abrir.
+          ! grep -qiE "no pudimos|no se pudo" "$RUNNER_TEMP/pantalla.txt"
       - if: always()
         uses: actions/upload-artifact@v4
         with:

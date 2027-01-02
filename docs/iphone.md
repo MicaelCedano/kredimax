@@ -15,7 +15,7 @@ Los avisos al instante necesitan la clave de avisos (APNs) de la cuenta de Apple
 
 ## Comprobar que compilan
 
-El flujo **iPhone (compilar y abrir en el simulador)** corre en cada PR que toca las apps. No usa cuenta de Apple y su resultado no se puede instalar en un iPhone. Con el repositorio privado solo corre a mano, porque los minutos de macOS se cobran.
+El flujo **iPhone (compilar y abrir en el simulador)** corre en cada PR que toca las apps. No usa cuenta de Apple, y su resultado no se puede instalar en un iPhone. Con el repositorio privado solo corre a mano, porque los minutos de macOS se cobran.
 
 ## Repartir con TestFlight (pendiente)
 
