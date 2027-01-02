@@ -4,6 +4,13 @@ import * as Sharing from "expo-sharing";
 import { Linking, Platform } from "react-native";
 import { ErrorPortal } from "./api";
 const key = "kredimax.v2.session";
+/**
+ * iPhone: la revisión en segundo plano corre con el teléfono bloqueado y sin esto no podría leer la sesión.
+ * Android lo ignora.
+ */
+export const LEGIBLE_BLOQUEADO: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+};
 // La vista previa web solo mantiene la sesión en memoria.
 export const session = {
   read: () =>
@@ -13,7 +20,7 @@ export const session = {
   save: (token: string) =>
     Platform.OS === "web"
       ? Promise.resolve()
-      : SecureStore.setItemAsync(key, token),
+      : SecureStore.setItemAsync(key, token, LEGIBLE_BLOQUEADO),
   clear: () =>
     Platform.OS === "web"
       ? Promise.resolve()

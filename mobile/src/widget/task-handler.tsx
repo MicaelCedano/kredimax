@@ -1,4 +1,4 @@
-import { requestWidgetUpdate, type WidgetTaskHandlerProps } from "react-native-android-widget";
+import { registerWidgetTaskHandler, requestWidgetUpdate, type WidgetTaskHandlerProps } from "react-native-android-widget";
 import { ApiError, bootstrap, fetchEarnings, type Earnings } from "../api";
 import { loadWidgetData, saveWidgetData } from "../storage";
 import { EarningsWidget } from "./EarningsWidget";
@@ -24,13 +24,15 @@ async function loadContent(): Promise<WidgetContent> {
   }
 }
 
-export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
+async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   if (props.widgetAction === "WIDGET_DELETED") return;
   const { width, height } = props.widgetInfo;
   const content = await loadContent();
   try { props.renderWidget(<EarningsWidget {...content} width={width} height={height} />); }
   catch { props.renderWidget(<EarningsWidget message="Toca para abrir Kredimax ADM." width={width} height={height} />); }
 }
+
+export function registerEarningsWidget() { registerWidgetTaskHandler(widgetTaskHandler); }
 
 /** Vuelve a dibujar el widget ya: al entrar o abrir la app, y al cerrar sesión para no dejar cifras en la pantalla de inicio. */
 export async function refreshEarningsWidget() {

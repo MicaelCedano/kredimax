@@ -18,8 +18,17 @@ module.exports = {
       adaptiveIcon: { foregroundImage: "./assets/icon.png", backgroundColor: "#12294B" },
       ...(hasGoogleServices ? { googleServicesFile: "./google-services.json" } : {}),
     },
+    ios: {
+      bundleIdentifier: "com.kredimax.solicitudes",
+      // TestFlight exige que cada subida tenga un número mayor que la anterior.
+      buildNumber: String(Number(process.env.APP_BUILD) || 1),
+      supportsTablet: true,
+      // Solo usa HTTPS, que Apple exime del trámite de cifrado.
+      config: { usesNonExemptEncryption: false },
+      infoPlist: { CFBundleDevelopmentRegion: "es" },
+    },
     plugins: [
-      "expo-secure-store",
+      ["expo-secure-store", { faceIDPermission: "Kredimax ADM puede usar Face ID para proteger tu sesión." }],
       "expo-background-task",
       ["react-native-android-widget", {
         widgets: [{
@@ -30,7 +39,8 @@ module.exports = {
           previewImage: "./assets/widget-preview.png", resizeMode: "horizontal|vertical", updatePeriodMillis: 1800000,
         }],
       }],
-      ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#006BE0" }],
+      // En iPhone los avisos son locales, como en Android: sin push remoto no hace falta la clave de avisos de Apple.
+      ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#006BE0", enableRemoteNotifications: false }],
     ],
     extra: {
       // Dirección del servidor Kredimax. Se puede cambiar en la pantalla de acceso sin recompilar.

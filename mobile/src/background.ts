@@ -4,9 +4,11 @@ import * as SecureStore from "expo-secure-store";
 import * as TaskManager from "expo-task-manager";
 import { bootstrap, fetchApplications, type ApplicationSummary } from "./api";
 import { money } from "./format";
+import { READABLE_LOCKED } from "./storage";
 
 // Sin Firebase: Android despierta la app cada ~15 min (WorkManager) para revisar solicitudes nuevas
 // y mostrar una notificación local. Android puede espaciar más las revisiones si ahorra batería.
+// En iPhone el sistema decide cuándo despertarla: puede tardar horas y no lo hace si el usuario cerró la app.
 export const CHECK_TASK = "kredimax-check-applications";
 const SEEN_KEY = "kredimax.lastSeen";
 export const CHANNEL_ID = "solicitudes";
@@ -21,8 +23,8 @@ export async function ensureChannel() {
 export async function markSeen(items: ApplicationSummary[]) {
   const newest = items.reduce((max, item) => Math.max(max, Date.parse(item.createdAt) || 0), 0);
   const current = Number(await SecureStore.getItemAsync(SEEN_KEY).catch(() => null)) || 0;
-  if (newest > current) await SecureStore.setItemAsync(SEEN_KEY, String(newest));
-  else if (!current) await SecureStore.setItemAsync(SEEN_KEY, String(Date.now()));
+  if (newest > current) await SecureStore.setItemAsync(SEEN_KEY, String(newest), READABLE_LOCKED);
+  else if (!current) await SecureStore.setItemAsync(SEEN_KEY, String(Date.now()), READABLE_LOCKED);
 }
 export async function resetSeen() { await SecureStore.deleteItemAsync(SEEN_KEY).catch(() => undefined); }
 
