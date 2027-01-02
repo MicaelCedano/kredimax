@@ -21,6 +21,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx eslint src/lib/portal tests/portal-session-renewal.test.ts
   apk:
+    if: ${{ !contains(github.event.head_commit.message, 'solo iphone') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -161,7 +162,7 @@ jobs:
           cd "$RUNNER_TEMP/ui"
           xcodebuild build-for-testing -project Prueba.xcodeproj -scheme Prueba -destination "id=$udid" -derivedDataPath dd > build.log 2>&1 || { grep -E "error" build.log; tail -30 build.log; exit 1; }
           prueba() { xcodebuild test-without-building -project Prueba.xcodeproj -scheme Prueba -destination "id=$udid" -derivedDataPath dd -only-testing:"Prueba/Prueba/$1" > "/tmp/capturas-ios/$1.log" 2>&1 \
-            && echo "BIEN $1" || { echo "FALLA $1"; grep -vE "^\s*$" "/tmp/capturas-ios/$1.log" | grep -E "error:|    t = " | tail -40; exit 1; }; }
+            && echo "BIEN $1" || { echo "FALLA $1"; grep -vE "^\s*$" "/tmp/capturas-ios/$1.log" | grep -E "error:|VISTO"; cat /tmp/capturas-ios/servidor.log; exit 1; }; }
           revisar() { python3 "$GITHUB_WORKSPACE/prueba-avisos/ios/revisar.py" "$@"; }
           prueba test1Activar; revisar activos "$vence"
           prueba test2SalenConLaAppCerrada

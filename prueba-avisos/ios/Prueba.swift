@@ -12,7 +12,8 @@ final class Prueba: XCTestCase {
   }
   func con(_ texto: String, en lugar: XCUIApplication, segundos: TimeInterval = 40) -> XCUIElement {
     let e = lugar.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", texto)).firstMatch
-    if !e.waitForExistence(timeout: segundos) { foto("falta-" + texto.prefix(12).replacingOccurrences(of: " ", with: "_")); print(lugar.debugDescription) }
+    if !e.waitForExistence(timeout: segundos) { foto("falta-" + texto.prefix(12).replacingOccurrences(of: " ", with: "_")); 
+      for donde in [app, sistema] { print("VISTO " + donde.descendants(matching: .any).allElementsBoundByIndex.prefix(150).map { "\($0.elementType.rawValue):\($0.label)" }.filter { !$0.hasSuffix(":") }.joined(separator: " | ")) } }
     XCTAssertTrue(e.exists, "no aparece: \(texto)")
     return e
   }
