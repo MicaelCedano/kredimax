@@ -1,6 +1,7 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isoDateInTimeZone } from "@/lib/business-date";
+import { customerPaymentMoment } from "@/modules/payments/paid-on";
 
 export type PortalInstallment = { sequence: number; dueDate: string; due: number; paid: number; remaining: number; state: "paid" | "overdue" | "pending" | "partial" };
 export type PortalLoan = {
@@ -34,7 +35,7 @@ export async function loadPortalData(customerId: string, tenantId: string): Prom
     admin.from("devices").select("id,brand,model").eq("tenant_id", tenantId).in("id", loans.map((loan) => loan.device_id)),
     admin.from("credit_contracts").select("id,contract_number").eq("tenant_id", tenantId).in("id", loans.map((loan) => loan.contract_id)),
     admin.from("installments").select("loan_id,sequence,due_date,amount_due,amount_paid,status").eq("tenant_id", tenantId).in("loan_id", loanIds).order("sequence").limit(5000),
-    admin.from("payments").select("id,loan_id,amount,received_at,payment_method,receipt_number").eq("tenant_id", tenantId).in("loan_id", loanIds).is("reversed_at", null).order("received_at", { ascending: false }).limit(200),
+    admin.from("payments").select("id,loan_id,amount,received_at,paid_on,payment_method,receipt_number").eq("tenant_id", tenantId).in("loan_id", loanIds).is("reversed_at", null).order("received_at", { ascending: false }).limit(200),
     admin.from("late_fees").select("amount,amount_paid,waived_amount,status").eq("tenant_id", tenantId).in("loan_id", loanIds).eq("status", "open"),
   ]);
   // Nunca mostrar saldo cero si falló una consulta financiera.
@@ -73,7 +74,7 @@ export async function loadPortalData(customerId: string, tenantId: string): Prom
   const lateFees = money((fees.data ?? []).reduce((s, f) => s + Math.max(0, num(f.amount) - num(f.amount_paid) - num(f.waived_amount)), 0));
   return {
     loans: result,
-    payments: (payments.data ?? []).map((p) => ({ id: p.id, amount: num(p.amount), receivedAt: p.received_at, method: p.payment_method, receipt: p.receipt_number })),
+    payments: (payments.data ?? []).map((p) => ({ id: p.id, amount: num(p.amount), receivedAt: customerPaymentMoment(p.received_at, p.paid_on), method: p.payment_method, receipt: p.receipt_number })),
     remaining: money(remainingTotal + lateFees), lateFees, overdueAmount: money(overdueAmount), overdueCount, next,
   };
 }

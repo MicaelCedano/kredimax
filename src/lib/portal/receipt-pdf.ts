@@ -43,7 +43,7 @@ export async function buildReceiptPdf(r: PortalReceipt): Promise<Uint8Array> {
   y -= 24;
 
   const rows: [string, string][] = [
-    ["Cliente", r.customerName], ["Cédula", r.cedula || "No registrada"], ["Fecha del pago", paidDate(r.paidAt)],
+    ["Cliente", r.customerName], ["Cédula", r.cedula || "No registrada"], ...(r.paidOn ? [["Fecha del pago", longDate(r.paidOn)], ["Registrado el", paidDate(r.paidAt)]] as [string, string][] : [["Fecha del pago", paidDate(r.paidAt)]] as [string, string][]),
     ["Método", methodLabels[r.method] ?? r.method], ["Referencia", r.reference || "Sin referencia"],
     ["Contrato", r.contractNumber ?? "-"], ["Equipo", r.device],
   ];

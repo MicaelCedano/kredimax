@@ -55,7 +55,7 @@ try{try{await sql.begin(async tx=>{
   const [{result}]=await tx`SELECT public.tenant_receipt_page(${tenant}) AS result`;assert.ok(result.rows.every(x=>x.hasEvidence));
   await reject(sp=>sp`UPDATE public.payment_evidence SET image_data=${changed} WHERE payment_id=${payment}`,'42501');
   await reject(sp=>sp`DELETE FROM public.payment_evidence WHERE payment_id=${payment}`,'42501');
-  for(const signature of ['public.record_loan_payment(uuid,numeric,uuid,text,text)','app_private.record_loan_payment(uuid,numeric,uuid,text,text)','public.activate_approved_loan(uuid,text,text,uuid,text,boolean,date)','app_private.activate_approved_loan(uuid,text,text,uuid,text,boolean,date)'])assert.equal((await tx`SELECT has_function_privilege('authenticated',${signature},'EXECUTE') AS allowed`)[0].allowed,false);
+  for(const signature of ['public.record_loan_payment(uuid,numeric,uuid,text,text)','app_private.record_loan_payment(uuid,numeric,uuid,text,text,date)','public.activate_approved_loan(uuid,text,text,uuid,text,boolean,date)','app_private.activate_approved_loan(uuid,text,text,uuid,text,boolean,date)'])assert.equal((await tx`SELECT has_function_privilege('authenticated',${signature},'EXECUTE') AS allowed`)[0].allowed,false);
   await tx`SELECT public.reverse_loan_payment(${payment},'Evidence retention test')`;
   assert.equal((await tx`SELECT image_sha256 FROM public.payment_evidence WHERE payment_id=${payment}`)[0].image_sha256,stored.image_sha256);
   await asUser(reader);assert.equal((await tx`SELECT payment_id FROM public.payment_evidence WHERE tenant_id=${tenant}`).length,3);await reject(sp=>record(sp,'cash',image,true),'42501');

@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
 import { decimalToCents, formatDop, formatDopCents } from "@/lib/format-money";
 import { getTenantAccess } from "@/lib/security/tenant-access";
+import { formatPaidOn } from "@/modules/payments/paid-on";
 
 const dateTime = new Intl.DateTimeFormat("es-DO", { dateStyle: "long", timeStyle: "short", timeZone: "America/Santo_Domingo" });
 const methodLabels: Record<string, string> = { cash: "Efectivo", bank_transfer: "Transferencia bancaria", card: "Tarjeta", other: "Otro", unspecified: "No especificado" };
@@ -17,7 +18,7 @@ export default async function PaymentReceiptPage({ params }: { params: Promise<{
   }
   const tenantId = access.membership.tenant_id;
   const { data: payment, error: paymentError } = await access.supabase.from("payments")
-    .select("id,receipt_number,loan_id,amount,currency,received_at,payment_method,reference,payment_type,reversed_at,reversal_reason")
+    .select("id,receipt_number,loan_id,amount,currency,received_at,paid_on,payment_method,reference,payment_type,reversed_at,reversal_reason")
     .eq("tenant_id", tenantId).eq("id", paymentId).maybeSingle();
   if (paymentError || !payment) notFound();
 
@@ -62,7 +63,8 @@ export default async function PaymentReceiptPage({ params }: { params: Promise<{
       <dl className="grid gap-x-6 gap-y-4 border-b border-line py-5 text-sm sm:grid-cols-2">
         <div><dt className="text-xs text-muted">Cliente</dt><dd className="mt-1 font-semibold text-ink">{customerResult.data.full_name}</dd></div>
         <div><dt className="text-xs text-muted">Documento</dt><dd className="mt-1 font-medium">{customerResult.data.identity_number ?? "No registrado"}</dd></div>
-        <div><dt className="text-xs text-muted">Fecha de recepción</dt><dd className="mt-1 font-medium">{dateTime.format(new Date(payment.received_at))}</dd></div>
+        {payment.paid_on && <div><dt className="text-xs text-muted">Fecha en que pagó</dt><dd className="mt-1 font-semibold text-ink">{formatPaidOn(payment.paid_on)}</dd></div>}
+        <div><dt className="text-xs text-muted">{payment.paid_on ? "Registrado el" : "Fecha de recepción"}</dt><dd className="mt-1 font-medium">{dateTime.format(new Date(payment.received_at))}</dd></div>
         <div><dt className="text-xs text-muted">Método</dt><dd className="mt-1 font-medium">{methodLabels[payment.payment_method] ?? payment.payment_method}</dd></div>
         <div><dt className="text-xs text-muted">Referencia</dt><dd className="mt-1 font-medium">{payment.reference ?? "Sin referencia"}</dd></div>
         <div><dt className="text-xs text-muted">Folio</dt><dd className="mt-1 break-all font-mono text-xs">{payment.id}</dd></div>

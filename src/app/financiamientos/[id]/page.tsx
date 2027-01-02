@@ -7,6 +7,7 @@ import { getContractBreakdownBySequence, quoteComponentCents } from "@/lib/contr
 import { getTenantAccess } from "@/lib/security/tenant-access";
 import { NoticeWhatsapp } from "@/modules/notices/notice-whatsapp";
 import { loadNoticeData } from "@/modules/notices/data.server";
+import { formatPaidOn } from "@/modules/payments/paid-on";
 
 const businessDateTime = new Intl.DateTimeFormat("es-DO", {
   dateStyle: "medium", timeStyle: "short", timeZone: "America/Santo_Domingo",
@@ -30,7 +31,7 @@ export default async function LoanStatementPage({ params }: { params: Promise<{ 
   let paymentError: unknown = null;
   for (let offset = 0; ; offset += pageSize) {
     const page = await access.supabase.from("payments")
-      .select("id,amount,received_at,payment_method,reference,payment_type,reversed_at")
+      .select("id,amount,received_at,paid_on,payment_method,reference,payment_type,reversed_at")
       .eq("tenant_id", tenantId).eq("loan_id", loan.id)
       .order("received_at", { ascending: true }).order("id", { ascending: true })
       .range(offset, offset + pageSize - 1);
@@ -60,7 +61,7 @@ export default async function LoanStatementPage({ params }: { params: Promise<{ 
   await access.supabase.rpc("refresh_late_fees", { p_tenant_id: tenantId });
   const lateFeeResult = await access.supabase.from("late_fees")
     .select("id,installment_id,base_amount,amount,amount_paid,waived_amount,status,percent,grace_days,assessed_on,waived_reason,days_late")
-    .eq("tenant_id", tenantId).eq("loan_id", loan.id).order("assessed_on", { ascending: true }).limit(500);
+    .eq("tenant_id", tenantId).eq("loan_id", loan.id).gt("amount", 0).order("assessed_on", { ascending: true }).limit(500);
   const [customerResult, contractResult, installmentResult, paymentResult] = await Promise.all([
     access.supabase.from("customers").select("full_name,identity_number,phone").eq("tenant_id", tenantId).eq("id", loan.customer_id).maybeSingle(),
     access.supabase.from("credit_contracts").select("contract_number,terms").eq("tenant_id", tenantId).eq("id", loan.contract_id).maybeSingle(),
@@ -94,7 +95,7 @@ export default async function LoanStatementPage({ params }: { params: Promise<{ 
   const movements = payments.flatMap((payment) => {
     const receipt = {
       id: `${payment.id}-received`, at: payment.received_at,
-      label: payment.payment_type === "down_payment" ? "Pago inicial recibido" : "Pago recibido",
+      label: payment.payment_type === "down_payment" ? "Pago inicial recibido" : payment.paid_on ? `Pago recibido, pagó el ${formatPaidOn(payment.paid_on)}` : "Pago recibido",
       amount: decimalToCents(payment.amount), method: payment.payment_method,
       reference: payment.reference, paymentId: payment.id, reversed: Boolean(payment.reversed_at),
     };
