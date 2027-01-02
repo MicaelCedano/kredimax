@@ -4,19 +4,22 @@ import * as SecureStore from "expo-secure-store";
 import * as TaskManager from "expo-task-manager";
 import { Platform } from "react-native";
 import { api } from "./api";
-import { session } from "./device";
+import { LEGIBLE_BLOQUEADO, session } from "./device";
 import {
   avisados,
   avisos,
   avisoVigente,
+  programados,
   type Enviados,
   type Resumen,
 } from "./model";
 
-// Recordatorios de cuota sin Firebase: el sistema despierta la app cada pocas horas, la app pregunta al
-// servidor qué cuotas siguen sin saldar y solo entonces muestra el aviso. No se dejan avisos puestos para
-// días después: si el cliente paga y el teléfono no lo sabe, le recordaría algo ya pagado. La única espera
-// es la de la noche, hasta las 8 a. m. Si no se puede consultar el servidor, no se avisa.
+// Recordatorios de cuota sin Firebase ni push.
+// Android despierta la app cada pocas horas: pregunta al servidor qué cuotas siguen sin saldar y solo entonces
+// avisa. No deja avisos puestos para días después, porque le recordaría algo ya pagado a quien pagó sin que el
+// teléfono se entere. La única espera es la de la noche, hasta las 8 a. m. Sin servidor no avisa.
+// iPhone despierta la app cuando quiere, o nunca. Ahí los avisos sí quedan puestos con fecha, con un texto que
+// no afirma que deba, y se rehacen cada vez que la app se abre o el sistema la despierta.
 const TAREA = "kredimax-recordar-cuotas";
 const CANAL = "cuotas";
 const ELECCION = "kredimax.v2.avisos";
@@ -84,7 +87,7 @@ async function aplicar(r: Resumen, mostrar: boolean) {
   await canal();
   const enEspera = (
     await Notifications.getAllScheduledNotificationsAsync()
-  ).map((n) => String(n.content.data?.vence));
+  ).flatMap((n) => (n.content.data?.keys as string[] | undefined) ?? []);
   await Notifications.cancelAllScheduledNotificationsAsync();
   for (const {
     request,
@@ -94,12 +97,17 @@ async function aplicar(r: Resumen, mostrar: boolean) {
       await Notifications.dismissNotificationAsync(request.identifier);
   }
   const enviados = avisados(await leerEnviados(), enEspera, now);
-  for (const a of avisos(r.loans, enviados, now)) {
+  const lista = Platform.OS === "ios" ? programados : avisos;
+  for (const a of lista(r.loans, enviados, now)) {
     // Con la app abierta ya está viendo sus cuotas; ese aviso queda para la próxima revisión.
     if (a.at === null && !mostrar) continue;
     await Notifications.scheduleNotificationAsync({
       identifier: a.id,
-      content: { title: a.title, body: a.body, data: { vence: a.vence } },
+      content: {
+        title: a.title,
+        body: a.body,
+        data: { vence: a.vence, keys: a.keys },
+      },
       trigger:
         a.at === null
           ? { channelId: CANAL }
@@ -111,7 +119,11 @@ async function aplicar(r: Resumen, mostrar: boolean) {
     });
     for (const key of a.keys) enviados[key] = a.at ?? now;
   }
-  await SecureStore.setItemAsync(ENVIADOS, JSON.stringify(enviados));
+  await SecureStore.setItemAsync(
+    ENVIADOS,
+    JSON.stringify(enviados),
+    LEGIBLE_BLOQUEADO,
+  );
 }
 
 async function registrar() {
@@ -138,15 +150,15 @@ export const recordatorios = {
     enFila(async () => {
       await canal(); // Android 13 solo muestra la pregunta del permiso si ya hay un canal.
       if (!(await permitido())) await Notifications.requestPermissionsAsync();
-      await SecureStore.setItemAsync(ELECCION, "si");
+      await SecureStore.setItemAsync(ELECCION, "si", LEGIBLE_BLOQUEADO);
       await registrar();
     }),
   apagar: () =>
     enFila(async () => {
-      await SecureStore.setItemAsync(ELECCION, "no");
+      await SecureStore.setItemAsync(ELECCION, "no", LEGIBLE_BLOQUEADO);
       await quitar();
     }),
-  /** Con datos recién cargados: retira lo que ya se pagó y deja puesto lo de mañana si es de noche. */
+  /** Con datos recién cargados: retira lo que ya se pagó y rehace lo que queda puesto para después. */
   async actualizar(r: Resumen) {
     if (!disponible) return;
     await enFila(async () => {

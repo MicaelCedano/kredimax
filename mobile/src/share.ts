@@ -25,15 +25,18 @@ ${tables.filter((table) => table.rows.length).map((table) => `${table.title ? `<
 ${(notes ?? []).map((note) => `<p class="m">${escape(note)}</p>`).join("")}</body></html>`;
 }
 
-/** Crea el PDF y abre el menú de Android para enviarlo por WhatsApp, guardarlo o imprimirlo. */
+// iPhone no aplica el margen de @page; Android ignora esta opción.
+const IOS_MARGINS = { top: 32, right: 32, bottom: 32, left: 32 };
+
+/** Crea el PDF y abre el menú de compartir para enviarlo por WhatsApp, guardarlo o imprimirlo. */
 export async function sharePdf(name: string, html: string) {
-  const { uri } = await Print.printToFileAsync({ html });
+  const { uri } = await Print.printToFileAsync({ html, margins: IOS_MARGINS });
   const target = new File(freshFolder(), `${fileName(name)}.pdf`);
   new File(uri).moveSync(target);
   await Sharing.shareAsync(target.uri, { mimeType: "application/pdf", dialogTitle: name });
 }
 
-/** Descarga un CSV con la sesión actual y abre el menú de Android para enviarlo o guardarlo. */
+/** Descarga un CSV con la sesión actual y abre el menú de compartir para enviarlo o guardarlo. */
 export async function shareCsv(source: () => FileSource, name: string) {
   const target = new File(freshFolder(), `${fileName(name)}.csv`);
   await withFreshSession(source, ({ uri, headers }) => File.downloadFileAsync(uri, target, { headers, idempotent: true }));

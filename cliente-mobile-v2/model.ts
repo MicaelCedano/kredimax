@@ -186,11 +186,15 @@ export function textoSobre(hex?: string) {
 const HORA = 3600000,
   ABRE = 8,
   CIERRA = 20,
-  DIAS_ANTES = 3;
+  DIAS_ANTES = 3,
+  DIAS_ADELANTE = 35; // alcanza la próxima cuota mensual
+/** Las 8 a. m. de ese día en RD, en milisegundos. */
+const alAbrir = (iso: string) =>
+  Date.parse(iso + "T00:00:00Z") + (ABRE + 4) * HORA;
 /** Avisos ya dados: clave de la cuota → momento en que salió (o saldrá). */
 export type Enviados = Record<string, number>;
 export type Aviso = {
-  /** Uno por fecha de vencimiento: el de "vence hoy" reemplaza en la pantalla al de días antes. */
+  /** En Android hay uno por vencimiento: el de "vence hoy" reemplaza en la pantalla al de días antes. */
   id: string;
   vence: string;
   title: string;
@@ -205,24 +209,21 @@ function momento(now: number) {
   if (hora >= ABRE && hora < CIERRA)
     return { at: null, hoy: diaRD(new Date(now)) };
   const hoy = diaRD(new Date(hora < ABRE ? now : now + 24 * HORA));
-  return { at: Date.parse(hoy + "T00:00:00Z") + (ABRE + 4) * HORA, hoy };
+  return { at: alAbrir(hoy), hoy };
 }
 const semana = "domingo lunes martes miércoles jueves viernes sábado".split(
   " ",
 );
+const diaYMes = (iso: string) =>
+  Number(iso.slice(8, 10)) +
+  " de " +
+  nombres[Number(iso.slice(5, 7)) - 1].toLowerCase();
 function cuando(iso: string, hoy: string) {
   const n = dias(iso, hoy);
   if (n === 0) return "hoy";
   if (n === 1) return "mañana";
   const d = new Date(iso + "T00:00:00Z");
-  return (
-    "el " +
-    semana[d.getUTCDay()] +
-    " " +
-    d.getUTCDate() +
-    " de " +
-    nombres[d.getUTCMonth()].toLowerCase()
-  );
+  return "el " + semana[d.getUTCDay()] + " " + diaYMes(iso);
 }
 /**
  * Avisos que tocan ahora: uno en los 3 días antes de vencer y otro el mismo día, por cuota sin saldar.
@@ -255,7 +256,50 @@ export function avisos(loans: Equipo[], enviados: Enviados, now: number) {
   });
 }
 /**
- * Lo ya avisado que sigue valiendo. Lo programado que aún no sale (`enEspera`, por fecha de vencimiento)
+ * Avisos para iPhone: quedan puestos a las 8 a. m. de 3 días antes y del día que vence, hasta 35 días adelante.
+ * Saldrán sin poder consultar el servidor. Por eso dicen la fecha de la cuota y no afirman que la deba.
+ */
+export function programados(loans: Equipo[], enviados: Enviados, now: number) {
+  const ahora = momento(now),
+    proxima = ahora.at ?? alAbrir(diaRD(new Date(now + 24 * HORA)));
+  const porId = new Map<string, Aviso>();
+  for (const { e, c } of pendientes(loans)) {
+    const vence = c.dueDate,
+      dia = alAbrir(vence);
+    if (dia <= now || dia > now + DIAS_ADELANTE * 24 * HORA) continue;
+    const antes = Math.max(dia - DIAS_ANTES * 24 * HORA, proxima);
+    for (const [tipo, at] of [
+      ["antes", antes],
+      ["hoy", dia],
+    ] as const) {
+      const key = [vence, tipo, e.id, c.sequence].join("|");
+      if ((tipo === "antes" && at >= dia) || enviados[key] !== undefined)
+        continue;
+      const id = "cuota-" + vence + "-" + tipo;
+      const keys = [...(porId.get(id)?.keys ?? []), key];
+      const una = keys.length === 1;
+      const d = semana[new Date(vence + "T00:00:00Z").getUTCDay()];
+      porId.set(id, {
+        id,
+        vence,
+        keys,
+        at,
+        title: "Recordatorio de cuota",
+        body:
+          (una ? "Tienes una cuota" : "Tienes " + keys.length + " cuotas") +
+          " con fecha " +
+          (tipo === "hoy" ? "de hoy, " : "del " + d + " ") +
+          diaYMes(vence) +
+          (una
+            ? ". Si ya la pagaste, no tienes que hacer nada."
+            : ". Si ya las pagaste, no tienes que hacer nada."),
+      });
+    }
+  }
+  return [...porId.values()];
+}
+/**
+ * Lo ya avisado que sigue valiendo. Lo programado que aún no sale (`enEspera`, por su clave)
  * se vuelve a decidir con los datos nuevos.
  */
 export function avisados(
@@ -266,9 +310,8 @@ export function avisados(
   const hoy = diaRD(new Date(now));
   return Object.fromEntries(
     Object.entries(enviados).filter(([key, at]) => {
-      const vence = key.slice(0, 10);
       // El teléfono puede sacar el aviso de las 8 unos minutos tarde: si sigue en espera, no ha salido.
-      return at <= now && vence >= hoy && !enEspera.includes(vence);
+      return at <= now && key.slice(0, 10) >= hoy && !enEspera.includes(key);
     }),
   );
 }

@@ -13,6 +13,7 @@ import {
   avisos,
   avisados,
   avisoVigente,
+  programados,
 } from "./model.ts";
 test("fecha de negocio y cambio de año", () => {
   assert.equal(diaRD(new Date("2027-01-01T03:59Z")), "2026-12-31");
@@ -151,15 +152,19 @@ test("lo programado para la mañana se decide otra vez: si pagó, no sale", () =
     despues = rd("2027-01-15T08:05");
   const lista = avisos([equipo("a", ["2027-01-15", 2000])], {}, noche);
   const enviados = marcar(lista, noche);
-  assert.deepEqual(avisados(enviados, ["2027-01-15"], madrugada), {});
+  assert.deepEqual(avisados(enviados, Object.keys(enviados), madrugada), {});
   const pagado = [equipo("a", ["2027-01-15", 0])];
   assert.deepEqual(
-    avisos(pagado, avisados(enviados, ["2027-01-15"], madrugada), madrugada),
+    avisos(
+      pagado,
+      avisados(enviados, Object.keys(enviados), madrugada),
+      madrugada,
+    ),
     [],
   );
   // A las 8:05 ya salió, salvo que el teléfono lo tenga todavía en espera.
   assert.deepEqual(avisados(enviados, [], despues), enviados);
-  assert.deepEqual(avisados(enviados, ["2027-01-15"], despues), {});
+  assert.deepEqual(avisados(enviados, Object.keys(enviados), despues), {});
 });
 test("si cambia la fecha avisa con la nueva, y lo viejo se olvida", () => {
   const now = rd("2027-01-15T09:00");
@@ -181,4 +186,65 @@ test("un aviso en pantalla sobra al pagar o al pasar la fecha", () => {
   assert.equal(avisoVigente(debe, "2027-01-15", now), true);
   assert.equal(avisoVigente(pagado, "2027-01-15", now), false);
   assert.equal(avisoVigente(debe, "2027-01-15", rd("2027-01-16T00:01")), false);
+});
+
+test("iPhone: deja puestos los dos avisos con fecha y sin afirmar que debe", () => {
+  const now = rd("2027-01-02T14:00");
+  const loans = [
+    equipo("a", ["2027-01-15", 1234], ["2027-02-15", 1234], ["2027-01-05", 0]),
+  ];
+  const lista = programados(loans, {}, now);
+  assert.deepEqual(
+    lista.map((a) => a.at),
+    [rd("2027-01-12T08:00"), rd("2027-01-15T08:00")],
+  );
+  assert.deepEqual(
+    lista.map((a) => a.body),
+    [
+      "Tienes una cuota con fecha del viernes 15 de enero. Si ya la pagaste, no tienes que hacer nada.",
+      "Tienes una cuota con fecha de hoy, 15 de enero. Si ya la pagaste, no tienes que hacer nada.",
+    ],
+  );
+  assert.equal(new Set(lista.map((a) => a.id)).size, 2);
+  const dos = [loans[0], equipo("b", ["2027-01-15", 900])];
+  const juntas = programados(dos, {}, now);
+  assert.equal(juntas.length, 2);
+  assert.match(
+    juntas[1].body,
+    /^Tienes 2 cuotas con fecha de hoy, 15 de enero\. Si ya las pagaste/,
+  );
+});
+test("iPhone: al abrir la app rehace lo puesto sin repetir lo que ya salió", () => {
+  const loans = [equipo("a", ["2027-01-15", 2000])];
+  const inicio = rd("2027-01-02T14:00");
+  const enviados = marcar(programados(loans, {}, inicio), inicio);
+  const [antes, hoy] = Object.keys(enviados);
+  // Entre los dos avisos: salió el primero y el segundo sigue en espera.
+  const medio = rd("2027-01-13T10:00");
+  const quedan = avisados(enviados, [hoy], medio);
+  assert.deepEqual(Object.keys(quedan), [antes]);
+  const otra = programados(loans, quedan, medio);
+  assert.deepEqual(
+    otra.map((a) => a.keys),
+    [[hoy]],
+  );
+  // Si pagó, no queda nada puesto.
+  assert.deepEqual(
+    programados([equipo("a", ["2027-01-15", 0])], quedan, medio),
+    [],
+  );
+  // El día que vence, después de las 8, ya no hay nada que poner.
+  assert.deepEqual(programados(loans, {}, rd("2027-01-15T08:00")), []);
+});
+test("iPhone: si abre la app ya dentro de los 3 días, el primero sale la mañana siguiente", () => {
+  const loans = [equipo("a", ["2027-01-15", 2000])];
+  const horas = (iso) => programados(loans, {}, rd(iso)).map((a) => a.at);
+  const manana = rd("2027-01-14T08:00"),
+    dia = rd("2027-01-15T08:00");
+  assert.deepEqual(horas("2027-01-13T10:00"), [manana, dia]);
+  assert.deepEqual(horas("2027-01-13T22:00"), [manana, dia]);
+  assert.deepEqual(horas("2027-01-14T07:00"), [manana, dia]);
+  assert.deepEqual(horas("2027-01-14T10:00"), [dia]);
+  assert.deepEqual(horas("2027-01-14T23:00"), [dia]);
+  assert.deepEqual(horas("2027-01-15T06:00"), [dia]);
 });

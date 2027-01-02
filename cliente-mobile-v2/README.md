@@ -2,6 +2,8 @@
 
 Esta es la **aplicación Android principal para clientes** de KrediMax. Los nuevos cambios se hacen en `cliente-mobile-v2/`. Se instala como **KrediMax** con el identificador `com.kredimax.cliente.v2`, independiente de la versión anterior.
 
+También compila para iPhone: ver [docs/iphone.md](../docs/iphone.md).
+
 ## Desarrollo
 
 Usa Node 24, Java 17 y Android SDK. Desde esta carpeta ejecuta lo siguiente.
@@ -25,16 +27,32 @@ La app consulta https://app.kredimax.com.do, el servidor propio. Usa una cuenta 
 
 ## Recordatorios de cuota
 
-El cliente los activa desde Inicio o Perfil. Son notificaciones locales, sin Firebase: el sistema despierta la app cada 3 horas o más (`expo-background-task`), la app consulta `GET /api/cliente/resumen` y avisa de las cuotas sin saldar.
+El cliente los activa desde Inicio o Perfil. Son notificaciones locales, sin Firebase ni push de Apple, y no avisan de cuotas atrasadas ni de mora. No llevan nombre, monto, equipo ni contrato, porque la pantalla bloqueada la ve cualquiera.
 
-- **Cuándo:** una vez en los 3 días antes del vencimiento y otra el mismo día, de 8 a. m. a 8 p. m. De noche el aviso queda puesto para las 8 a. m. No avisa de cuotas atrasadas ni de mora.
-- **Qué dice:** «Tu cuota vence mañana». Sin nombre, monto, equipo ni contrato, porque la pantalla bloqueada la ve cualquiera.
+### Android
+
+El sistema despierta la app cada 3 horas o más (`expo-background-task`), la app consulta `GET /api/cliente/resumen` y avisa de las cuotas sin saldar.
+
+- **Cuándo:** una vez en los 3 días antes del vencimiento y otra el mismo día, de 8 a. m. a 8 p. m. De noche el aviso queda puesto para las 8 a. m.
+- **Qué dice:** «Tu cuota vence mañana».
 - **Si ya pagó:** antes de avisar siempre se consulta el servidor. Sin conexión o sin sesión no se avisa. Al registrar el pago se cancela lo programado y se retira lo que siga en pantalla, en la próxima revisión.
-- **Sesión:** dura 14 días y cada consulta de la app la renueva (`renewPortalSession`). Con un servidor sin ese cambio, los recordatorios paran a los 14 días de entrar.
-- **Al cerrar sesión** se apagan y se borra lo guardado.
 - **Límite:** Android decide cuándo despierta la app. Con ahorro de batería fuerte, o si el cliente fuerza el cierre de la app, pueden llegar tarde o no llegar.
 
-La decisión de qué avisar está en `model.ts` (`avisos`, `avisados`, `avisoVigente`) y se prueba con `npm test`. `recordatorios.ts` habla con el teléfono.
+### iPhone
+
+iOS puede no despertar la app en días, así que los avisos quedan puestos en el teléfono con fecha.
+
+- **Cuándo:** a las 8 a. m. de 3 días antes y del día que vence, para las cuotas de los próximos 35 días. Salen aunque la app esté cerrada.
+- **Qué dice:** «Tienes una cuota con fecha de hoy, 15 de enero. Si ya la pagaste, no tienes que hacer nada.» No afirma que la deba, porque al salir no puede consultar el servidor.
+- **Si ya pagó:** se quitan cuando el cliente abre la app o iOS la despierta. Si no pasa ninguna de las dos entre el pago y la fecha, el aviso sale igual.
+- **Para consultarlo antes de avisar** como en Android hace falta push de Apple, con la cuenta de desarrollador.
+
+### En los dos
+
+- **Sesión:** dura 14 días y cada consulta de la app la renueva (`renewPortalSession`). Con un servidor sin ese cambio, en Android los recordatorios paran a los 14 días de entrar.
+- **Al cerrar sesión** se apagan y se borra lo guardado.
+
+La decisión de qué avisar está en `model.ts` (`avisos`, `programados`, `avisados`, `avisoVigente`) y se prueba con `npm test`. `recordatorios.ts` habla con el teléfono.
 
 ## APK de prueba
 
