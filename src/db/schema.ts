@@ -213,7 +213,7 @@ export const payments = pgTable("payments", {
   idempotencyKey: uuid("idempotency_key").notNull(), amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
   currency: varchar("currency", { length: 3 }).notNull().default("DOP"), receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
   // Día en que pagó el cliente, solo si fue anterior al registro; NULL = el día de received_at.
-  paidOn: date("paid_on"),
+  paidOn: date("paid_on"), lateFeeDaysRemoved: integer("late_fee_days_removed"),
   receivedBy: uuid("received_by").notNull(), paymentMethod: varchar("payment_method", { length: 32 }).notNull().default("unspecified"), reference: text("reference"),
   paymentType: varchar("payment_type", { length: 24 }).notNull().default("installment"), reversedAt: timestamp("reversed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

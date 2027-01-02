@@ -7,7 +7,8 @@
 --  * Solo administradores, hasta 7 días atrás, nunca antes del préstamo ni de su último pago, y queda en auditoría.
 --    Para cambiar el límite: app_private.payment_backdate_max_days() y PAYMENT_BACKDATE_MAX_DAYS en src/modules/payments/paid-on.ts.
 --  * No se combina con «Saldar deuda completa» ni con el abono a capital: esos siguen siendo del día.
-ALTER TABLE public.payments ADD COLUMN paid_on date;
+-- late_fee_days_removed: días de mora diaria que quitó esa fecha, para devolverlos si el pago se revierte.
+ALTER TABLE public.payments ADD COLUMN paid_on date,ADD COLUMN late_fee_days_removed integer;
 --> statement-breakpoint
 -- Un cargo que solo nació por el registro tardío puede quedar en cero sin perder los recibos revertidos que lo usaron.
 ALTER TABLE public.late_fees DROP CONSTRAINT late_fees_amount_check, ADD CONSTRAINT late_fees_amount_check CHECK(amount>=0);
@@ -25,7 +26,7 @@ REVOKE ALL ON FUNCTION app_private.payment_backdate_max_days() FROM PUBLIC,anon,
 -- Devuelve la mora del préstamo a como estaba el día p_day. Supone que no hay pagos vigentes posteriores a ese día
 -- (lo exige record_loan_payment), así que la cuota más antigua sin pagar es la misma que entonces.
 -- Nunca baja de lo ya pagado o perdonado: un perdón posterior se respeta. Retrocede también el cursor
--- (accrued_through), por eso si queda algo atrasado, o si el pago se revierte, la mora se vuelve a acumular sola.
+-- (accrued_through), por eso lo que siga atrasado después del pago vuelve a acumular sus días.
 CREATE FUNCTION app_private.rewind_late_fees(p_tenant_id uuid,p_loan_id uuid,p_day date) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE f public.late_fees%ROWTYPE; v_due date; v_daily numeric(14,2); v_days integer; v_through date;
@@ -50,15 +51,52 @@ BEGIN
     END IF;
   END IF;
   -- Modelo de cargo único: se quitan los cargos intactos de cuotas que ese día seguían en su período de gracia.
+  -- Los que guardan el recibo de un pago revertido no se pueden borrar: quedan en cero.
   IF EXISTS(SELECT 1 FROM public.financing_settings WHERE tenant_id=p_tenant_id AND late_fee_model='single_per_installment') THEN
     DELETE FROM public.late_fees x USING public.installments i
       WHERE x.tenant_id=p_tenant_id AND x.loan_id=p_loan_id AND x.days_late IS NULL AND x.amount_paid=0 AND x.waived_amount=0
         AND i.tenant_id=x.tenant_id AND i.id=x.installment_id AND i.due_date+x.grace_days>=p_day
         AND NOT EXISTS(SELECT 1 FROM public.payment_late_fee_allocations a WHERE a.tenant_id=x.tenant_id AND a.late_fee_id=x.id);
+    UPDATE public.late_fees x SET amount=0,status='paid' FROM public.installments i
+      WHERE x.tenant_id=p_tenant_id AND x.loan_id=p_loan_id AND x.days_late IS NULL AND x.amount_paid=0 AND x.waived_amount=0
+        AND i.tenant_id=x.tenant_id AND i.id=x.installment_id AND i.due_date+x.grace_days>=p_day;
   END IF;
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app_private.rewind_late_fees(uuid,uuid,date) FROM PUBLIC,anon,authenticated;
+--> statement-breakpoint
+-- Un cargo único dejado en cero vuelve si su cuota sigue (o queda otra vez) sin pagar: la evaluación normal no
+-- lo recrea porque la cuota ya tiene su fila.
+CREATE FUNCTION app_private.restore_single_late_fees(p_tenant_id uuid,p_loan_id uuid) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
+  UPDATE public.late_fees x SET base_amount=i.amount_due-i.amount_paid,amount=round((i.amount_due-i.amount_paid)*x.percent/100,2),status='open'
+    FROM public.installments i
+    WHERE x.tenant_id=p_tenant_id AND x.loan_id=p_loan_id AND x.days_late IS NULL AND x.amount=0
+      AND i.tenant_id=x.tenant_id AND i.id=x.installment_id AND i.status NOT IN ('paid','waived') AND i.amount_paid<i.amount_due
+      AND i.due_date+x.grace_days<(now() AT TIME ZONE 'America/Santo_Domingo')::date
+      AND round((i.amount_due-i.amount_paid)*x.percent/100,2)>0
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_private.restore_single_late_fees(uuid,uuid) FROM PUBLIC,anon,authenticated;
+--> statement-breakpoint
+-- Revertir un pago con fecha anterior devuelve la mora que esa fecha quitó. Si el cargo diario se borró por quedar
+-- en cero no hay nada que sumar: la próxima evaluación lo crea completo.
+CREATE FUNCTION app_private.restore_backdated_late_fees() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+  UPDATE public.late_fees SET days_late=days_late+NEW.late_fee_days_removed,
+      amount=(days_late+NEW.late_fee_days_removed)*round(base_amount*percent/100,2),
+      status=CASE WHEN amount_paid+waived_amount>=(days_late+NEW.late_fee_days_removed)*round(base_amount*percent/100,2)
+        THEN (CASE WHEN waived_amount>0 THEN 'waived' ELSE 'paid' END) ELSE 'open' END
+    WHERE tenant_id=NEW.tenant_id AND loan_id=NEW.loan_id AND days_late IS NOT NULL AND NEW.late_fee_days_removed>0;
+  PERFORM app_private.restore_single_late_fees(NEW.tenant_id,NEW.loan_id);
+  RETURN NULL;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_private.restore_backdated_late_fees() FROM PUBLIC,anon,authenticated;
+--> statement-breakpoint
+CREATE TRIGGER payments_restore_late_fees AFTER UPDATE ON public.payments
+  FOR EACH ROW WHEN (OLD.reversed_at IS NULL AND NEW.reversed_at IS NOT NULL AND NEW.paid_on IS NOT NULL)
+  EXECUTE FUNCTION app_private.restore_backdated_late_fees();
 --> statement-breakpoint
 -- Cambia la firma: se reemplazan en vez de sobrecargarlas. Las llamadas sin p_paid_on siguen funcionando igual.
 DROP FUNCTION app_private.record_loan_payment(uuid,numeric,uuid,text,text);
@@ -71,7 +109,7 @@ DECLARE v_user_id uuid:=(SELECT auth.uid()); v_tenant_id uuid; v_status public.f
         v_payment_id uuid; v_account_id uuid; v_remaining numeric(14,2); v_outstanding numeric(14,2);
         v_due record; v_fee record; v_apply numeric(14,2); v_new_paid numeric(14,2); v_reference text;
         v_fee_total numeric(14,2):=0; v_today date:=(now() AT TIME ZONE 'America/Santo_Domingo')::date;
-        v_paid_on date; v_fees_before numeric(14,2); v_fees_after numeric(14,2);
+        v_paid_on date; v_fees_before numeric(14,2); v_fees_after numeric(14,2); v_days_before integer; v_days_removed integer;
 BEGIN
   IF v_user_id IS NULL THEN RAISE EXCEPTION 'UNAUTHENTICATED' USING ERRCODE='42501'; END IF;
   IF p_loan_id IS NULL OR p_amount IS NULL OR p_amount<=0 OR p_amount<>round(p_amount,2)
@@ -113,7 +151,7 @@ BEGIN
   END IF;
   PERFORM app_private.assess_late_fees(v_tenant_id,p_loan_id);
   IF v_paid_on IS NOT NULL THEN
-    SELECT coalesce(sum(amount),0) INTO v_fees_before FROM public.late_fees WHERE tenant_id=v_tenant_id AND loan_id=p_loan_id;
+    SELECT coalesce(sum(amount),0),coalesce(sum(days_late),0) INTO v_fees_before,v_days_before FROM public.late_fees WHERE tenant_id=v_tenant_id AND loan_id=p_loan_id;
     PERFORM app_private.rewind_late_fees(v_tenant_id,p_loan_id,v_paid_on);
   END IF;
   SELECT coalesce(sum(amount_due-amount_paid),0) INTO v_outstanding FROM public.installments
@@ -167,8 +205,12 @@ BEGIN
     VALUES(v_tenant_id,v_account_id,v_payment_id,p_amount,'payment_received','Pago recibido y aplicado a mora y cuotas',v_user_id);
   IF v_paid_on IS NOT NULL THEN
     -- Lo que siga atrasado después de este pago acumula normalmente desde la fecha en que pagó hasta hoy.
+    PERFORM app_private.restore_single_late_fees(v_tenant_id,p_loan_id);
     PERFORM app_private.assess_late_fees(v_tenant_id,p_loan_id);
-    SELECT coalesce(sum(amount),0) INTO v_fees_after FROM public.late_fees WHERE tenant_id=v_tenant_id AND loan_id=p_loan_id;
+    -- El cursor queda siempre en hoy: así un reverso suma exactamente los días quitados, sin contarlos dos veces.
+    UPDATE public.late_fees SET accrued_through=v_today WHERE tenant_id=v_tenant_id AND loan_id=p_loan_id AND days_late IS NOT NULL AND accrued_through<v_today;
+    SELECT coalesce(sum(amount),0),v_days_before-coalesce(sum(days_late),0) INTO v_fees_after,v_days_removed FROM public.late_fees WHERE tenant_id=v_tenant_id AND loan_id=p_loan_id;
+    UPDATE public.payments SET late_fee_days_removed=v_days_removed WHERE id=v_payment_id;
     -- Quitar mora con una fecha anterior pide la misma llave que perdonarla.
     IF v_fees_after<v_fees_before THEN PERFORM app_private.require_security_key(v_tenant_id,'late_fees.waive'); END IF;
   END IF;

@@ -95,8 +95,21 @@ try { try { await sql.begin(async tx => {
   {
     const a = await makeLoan([-20, -5, 30]); await refresh(); assert.equal((await fee(a.loan)).days_late, 17);
     // Hace 7 días iban 10 días de mora (1,400). La segunda cuota lleva 2 días pasada su gracia.
-    await pay(a.loan, 7850, day(-7));
+    const id = await pay(a.loan, 7850, day(-7));
     assert.deepEqual(await fee(a.loan), { days_late: 12, amount: '1680.00', amount_paid: '1400.00', waived_amount: '0.00', status: 'open' });
+    // Al revertir vuelven los 17 días, aunque la otra cuota haya seguido acumulando.
+    await tx`SELECT public.reverse_loan_payment(${id},'Prueba de reverso')`; await refresh();
+    assert.deepEqual(await fee(a.loan), { days_late: 17, amount: '2380.00', amount_paid: '0.00', waived_amount: '0.00', status: 'open' });
+  }
+  // 5b. Reverso dos días después del registro, con otra cuota atrasada, sin otra, y con el cargo borrado.
+  for (const [dues, amount, paidOn, expected] of [[[-20, -5, 30], 7850, -7, 19], [[-7, 30], 6730, -2, 6], [[-7, 30], 6450, -5, 6]]) {
+    const a = await makeLoan(dues); await refresh(); const id = await pay(a.loan, amount, day(paidOn));
+    await asOwner();
+    await tx`UPDATE public.installments SET due_date=due_date-2 WHERE loan_id=${a.loan}`;
+    await tx`UPDATE public.late_fees SET accrued_through=accrued_through-2,assessed_on=assessed_on-2 WHERE loan_id=${a.loan}`;
+    await asUser(admin); await refresh();
+    await tx`SELECT public.reverse_loan_payment(${id},'Prueba de reverso')`; await refresh();
+    assert.equal((await fee(a.loan)).days_late, expected); assert.equal((await fee(a.loan)).amount_paid, '0.00');
   }
   // 6. Un perdón posterior se respeta, también después de un reverso.
   {
@@ -161,6 +174,13 @@ try { try { await sql.begin(async tx => {
     const a = await makeLoan([-7, 30]), b = await makeLoan([-7, 30]); await refresh(); assert.equal((await fee(a.loan)).amount, '322.50');
     await pay(a.loan, 6450, day(-5)); assert.equal(await fee(a.loan), null);
     await pay(b.loan, 450, day(-5)); assert.equal((await fee(b.loan)).amount, '300.00');
+    // Con el recibo de un pago revertido el cargo no se puede borrar: se deja en cero y no se cobra.
+    const c = await makeLoan([-7, 30]); await refresh(); const first = await pay(c.loan, 6772.5);
+    await tx`SELECT public.reverse_loan_payment(${first},'Prueba de reverso')`; assert.equal((await fee(c.loan)).amount, '322.50');
+    const second = await pay(c.loan, 6450, day(-5));
+    assert.deepEqual(await unpaid(c.loan), ['1:6450.00:paid', '2:0.00:pending']); assert.equal((await fee(c.loan)).amount, '0.00');
+    await tx`SELECT public.reverse_loan_payment(${second},'Prueba de reverso')`; await refresh(); assert.equal((await fee(c.loan)).amount, '322.50');
+    await pay(c.loan, 450, day(-5)); assert.deepEqual(await fee(c.loan), { days_late: null, amount: '300.00', amount_paid: '0.00', waived_amount: '0.00', status: 'open' });
   }
   // Los pagos sin fecha siguen entrando por la firma anterior (código que todavía no se ha actualizado).
   {
