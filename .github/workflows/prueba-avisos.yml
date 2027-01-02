@@ -1,0 +1,105 @@
+name: Prueba de recordatorios de cuota
+# Rama temporal. Prueba la app en un emulador con datos inventados y deja el APK en un borrador de
+# release, que solo ve el dueño del repositorio. No publica nada ni sube nada al servidor.
+on:
+  push:
+    branches: [claude/prueba-avisos-cuota]
+permissions:
+  contents: read
+jobs:
+  servidor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx vitest run 2>&1 | tee vitest.log | tail -60; exit ${PIPESTATUS[0]}
+        shell: bash
+      - run: npx tsc --noEmit
+      - run: npx eslint src/lib/portal tests/portal-session-renewal.test.ts
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: cliente-mobile-v2
+    env:
+      APP_BUILD: 14
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: cliente-mobile-v2/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: cliente-mobile-v2/android
+      - name: Paquete, versión, permisos y firma
+        run: |
+          mkdir -p ../salida; cp android/app/build/outputs/apk/release/app-release.apk ../salida/kredimax-cliente.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          { "$bt/aapt2" dump badging ../salida/kredimax-cliente.apk | grep -E "^package|uses-permission|sdkVersion|targetSdkVersion"
+            "$bt/apksigner" verify --print-certs ../salida/kredimax-cliente.apk; sha256sum ../salida/kredimax-cliente.apk; } | tee ../salida/apk.txt
+      - name: Variante para el emulador (servidor simulado)
+        run: |
+          sed -i 's#https://app.kredimax.com.do#http://127.0.0.1:8787#' api.ts
+          sed -i 's#<application #<application android:usesCleartextTraffic="true" #' android/app/src/main/AndroidManifest.xml
+          (cd android && ./gradlew assembleRelease --no-daemon)
+          mkdir -p ../emulador; cp android/app/build/outputs/apk/release/app-release.apk ../emulador/prueba.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: salida, path: salida }
+      - uses: actions/upload-artifact@v4
+        with: { name: emulador, path: emulador }
+  emulador:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: emulador, path: emulador }
+      - name: Probar en el emulador
+        shell: bash
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          img="system-images;android-35;google_apis;x86_64"
+          sdkmanager --install emulator platform-tools "$img" </dev/null | tail -3
+          echo no | avdmanager create avd -n prueba -k "$img" -d pixel_6 --force
+          mkdir -p resultados
+          emulator -avd prueba -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > resultados/emulador.log 2>&1 &
+          adb wait-for-device
+          timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+          node prueba-avisos/servidor.mjs > resultados/servidor.log 2>&1 &
+          sleep 3; set +e
+          timeout 2000 python3 -u prueba-avisos/prueba.py resultados emulador/prueba.apk 2>&1 | tee resultados/prueba.txt; r=${PIPESTATUS[0]}
+          adb logcat -d | grep -iE "BackgroundTask|ReactNativeJS|AndroidRuntime|ExpoModules|expo.modules.notif" | tail -400 > resultados/logcat.txt
+          exit $r
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: resultados, path: resultados }
+  borrador:
+    needs: [servidor, apk, emulador]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: todo }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.run_number }}
+        run: |
+          [ -d todo/resultados ] && tar czf resultados.tgz -C todo/resultados .
+          gh release create "prueba-avisos-$N" $(ls resultados.tgz todo/salida/* 2>/dev/null) --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --draft --latest=false --title "Prueba de recordatorios · $N" --notes "Borrador de prueba. No repartir."
