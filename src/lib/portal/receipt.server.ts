@@ -2,7 +2,7 @@ import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export type PortalReceipt = {
-  company: string; receiptNumber: string | null; paymentId: string; paidAt: string; amount: number; method: string; reference: string | null;
+  company: string; receiptNumber: string | null; paymentId: string; paidAt: string; paidOn?: string | null; amount: number; method: string; reference: string | null;
   kind: "installment" | "down_payment"; customerName: string; cedula: string; contractNumber: string | null; device: string;
   lateFee: number; capital: { extra: number; savedInterest: number; remainingAfter: number } | null;
   installments: { sequence: number; dueDate: string; amount: number }[];
@@ -16,7 +16,7 @@ export async function loadPortalReceipt(customerId: string, paymentId: string): 
   if (!uuid.test(paymentId)) return null;
   const admin = createSupabaseAdminClient();
   const { data: payment } = await admin.from("payments")
-    .select("id,tenant_id,loan_id,receipt_number,amount,received_at,payment_method,reference,payment_type,reversed_at").eq("id", paymentId).maybeSingle();
+    .select("id,tenant_id,loan_id,receipt_number,amount,received_at,paid_on,payment_method,reference,payment_type,reversed_at").eq("id", paymentId).maybeSingle();
   if (!payment || payment.reversed_at) return null;
   const { data: loan } = await admin.from("loans").select("id,customer_id,contract_id,device_id").eq("tenant_id", payment.tenant_id).eq("id", payment.loan_id).maybeSingle();
   if (!loan || loan.customer_id !== customerId) return null;
@@ -37,7 +37,7 @@ export async function loadPortalReceipt(customerId: string, paymentId: string): 
   const byId = new Map((installments.data ?? []).map((row) => [row.id, row]));
 
   return {
-    company: tenant.data?.name ?? "KrediMax", receiptNumber: payment.receipt_number, paymentId: payment.id, paidAt: payment.received_at,
+    company: tenant.data?.name ?? "KrediMax", receiptNumber: payment.receipt_number, paymentId: payment.id, paidAt: payment.received_at, paidOn: payment.paid_on,
     amount: num(payment.amount), method: payment.payment_method, reference: payment.reference,
     kind: payment.payment_type === "down_payment" ? "down_payment" : "installment",
     customerName: customer.data.full_name, cedula: customer.data.identity_number ?? "",

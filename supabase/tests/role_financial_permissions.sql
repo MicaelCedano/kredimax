@@ -63,8 +63,8 @@ DECLARE
   v_actual_permission boolean;
   i integer;
 BEGIN
-  IF has_function_privilege('anon','public.record_loan_payment_with_evidence(uuid,numeric,uuid,text,text,bytea,boolean)','EXECUTE')
-    OR NOT has_function_privilege('authenticated','public.record_loan_payment_with_evidence(uuid,numeric,uuid,text,text,bytea,boolean)','EXECUTE')
+  IF has_function_privilege('anon','public.record_loan_payment_with_evidence(uuid,numeric,uuid,text,text,bytea,boolean,date)','EXECUTE')
+    OR NOT has_function_privilege('authenticated','public.record_loan_payment_with_evidence(uuid,numeric,uuid,text,text,bytea,boolean,date)','EXECUTE')
     OR has_function_privilege('anon','public.reverse_loan_payment(uuid,text)','EXECUTE')
     OR NOT has_function_privilege('authenticated','public.reverse_loan_payment(uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'Financial RPC grants are broader/narrower than intended';

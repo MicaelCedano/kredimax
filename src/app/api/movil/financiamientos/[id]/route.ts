@@ -4,11 +4,12 @@ import { getMobileAccess, isUuid, mobileAccessError, mobileJson } from "@/lib/mo
 import { loadAllPages } from "@/lib/pagination/load-all-pages";
 import { resolveTenantAccess } from "@/lib/security/tenant-access";
 import { loadNoticeData } from "@/modules/notices/data.server";
+import { formatPaidOn } from "@/modules/payments/paid-on";
 import { RECEIPT_METHODS } from "@/modules/payments/receipt-filters";
 
 export const runtime = "nodejs";
 type InstallmentRow = { id: string; sequence: number; due_date: string; amount_due: string | number; amount_paid: string | number; status: string };
-type PaymentRow = { id: string; amount: string | number; received_at: string; payment_method: string; reference: string | null; payment_type: string; reversed_at: string | null };
+type PaymentRow = { id: string; amount: string | number; received_at: string; paid_on: string | null; payment_method: string; reference: string | null; payment_type: string; reversed_at: string | null };
 const sumCents = <T,>(rows: T[], pick: (row: T) => bigint) => rows.reduce((total, row) => total + pick(row), 0n);
 const optional = (value: bigint | null) => value === null ? null : centsToDecimal(value);
 
@@ -31,11 +32,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   try {
     [installments, payments] = await Promise.all([
       loadAllPages<InstallmentRow>(async (from, to) => await supabase.from("installments").select("id,sequence,due_date,amount_due,amount_paid,status").eq("tenant_id", tenantId).eq("loan_id", loan.id).order("sequence").order("id").range(from, to)),
-      loadAllPages<PaymentRow>(async (from, to) => await supabase.from("payments").select("id,amount,received_at,payment_method,reference,payment_type,reversed_at").eq("tenant_id", tenantId).eq("loan_id", loan.id).order("received_at").order("id").range(from, to)),
+      loadAllPages<PaymentRow>(async (from, to) => await supabase.from("payments").select("id,amount,received_at,paid_on,payment_method,reference,payment_type,reversed_at").eq("tenant_id", tenantId).eq("loan_id", loan.id).order("received_at").order("id").range(from, to)),
     ]);
   } catch { return failed(); }
   const [fees, customer, contract, receipts, notify] = await Promise.all([
-    supabase.from("late_fees").select("id,installment_id,base_amount,amount,amount_paid,waived_amount,status,percent,assessed_on,days_late").eq("tenant_id", tenantId).eq("loan_id", loan.id).order("assessed_on").limit(500),
+    supabase.from("late_fees").select("id,installment_id,base_amount,amount,amount_paid,waived_amount,status,percent,assessed_on,days_late").eq("tenant_id", tenantId).eq("loan_id", loan.id).gt("amount", 0).order("assessed_on").limit(500),
     supabase.from("customers").select("full_name,identity_number,phone").eq("tenant_id", tenantId).eq("id", loan.customer_id).maybeSingle(),
     supabase.from("credit_contracts").select("contract_number,terms").eq("tenant_id", tenantId).eq("id", loan.contract_id).maybeSingle(),
     resolveTenantAccess(supabase, access.userId, tenantId, "payments.read"),
@@ -53,7 +54,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const active = payments.filter((row) => !row.reversed_at);
   const movements = payments.flatMap((payment) => {
     const receipt = {
-      id: `${payment.id}-received`, paymentId: payment.id, at: payment.received_at, label: payment.payment_type === "down_payment" ? "Pago inicial recibido" : "Pago recibido",
+      id: `${payment.id}-received`, paymentId: payment.id, at: payment.received_at, label: payment.payment_type === "down_payment" ? "Pago inicial recibido" : payment.paid_on ? `Pago recibido, pagó el ${formatPaidOn(payment.paid_on)}` : "Pago recibido",
       amount: String(payment.amount), method: RECEIPT_METHODS[payment.payment_method as keyof typeof RECEIPT_METHODS] ?? payment.payment_method, reference: payment.reference,
       status: payment.reversed_at ? "Revertido" : "Registrado",
     };

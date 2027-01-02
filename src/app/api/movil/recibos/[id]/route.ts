@@ -1,6 +1,7 @@
 import { centsToDecimal, decimalToCents } from "@/lib/format-money";
 import { getMobileAccess, isUuid, mobileAccessError, mobileJson } from "@/lib/mobile/access.server";
 import { resolveTenantAccess } from "@/lib/security/tenant-access";
+import { formatPaidOn } from "@/modules/payments/paid-on";
 import { RECEIPT_METHODS } from "@/modules/payments/receipt-filters";
 
 export const runtime = "nodejs";
@@ -16,7 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!isUuid(id)) return missing();
   const { supabase } = access;
   const tenantId = access.membership.tenant_id;
-  const { data: payment, error } = await supabase.from("payments").select("id,receipt_number,loan_id,amount,currency,received_at,payment_method,reference,payment_type,reversed_at,reversal_reason").eq("tenant_id", tenantId).eq("id", id).maybeSingle();
+  const { data: payment, error } = await supabase.from("payments").select("id,receipt_number,loan_id,amount,currency,received_at,paid_on,payment_method,reference,payment_type,reversed_at,reversal_reason").eq("tenant_id", tenantId).eq("id", id).maybeSingle();
   if (error) return failed();
   if (!payment) return missing();
   const [loan, allocations, evidence, lateFees, capital, financing] = await Promise.all([
@@ -40,7 +41,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const adjusted = Array.isArray(capital.data?.adjusted) ? (capital.data.adjusted as { before: string; after: string }[])[0] : undefined;
   return mobileJson({
     id: payment.id, number: payment.receipt_number, loanId: loan.data.id, canOpenLoan: financing.ok, customerId: loan.data.customer_id, customerName: customer.data.full_name, identity: customer.data.identity_number,
-    contract: contract.data.contract_number, type: payment.payment_type === "down_payment" ? "Pago inicial" : "Pago de cuota", amount: String(payment.amount), currency: payment.currency, receivedAt: payment.received_at,
+    contract: contract.data.contract_number, type: payment.payment_type === "down_payment" ? "Pago inicial" : payment.paid_on ? `Pago de cuota, pagó el ${formatPaidOn(payment.paid_on)}` : "Pago de cuota", amount: String(payment.amount), currency: payment.currency, receivedAt: payment.received_at, paidOn: payment.paid_on,
     method: RECEIPT_METHODS[payment.payment_method as keyof typeof RECEIPT_METHODS] ?? payment.payment_method, reference: payment.reference,
     reversal: payment.reversed_at ? { at: payment.reversed_at, reason: payment.reversal_reason || "Motivo registrado en la auditoría financiera." } : null,
     lateFee: lateFeeTotal > 0n ? centsToDecimal(lateFeeTotal) : null,

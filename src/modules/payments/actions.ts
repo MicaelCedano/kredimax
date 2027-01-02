@@ -9,6 +9,8 @@ import { parseMoneyToCents } from "@/modules/financing/calculator";
 import { computeAndPersistCustomerEvaluation } from "@/modules/credit-evaluation/service";
 import { isOutsideHours } from "@/modules/cash/hours";
 import { PaymentEvidenceError, readPaymentEvidence } from "@/modules/payments/evidence";
+import { paidOnErrorState, parsePaidOn } from "@/modules/payments/paid-on";
+import { isoDateInTimeZone } from "@/lib/business-date";
 
 const schema = z.object({
   loanId: z.string().uuid(),
@@ -42,11 +44,20 @@ export async function recordLoanPayment(_previousState: PaymentActionState, form
     validAmount = cents > 0n && cents <= 99_999_999_900n;
   } catch { validAmount = false; }
   if (!validAmount) return { state: "invalid" };
+  const settle = formData.get("settle") === "1";
+  const capitalCents = parsed.data.capitalAmount ? parseMoneyToCents(parsed.data.capitalAmount) : 0n;
+  const withCapital = capitalCents > 0n;
+  // Saldar la deuda completa y abonar a capital se calculan con el día de hoy: no admiten una fecha anterior.
+  const paidOnResult = parsePaidOn(String(formData.get("paidOn") ?? "").trim(), isoDateInTimeZone(new Date()));
+  if (!paidOnResult.ok) return { state: paidOnResult.state };
+  const { paidOn } = paidOnResult;
+  if (paidOn && settle) return { state: "invalid" };
+  if (paidOn && withCapital) return { state: "paid-on-capital" };
   // Un reintento con la misma llave (respuesta perdida) debe llegar a la RPC idempotente, no fallar por el saldo ya en cero.
-  const { data: existingPayment } = formData.get("settle") === "1"
+  const { data: existingPayment } = settle
     ? await access.supabase.from("payments").select("id").eq("tenant_id", access.membership.tenant_id).eq("idempotency_key", parsed.data.idempotencyKey).maybeSingle()
     : { data: null };
-  if (formData.get("settle") === "1" && !existingPayment) {
+  if (settle && !existingPayment) {
     // Saldar deuda completa: el total mostrado debe seguir siendo el saldo real (la mora sube cada día).
     const tenantId = access.membership.tenant_id;
     await access.supabase.rpc("refresh_late_fees", { p_tenant_id: tenantId });
@@ -63,13 +74,11 @@ export async function recordLoanPayment(_previousState: PaymentActionState, form
   let evidence;
   try { evidence = await readPaymentEvidence(formData, parsed.data.paymentMethod); }
   catch (error) { return { state: error instanceof PaymentEvidenceError ? error.code : "evidence-invalid" }; }
-  if (formData.get("settle") === "1" && !existingPayment) {
+  if (settle && !existingPayment) {
     // Para la base es un pago normal por el total: la llave se exige aquí, con todo lo demás ya validado.
     const { error: keyError } = await access.supabase.rpc("authorize_sensitive_action", { p_tenant_id: access.membership.tenant_id, p_action: "payments.settle" });
     if (keyError) return { state: securityKeyState(keyError) ?? "save-error" };
   }
-  const capitalCents = parsed.data.capitalAmount ? parseMoneyToCents(parsed.data.capitalAmount) : 0n;
-  const withCapital = capitalCents > 0n;
   const paymentArgs = {
     p_loan_id: parsed.data.loanId,
     p_amount: parsed.data.amount,
@@ -81,14 +90,14 @@ export async function recordLoanPayment(_previousState: PaymentActionState, form
   };
   const { data: paymentId, error } = withCapital
     ? await access.supabase.rpc("record_loan_payment_with_capital", { ...paymentArgs, p_capital: parsed.data.capitalAmount })
-    : await access.supabase.rpc("record_loan_payment_with_evidence", paymentArgs);
+    : await access.supabase.rpc("record_loan_payment_with_evidence", paidOn ? { ...paymentArgs, p_paid_on: paidOn } : paymentArgs);
   if (error) {
     const capitalErrors: [string, string][] = [
       ["CAPITAL_ONLY_ON_PAYDAY", "capital-day"], ["CAPITAL_REQUIRES_CURRENT_PAID", "capital-current"], ["CAPITAL_TOO_LARGE", "capital-large"],
       ["CAPITAL_TOO_SMALL", "capital-small"], ["CAPITAL_NO_REMAINING_INSTALLMENTS", "capital-none"],
     ];
     const capitalState = capitalErrors.find(([code]) => error.message.includes(code))?.[1];
-    const state = capitalState ?? (isOutsideHours(error) ? "outside-hours" : error.message.includes("EXCEEDS_BALANCE") ? "exceeds-balance" : error.message.includes("IDEMPOTENCY_EVIDENCE_CONFLICT") ? "evidence-conflict" : "save-error");
+    const state = capitalState ?? paidOnErrorState(error.message) ?? securityKeyState(error) ?? (isOutsideHours(error) ? "outside-hours" : error.message.includes("EXCEEDS_BALANCE") ? (paidOn ? "paid-on-balance" : "exceeds-balance") : error.message.includes("IDEMPOTENCY_EVIDENCE_CONFLICT") ? "evidence-conflict" : "save-error");
     return { state };
   }
 
